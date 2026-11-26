@@ -9,7 +9,7 @@ import { useUSDCBalance } from '../hooks/useUSDCBalance'
 import { useAccount } from 'wagmi'
 
 const spring  = { type: 'spring' as const, stiffness: 380, damping: 38 }
-const GOLD    = 'linear-gradient(135deg,var(--gold),var(--gold2))'
+const GOLD    = 'linear-gradient(140deg, #d4af37, #b88f32)'
 
 interface PaySheetProps {
   bill:          Bill | null
@@ -80,10 +80,13 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
           <motion.section
             style={{
               position: 'relative', width: '100%', maxWidth: 500,
-              borderRadius: '28px 28px 0 0',
+              borderRadius: '26px 26px 0 0',
               background: 'color-mix(in srgb, var(--card) 96%, white 2%)',
               border: '1px solid var(--line)',
-              overflow: 'hidden',
+              maxHeight: '92dvh',
+              overflowY: 'auto',
+              WebkitOverflowScrolling: 'touch',
+              boxShadow: '0 -16px 40px rgba(0,0,0,0.5)',
             }}
             initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }}
             transition={spring}
@@ -97,7 +100,7 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
               <div style={{ width: 40, height: 4, borderRadius: 99, background: 'var(--line2)' }} />
             </div>
 
-            <div style={{ padding: '8px 24px 40px' }}>
+            <div style={{ padding: '8px 18px calc(24px + env(safe-area-inset-bottom, 14px))' }}>
               {isSuccess ? (
                 /* ── success state ── */
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '28px 0 16px', gap: 16, textAlign: 'center' }}>
@@ -129,8 +132,8 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
                   {/* amount summary */}
                   <div style={{ background: 'var(--s1)', border: '1px solid var(--line)', borderRadius: 18, padding: '16px 20px', marginBottom: 18 }}>
                     <p style={{ fontSize: 12, color: 'var(--mute)', marginBottom: 4, letterSpacing: '.04em' }}>TOTAL REMAINING</p>
-                    <p style={{ font: '700 42px var(--serif)', fontVariantNumeric: 'tabular-nums', lineHeight: 1 }}>
-                      ${remDisplay} <span style={{ fontSize: 16, fontWeight: 600, color: 'var(--mute)' }}>USDC</span>
+                    <p style={{ font: '700 clamp(28px, 7.5vw, 42px) var(--serif)', fontVariantNumeric: 'tabular-nums', lineHeight: 1 }}>
+                      ${remDisplay} <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--mute)' }}>USDC</span>
                     </p>
                     {bill.title && <p style={{ fontSize: 13, color: 'var(--mute)', marginTop: 6 }}>{bill.title} · ${amtDisplay} total</p>}
                   </div>

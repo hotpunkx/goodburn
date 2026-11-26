@@ -48,7 +48,7 @@ const CHAIN_CFGS: ChainCfg[] = [
   {
     id:         ARC_TESTNET_ID,
     compassKey: 'Arc_Testnet',
-    contract:   (process.env.VITE_BILLSWIPE_ADDRESS        ?? '').toLowerCase(),
+    contract:   (process.env.VITE_BILLSWIPE_ADDRESS ?? '0x628132116771354caab1d2c4385150a1c66ce15b').toLowerCase(),
   },
   {
     id:         ARC_MAINNET_ID,

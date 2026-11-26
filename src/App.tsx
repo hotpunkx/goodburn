@@ -2,11 +2,15 @@
  * BillSwipe — Upload bills. Bored billionaires pay them.
  * Built with Arc Studio · Arc Testnet + Mainnet · USDC
  */
-import { useState, useCallback, useEffect } from 'react'
+import { useState, useCallback, useEffect, useRef } from 'react'
 import { ConnectKitButton } from 'connectkit'
-import { useAccount, useSwitchChain } from 'wagmi'
+import { useSwitchChain, useDisconnect } from 'wagmi'
+import { useEffectiveAccount, WALLET_CONNECT_FROZEN } from './hooks/useDevAccount'
 import { AnimatePresence, motion } from 'framer-motion'
 import { HomePage }           from './components/HomePage'
+import { ExploreTab }         from './components/ExploreTab'
+import { DonationsTab }       from './components/DonationsTab'
+import { OnchainMatchModal }  from './components/OnchainMatchModal'
 import { SwipeTab }           from './components/SwipeTab'
 import { UploadTab }          from './components/UploadTab'
 import { MyBillsTab }         from './components/MyBillsTab'
@@ -17,9 +21,14 @@ import { CrossChainPaySheet } from './components/CrossChainPaySheet'
 import { PasskeyWalletTab }   from './components/PasskeyWalletTab'
 import { SwapSheet }          from './components/SwapSheet'
 import { ForwardingSheet }    from './components/ForwardingSheet'
+import { ProfileDrawer }      from './components/ProfileDrawer'
+import { PaySheet }           from './components/PaySheet'
+import { MobileNav }          from './components/MobileNav'
 import { Confetti }           from './components/Confetti'
+import { ErrorBoundary }      from './components/ErrorBoundary'
 import { useBillEvents }      from './hooks/useBills'
-import type { Tab, Bill }     from './types'
+import { useProfile }         from './hooks/useProfile'
+import type { Tab, Bill, Category } from './types'
 import {
   ARC_TESTNET_ID, ARC_MAINNET_ID,
   BILLSWIPE_ADDRESS_BY_CHAIN, EXPLORER_BASE_BY_CHAIN,
@@ -32,61 +41,83 @@ import { formatUnits } from 'viem'
 // suppress unused import warnings — re-exported for consumers
 void txUrl; void addressUrl; void getBillSwipeAddress
 
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'home',        label: 'Home'             },
-  { id: 'swipe',       label: 'Billionaire Mode' },
-  { id: 'upload',      label: 'Upload a bill'    },
-  { id: 'mybills',     label: 'My bills'         },
-  { id: 'leaderboard', label: 'Leaderboard'      },
-  { id: 'wallets',     label: '🔑 Wallets'        },
-  { id: 'agent',       label: '🤖 Agent'          },
-  { id: 'bridge',      label: '⛓ Bridge out'      },
-]
-
 // ── mark ◆ ────────────────────────────────────────────────────────────────
 function Mark() {
   return (
     <div style={{
-      width: 34, height: 34, borderRadius: 11, flexShrink: 0,
-      background: 'linear-gradient(135deg,var(--gold),var(--rose))',
+      width: 28, height: 28, borderRadius: 4, flexShrink: 0,
+      background: '#ea6a32',
+      border: '1.5px solid #181715',
+      boxShadow: '2px 2px 0 #181715',
       display: 'grid', placeItems: 'center',
-      color: '#0a0a0f', fontSize: 17,
-      boxShadow: '0 6px 24px var(--glow)',
+      color: '#181715', fontSize: 13, fontWeight: 800,
     }}>◆</div>
   )
 }
 
 // ── network label pill ────────────────────────────────────────────────────
 function NetworkPill({ chainId }: { chainId: number | undefined }) {
-  if (chainId === ARC_MAINNET_ID) {
-    return (
-      <span style={{
-        font: '700 11px var(--sans)', letterSpacing: '.08em', textTransform: 'uppercase',
-        background: 'linear-gradient(135deg,var(--gold),var(--rose))',
-        borderRadius: 99, padding: '3px 9px', marginLeft: 4,
-        color: '#0a0a0f',
-      }}>Arc Mainnet</span>
-    )
-  }
+  const isMainnet = chainId === ARC_MAINNET_ID
   return (
-    <span style={{
-      font: '600 11px var(--sans)', letterSpacing: '.08em', textTransform: 'uppercase',
-      color: 'var(--mute)', border: '1px solid var(--line)', borderRadius: 99, padding: '3px 9px', marginLeft: 4,
-    }}>Arc Testnet</span>
+    <div
+      className="hidden sm:inline-flex"
+      style={{
+        alignItems: 'center', gap: 6,
+        background: 'var(--s1)', border: '1px solid var(--line)',
+        borderRadius: 8, padding: '4px 9px', flexShrink: 0,
+      }}
+    >
+      <span style={{
+        width: 6, height: 6, borderRadius: '50%',
+        background: isMainnet ? 'var(--gold)' : 'var(--ok)',
+      }} />
+      <span style={{ font: '600 11px var(--mono)', color: 'var(--ink2)', letterSpacing: '0.02em' }}>
+        {isMainnet ? 'Arc 5042' : 'Arc Testnet'}
+      </span>
+    </div>
   )
 }
 
 export default function App() {
-  const [tab,        setTab]        = useState<Tab>('home')
-  const [theme,      setTheme]      = useState<'dark' | 'light'>('dark')
+  const [focusBillId] = useState<string | null>(() => {
+    if (typeof window !== 'undefined') {
+      return new URLSearchParams(window.location.search).get('bill')
+    }
+    return null
+  })
+  const [tab,          setTab]          = useState<Tab>(() => (focusBillId ? 'swipe' : 'home'))
+  const [swipeCategory, setSwipeCategory] = useState<Category | 'All'>('All')
+  const [theme,        setTheme]        = useState<'dark' | 'light'>('light')
   const [confetti,     setConfetti]     = useState(false)
   const [xChainBill,   setXChainBill]   = useState<Bill | null>(null)
   const [swapBill,     setSwapBill]     = useState<Bill | null>(null)
   const [forwardBill,  setForwardBill]  = useState<Bill | null>(null)
+  const [profileOpen,  setProfileOpen]  = useState(false)
+  const [paySheetBill, setPaySheetBill] = useState<Bill | null>(null)
+  const [verifiedMatch, setVerifiedMatch] = useState<{ bill: Bill; txHash?: string } | null>(null)
+  const [dropdownOpen, setDropdownOpen] = useState(false)
+  const [copied,       setCopied]       = useState(false)
+  const menuRef = useRef<HTMLDivElement>(null)
 
-  const { chainId, isConnected } = useAccount()
+  const { address, chainId, isConnected, isDevBypass } = useEffectiveAccount()
   const { switchChain }          = useSwitchChain()
-  const { bills, activity, leaderboard, loading, syncing, refetch } = useBillEvents()
+  const { disconnect }           = useDisconnect()
+  const { bills: chainBills, activity, leaderboard, loading, syncing, refetch } = useBillEvents()
+  const [devBills, setDevBills] = useState<Bill[]>([])
+  const bills = devBills.length > 0 ? [...devBills, ...chainBills] : chainBills
+  const profile = useProfile(address, bills, activity)
+
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setDropdownOpen(false)
+      }
+    }
+    if (dropdownOpen) {
+      document.addEventListener('mousedown', handleClickOutside)
+      return () => document.removeEventListener('mousedown', handleClickOutside)
+    }
+  }, [dropdownOpen])
 
   // Determine the active Arc chain (falls back to testnet when disconnected)
   const activeChainId: number = (isConnected && isArcChain(chainId)) ? chainId : ARC_TESTNET_ID
@@ -123,49 +154,284 @@ export default function App() {
   }
 
   return (
-    <div style={{ minHeight: '100dvh', overflowX: 'hidden', position: 'relative' }}>
+    <div style={{ minHeight: '100dvh', overflowX: 'clip', position: 'relative' }}>
       <Confetti active={confetti} onDone={() => setConfetti(false)} />
 
-      <div style={{ maxWidth: 1040, margin: '0 auto', padding: '18px 18px 80px' }}>
+      <div style={{ maxWidth: 1040, margin: '0 auto', padding: (tab === 'home' || tab === 'upload' || tab === 'mybills') ? '10px 14px 28px' : '10px 14px calc(76px + env(safe-area-inset-bottom, 0px))' }}>
 
         {/* ── HEADER ─────────────────────────────────────────────────────── */}
-        <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', padding: '6px 0 22px' }}>
+        <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '2px 0 8px', flexWrap: 'nowrap' }}>
 
           {/* logo + network pill */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <Mark />
-            <span style={{ font: '700 22px var(--serif)', letterSpacing: '-.4px' }}>BillSwipe</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flexShrink: 1 }}>
+            <div onClick={() => setTab('home')} style={{ display: 'flex', alignItems: 'center', gap: 7, cursor: 'pointer', flexShrink: 0 }} role="button" tabIndex={0}>
+              <Mark />
+              <span style={{ font: '700 clamp(16px, 4.5vw, 22px) var(--serif)', letterSpacing: '-.4px', whiteSpace: 'nowrap' }}>GoodBurn</span>
+            </div>
             <NetworkPill chainId={activeChainId} />
           </div>
 
           {/* controls */}
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexShrink: 0 }}>
 
-            {/* network switcher buttons */}
+            {/* network switcher buttons (visible on desktop, mobile has it in More drawer) */}
             {isConnected && (
-              <>
+              <div className="hidden sm:flex items-center gap-2">
                 <button
                   onClick={() => switchChain({ chainId: ARC_TESTNET_ID })}
-                  style={{ ...btn, ...(activeChainId === ARC_TESTNET_ID ? { borderColor: 'var(--gold)', color: 'var(--gold)' } : {}) }}
+                  style={{ ...btn, ...(activeChainId === ARC_TESTNET_ID ? { borderColor: 'var(--line-gold)', color: 'var(--gold)', background: 'rgba(212,175,55,0.08)' } : {}) }}
                 >Testnet</button>
                 <button
                   onClick={() => switchChain({ chainId: ARC_MAINNET_CHAIN_ID })}
-                  style={{ ...btn, ...(isMainnet ? { background: 'linear-gradient(135deg,var(--gold),var(--rose))', color: '#0a0a0f', border: 0 } : {}) }}
+                  style={{ ...btn, ...(isMainnet ? { borderColor: 'var(--line-gold)', color: 'var(--gold)', background: 'rgba(212,175,55,0.14)' } : {}) }}
                 >Mainnet</button>
-              </>
+              </div>
             )}
 
             {wrongChain && (
               <button onClick={() => switchChain({ chainId: ARC_TESTNET_ID })}
-                style={{ ...btn, border: '1px solid var(--rose)', background: 'rgba(255,107,139,.12)', color: 'var(--rose)' }}>
-                Switch to Arc
+                style={{ ...btn, border: '1px solid var(--rose)', background: 'rgba(255,107,139,.12)', color: 'var(--rose)', padding: '7px 10px', fontSize: 11 }}>
+                Switch
               </button>
             )}
 
-            <button onClick={() => setTheme(t => t === 'dark' ? 'light' : 'dark')} style={btn} aria-label="Toggle theme">
-              {theme === 'dark' ? '☀ Light' : '◑ Dark'}
-            </button>
-            <ConnectKitButton />
+            {/* ── Single Executive Identity & Dropdown Button ── */}
+            <ConnectKitButton.Custom>
+              {({ isConnected: ckConnected, isConnecting, show }) => {
+                if (!ckConnected && !WALLET_CONNECT_FROZEN) {
+                  return (
+                    <button
+                      type="button"
+                      onClick={show}
+                      style={{
+                        ...btn,
+                        background: 'linear-gradient(140deg, #d4af37, #b88f32)',
+                        color: '#0c0d10',
+                        border: '1px solid rgba(255,255,255,0.2)',
+                        padding: '9px 18px',
+                        borderRadius: 12,
+                        fontWeight: 700,
+                        fontSize: 13,
+                        cursor: 'pointer',
+                        boxShadow: '0 4px 14px rgba(212,175,55,0.25)',
+                      }}
+                    >
+                      {isConnecting ? 'Connecting…' : 'Connect Wallet'}
+                    </button>
+                  )
+                }
+
+                return (
+                  <div style={{ position: 'relative' }} ref={menuRef}>
+                    <button
+                      onClick={() => setDropdownOpen(o => !o)}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        background: 'var(--card)',
+                        border: '1px solid var(--line-gold)',
+                        borderRadius: 12,
+                        padding: '7px 12px',
+                        cursor: 'pointer',
+                        boxShadow: '0 4px 14px rgba(0,0,0,0.3)',
+                        transition: 'all .15s',
+                      }}
+                      aria-label="Account menu"
+                    >
+                      <span style={{ fontSize: 13 }}>{profile.patronTier.badge}</span>
+                      <span style={{ font: '600 12px var(--mono)', color: 'var(--gold)', letterSpacing: '-0.2px' }}>
+                        {profile.displayMoniker}
+                      </span>
+                      <motion.span
+                        animate={{ rotate: dropdownOpen ? 180 : 0 }}
+                        transition={{ duration: 0.15 }}
+                        style={{ fontSize: 9, color: 'var(--mute)', display: 'inline-block' }}
+                      >
+                        ▼
+                      </motion.span>
+                    </button>
+
+                    {/* Floating Dropdown Menu */}
+                    <AnimatePresence>
+                      {dropdownOpen && (
+                        <motion.div
+                          initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{ opacity: 0, y: 6, scale: 0.96 }}
+                          transition={{ duration: 0.15 }}
+                          style={{
+                            position: 'absolute',
+                            top: 'calc(100% + 8px)',
+                            right: 0,
+                            width: 250,
+                            background: 'linear-gradient(170deg, var(--card) 0%, var(--card2) 100%)',
+                            border: '1px solid var(--line-gold)',
+                            borderRadius: 16,
+                            padding: 8,
+                            boxShadow: '0 18px 44px rgba(0,0,0,0.7)',
+                            zIndex: 60,
+                            backdropFilter: 'blur(16px)',
+                          }}
+                        >
+                          {/* Account Summary Header */}
+                          <div style={{ padding: '8px 10px 10px', borderBottom: '1px solid var(--line)' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--gold)' }}>
+                                {profile.patronTier.badge} {profile.patronTier.name}
+                              </span>
+                              <span style={{ fontSize: 10, color: isDevBypass ? 'var(--gold)' : 'var(--ok)', fontFamily: 'var(--mono)', fontWeight: 600 }}>
+                                {isDevBypass ? 'DEV MODE' : 'Arc L1'}
+                              </span>
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
+                              <span style={{ fontSize: 11, fontFamily: 'var(--mono)', color: 'var(--ink2)' }}>
+                                {address ? formatAddress(address) : ''}
+                              </span>
+                              <button
+                                onClick={() => {
+                                  if (address) {
+                                    navigator.clipboard.writeText(address)
+                                    setCopied(true)
+                                    setTimeout(() => setCopied(false), 2000)
+                                  }
+                                }}
+                                style={{
+                                  background: 'none', border: 0,
+                                  color: copied ? 'var(--ok)' : 'var(--mute)',
+                                  cursor: 'pointer', fontSize: 11, fontWeight: 600,
+                                }}
+                                title="Copy address"
+                              >
+                                {copied ? '✓ Copied' : 'Copy'}
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Menu Navigation Items */}
+                          <div style={{ padding: '6px 0', display: 'flex', flexDirection: 'column', gap: 2 }}>
+                            {/* Executive Profile Hub */}
+                            <button
+                              onClick={() => {
+                                setDropdownOpen(false)
+                                setProfileOpen(true)
+                              }}
+                              style={{
+                                display: 'flex', alignItems: 'center', gap: 10,
+                                width: '100%', padding: '9px 12px', borderRadius: 9,
+                                background: 'transparent', border: 0, color: 'var(--ink)',
+                                fontSize: 12, cursor: 'pointer', textAlign: 'left',
+                                transition: 'background .15s',
+                              }}
+                              onMouseEnter={e => { e.currentTarget.style.background = 'var(--s1)' }}
+                              onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
+                            >
+                              <span style={{ fontSize: 14 }}>🏛️</span>
+                              <div style={{ flex: 1 }}>
+                                <span style={{ display: 'block', fontWeight: 600 }}>Executive Profile Hub</span>
+                                <span style={{ display: 'block', fontSize: 10, color: 'var(--mute)' }}>Portfolio, receipts & impact</span>
+                              </div>
+                            </button>
+
+                            {/* Starred Bills */}
+                            <button
+                              onClick={() => {
+                                setDropdownOpen(false)
+                                setProfileOpen(true)
+                              }}
+                              style={{
+                                display: 'flex', alignItems: 'center', gap: 10,
+                                width: '100%', padding: '9px 12px', borderRadius: 9,
+                                background: 'transparent', border: 0, color: 'var(--ink)',
+                                fontSize: 12, cursor: 'pointer', textAlign: 'left',
+                                transition: 'background .15s',
+                              }}
+                              onMouseEnter={e => { e.currentTarget.style.background = 'var(--s1)' }}
+                              onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
+                            >
+                              <span style={{ fontSize: 14 }}>⭐</span>
+                              <div style={{ flex: 1 }}>
+                                <span style={{ display: 'block', fontWeight: 600 }}>Starred Bills</span>
+                                <span style={{ display: 'block', fontSize: 10, color: 'var(--mute)' }}>
+                                  {profile.bookmarks.size} saved to pay later
+                                </span>
+                              </div>
+                            </button>
+
+                            {/* Theme Switcher */}
+                            <button
+                              onClick={() => {
+                                setTheme(t => t === 'dark' ? 'light' : 'dark')
+                              }}
+                              style={{
+                                display: 'flex', alignItems: 'center', gap: 10,
+                                width: '100%', padding: '9px 12px', borderRadius: 9,
+                                background: 'transparent', border: 0, color: 'var(--ink)',
+                                fontSize: 12, cursor: 'pointer', textAlign: 'left',
+                                transition: 'background .15s',
+                              }}
+                              onMouseEnter={e => { e.currentTarget.style.background = 'var(--s1)' }}
+                              onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
+                            >
+                              <span style={{ fontSize: 14 }}>{theme === 'dark' ? '☀' : '◑'}</span>
+                              <span style={{ flex: 1, fontWeight: 500 }}>
+                                {theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+                              </span>
+                            </button>
+
+                            {/* View on Explorer */}
+                            {address && (
+                              <a
+                                href={`${explorerBase}/address/${address}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                onClick={() => setDropdownOpen(false)}
+                                style={{
+                                  display: 'flex', alignItems: 'center', gap: 10,
+                                  width: '100%', padding: '9px 12px', borderRadius: 9,
+                                  background: 'transparent', border: 0, color: 'var(--ink)',
+                                  fontSize: 12, cursor: 'pointer', textDecoration: 'none',
+                                  transition: 'background .15s',
+                                }}
+                                onMouseEnter={e => { e.currentTarget.style.background = 'var(--s1)' }}
+                                onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
+                              >
+                                <span style={{ fontSize: 14 }}>↗</span>
+                                <span style={{ flex: 1, fontWeight: 500 }}>View on ArcScan</span>
+                              </a>
+                            )}
+                          </div>
+
+                          {/* Disconnect Option */}
+                          {!isDevBypass && (
+                            <div style={{ borderTop: '1px solid var(--line)', paddingTop: 4, marginTop: 2 }}>
+                              <button
+                                onClick={() => {
+                                  setDropdownOpen(false)
+                                  disconnect()
+                                }}
+                                style={{
+                                  display: 'flex', alignItems: 'center', gap: 10,
+                                  width: '100%', padding: '9px 12px', borderRadius: 9,
+                                  background: 'transparent', border: 0, color: 'var(--danger)',
+                                  fontSize: 12, cursor: 'pointer', textAlign: 'left',
+                                  fontWeight: 600, transition: 'background .15s',
+                                }}
+                                onMouseEnter={e => { e.currentTarget.style.background = 'rgba(255,107,139,.12)' }}
+                                onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
+                              >
+                                <span style={{ fontSize: 13 }}>✕</span>
+                                <span>Disconnect Wallet</span>
+                              </button>
+                            </div>
+                          )}
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                )
+              }}
+            </ConnectKitButton.Custom>
           </div>
         </header>
 
@@ -173,13 +439,12 @@ export default function App() {
         {mainnetUnconfigured && (
           <div style={{
             background: 'rgba(233,200,128,.1)', border: '1px solid rgba(233,200,128,.35)',
-            borderRadius: 14, padding: '14px 18px', marginBottom: 20,
-            font: '500 13px var(--sans)', color: 'var(--gold)', lineHeight: 1.6,
+            borderRadius: 14, padding: '12px 14px', marginBottom: 16,
+            font: '500 12px var(--sans)', color: 'var(--gold)', lineHeight: 1.5,
           }}>
             <b>Mainnet contract not configured.</b> Deploy BillSwipe.sol to Arc Mainnet (chain ID 5042)
-            from your own wallet, then set <code style={{ background: 'rgba(0,0,0,.25)', padding: '1px 6px', borderRadius: 5 }}>VITE_BILLSWIPE_MAINNET_ADDRESS=0x…</code> in{' '}
-            <code style={{ background: 'rgba(0,0,0,.25)', padding: '1px 6px', borderRadius: 5 }}>.env</code>{' '}
-            and restart the dev server.
+            from your own wallet, then set <code style={{ background: 'rgba(0,0,0,.25)', padding: '1px 5px', borderRadius: 4 }}>VITE_BILLSWIPE_MAINNET_ADDRESS=0x…</code> in{' '}
+            <code style={{ background: 'rgba(0,0,0,.25)', padding: '1px 5px', borderRadius: 4 }}>.env</code>.
           </div>
         )}
 
@@ -188,88 +453,120 @@ export default function App() {
           <div style={{
             display: 'flex', alignItems: 'center', gap: 10,
             background: 'rgba(255,107,139,.07)', border: '1px solid rgba(255,107,139,.25)',
-            borderRadius: 14, padding: '12px 18px', marginBottom: 16,
-            font: '500 13px var(--sans)', color: 'var(--rose)',
+            borderRadius: 14, padding: '10px 14px', marginBottom: 14,
+            font: '500 12px var(--sans)', color: 'var(--rose)',
           }}>
             <span style={{ width: 10, height: 10, borderRadius: '50%', border: '2px solid var(--rose)', borderTopColor: 'transparent', animation: 'spin .8s linear infinite', flexShrink: 0 }} />
             Loading bills from chain…
           </div>
         )}
 
-        {/* ── HERO + STATS (hidden on home — the HomePage component has its own) */}
-        {tab !== 'home' && (
-          <>
-            <div style={{ margin: '6px 0 22px' }}>
-              <h1 style={{ font: `700 clamp(34px,6vw,60px)/1.04 var(--serif)`, letterSpacing: -1.5 }}>
-                Upload your bills.<br />
-                <em style={{
-                  fontStyle: 'italic',
-                  background: 'linear-gradient(90deg,var(--gold),var(--rose))',
-                  WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text',
-                }}>Bored billionaires</em>{' '}swipe right to pay them.
-              </h1>
-              <p style={{ color: 'var(--mute)', maxWidth: 520, marginTop: 10 }}>
-                Settled in USDC on Arc.{' '}
-                {isMainnet ? 'Real funds. Real payments.' : 'Testnet — no real money.'}
-                {' '}Sub-second finality, no gas token to juggle.
-              </p>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 10, margin: '20px 0' }}>
-              {[
-                { label: 'PAID OUT',      val: statVal(totalPaidUSD) },
-                { label: 'BILLS CLEARED', val: statVal(billsCleared) },
-                { label: 'IN THE DECK',   val: statVal(billsOpen)    },
-              ].map(({ label, val }) => (
-                <div key={label} style={{ background: 'var(--s1)', border: '1px solid var(--line)', borderRadius: 16, padding: '14px 16px', backdropFilter: 'blur(12px)' }}>
-                  <b style={{ display: 'block', font: '700 24px var(--serif)', color: 'var(--ink)' }}>{val}</b>
-                  <span style={{ fontSize: 12, color: 'var(--mute)', letterSpacing: '.04em' }}>{label}</span>
-                </div>
-              ))}
-            </div>
-          </>
-        )}
-
-        {/* ── TAB NAV ────────────────────────────────────────────────────── */}
-        <div style={{ width: '100%', overflowX: 'auto', marginBottom: 22 }} className="scrollbar-none">
-          <div style={{ display: 'flex', gap: 4, background: 'var(--s1)', border: '1px solid var(--line)', padding: 4, borderRadius: 14, width: 'max-content', minWidth: '100%' }}>
-            {TABS.map(({ id, label }) => (
-              <button key={id} onClick={() => setTab(id)} style={{
-                border: 0, padding: '9px 16px', borderRadius: 10, fontWeight: 600, fontSize: 14,
-                cursor: 'pointer', whiteSpace: 'nowrap', transition: '.2s', flexShrink: 0,
-                background: tab === id ? 'var(--s2)' : 'none',
-                color:      tab === id ? 'var(--ink)' : 'var(--mute)',
-              }}>{label}</button>
-            ))}
-          </div>
-        </div>
-
         {/* ── CONTENT ────────────────────────────────────────────────────── */}
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={tab}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.18 }}
-          >
-            {tab === 'home' && (
+        <div
+          key={tab}
+          style={{ minHeight: '60vh', width: '100%' }}
+        >
+          {tab === 'home' && (
+            <ErrorBoundary fallbackTitle="Overview Error">
               <HomePage
                 onNavigate={setTab}
                 totalPaid={String(statVal(totalPaidUSD))}
                 billsCleared={billsCleared}
                 billsOpen={billsOpen}
               />
-            )}
-            {tab === 'swipe'       && <SwipeTab bills={bills} loading={loading} refetch={() => { void refetch() }} onPaySuccess={triggerConfetti} onCrossChainPay={setXChainBill} onSwapPay={setSwapBill} onForwardPay={setForwardBill} />}
-            {tab === 'upload'      && <UploadTab onUploaded={() => { void refetch(); triggerConfetti(); setTab('mybills') }} />}
-            {tab === 'mybills'     && <MyBillsTab bills={bills} loading={loading} />}
-            {tab === 'leaderboard' && <LeaderboardTab leaderboard={leaderboard} activity={activity} loading={loading} />}
-            {tab === 'wallets'     && <PasskeyWalletTab />}
-            {tab === 'agent'       && <AgentTab bills={bills} />}
-            {tab === 'bridge'      && <BridgeOutTab />}
-          </motion.div>
-        </AnimatePresence>
+            </ErrorBoundary>
+          )}
+          {tab === 'swipe' && (
+            <ErrorBoundary fallbackTitle="Philanthropic Deck Error">
+              <SwipeTab
+                bills={bills}
+                loading={loading}
+                refetch={() => { void refetch() }}
+                initialFilter={swipeCategory}
+                focusBillId={focusBillId}
+                onPaySuccess={(paidBill) => {
+                  triggerConfetti()
+                  if (paidBill) setVerifiedMatch({ bill: paidBill })
+                }}
+                onCrossChainPay={setXChainBill}
+                onSwapPay={setSwapBill}
+                onForwardPay={setForwardBill}
+              />
+            </ErrorBoundary>
+          )}
+          {tab === 'explore' && (
+            <ErrorBoundary fallbackTitle="Explore Error">
+              <ExploreTab
+                bills={bills}
+                onSelectCategory={(cat) => { setSwipeCategory(cat); setTab('swipe') }}
+                onNavigate={setTab}
+              />
+            </ErrorBoundary>
+          )}
+          {tab === 'donations' && (
+            <ErrorBoundary fallbackTitle="Donations Ledger Error">
+              <DonationsTab
+                bills={bills}
+                activity={activity}
+                onOpenPay={setPaySheetBill}
+                onOpenVerified={(b, txHash) => setVerifiedMatch({ bill: b, txHash })}
+                onBatchPaid={(paidBills) => {
+                  triggerConfetti()
+                  if (paidBills.length > 0) setVerifiedMatch({ bill: paidBills[0] })
+                  void refetch()
+                }}
+              />
+            </ErrorBoundary>
+          )}
+          {tab === 'upload' && (
+            <ErrorBoundary fallbackTitle="Requester Hub Error">
+              <UploadTab
+                bills={bills}
+                loading={loading}
+                initialView="submit"
+                onUploaded={(devBill) => {
+                  if (devBill) setDevBills(prev => [devBill, ...prev])
+                  void refetch()
+                  triggerConfetti()
+                }}
+              />
+            </ErrorBoundary>
+          )}
+          {tab === 'mybills' && (
+            <ErrorBoundary fallbackTitle="My Settlements Error">
+              <UploadTab
+                bills={bills}
+                loading={loading}
+                initialView="mybills"
+                onUploaded={(devBill) => {
+                  if (devBill) setDevBills(prev => [devBill, ...prev])
+                  void refetch()
+                  triggerConfetti()
+                }}
+              />
+            </ErrorBoundary>
+          )}
+          {tab === 'leaderboard' && (
+            <ErrorBoundary fallbackTitle="Benefactors Error">
+              <LeaderboardTab leaderboard={leaderboard} activity={activity} loading={loading} />
+            </ErrorBoundary>
+          )}
+          {tab === 'wallets' && (
+            <ErrorBoundary fallbackTitle="Passkey Vault Error">
+              <PasskeyWalletTab />
+            </ErrorBoundary>
+          )}
+          {tab === 'agent' && (
+            <ErrorBoundary fallbackTitle="Billionaire Agent Error">
+              <AgentTab bills={bills} />
+            </ErrorBoundary>
+          )}
+          {tab === 'bridge' && (
+            <ErrorBoundary fallbackTitle="Settlement Bridge Error">
+              <BridgeOutTab />
+            </ErrorBoundary>
+          )}
+        </div>
 
         <CrossChainPaySheet
           bill={xChainBill}
@@ -289,17 +586,60 @@ export default function App() {
           onSuccess={() => { setForwardBill(null); triggerConfetti(); void refetch() }}
         />
 
-        {/* ── FOOTER ─────────────────────────────────────────────────────── */}
-        <p style={{ textAlign: 'center', color: 'var(--mute)', fontSize: 12, marginTop: 48 }}>
-          {isMainnet ? 'Arc Mainnet' : 'Arc Testnet'} · USDC · real on-chain payments{' '}
-          <a
-            href={`${explorerBase}/address/${contractAddress}`}
-            target="_blank" rel="noreferrer"
-            style={{ color: 'var(--gold)', textDecoration: 'underline' }}
-          >{formatAddress(contractAddress || '0x0000000000000000000000000000000000000000')}</a>
-        </p>
+        <ProfileDrawer
+          isOpen={profileOpen}
+          onClose={() => setProfileOpen(false)}
+          address={address}
+          explorerBase={explorerBase}
+          metadata={profile.metadata}
+          displayMoniker={profile.displayMoniker}
+          updateProfile={profile.updateProfile}
+          patronTier={profile.patronTier}
+          totalSettledUSD={profile.totalSettledUSD}
+          billsClearedCount={profile.billsClearedCount}
+          receipts={profile.receipts}
+          bookmarkedBills={profile.bookmarkedBills}
+          onToggleBookmark={profile.toggleBookmark}
+          myBills={profile.myBills}
+          totalReliefUSD={profile.totalReliefUSD}
+          onPayBill={(b) => setPaySheetBill(b)}
+        />
+
+        <PaySheet
+          bill={paySheetBill}
+          onClose={() => setPaySheetBill(null)}
+          onSuccess={() => {
+            const b = paySheetBill
+            setPaySheetBill(null)
+            triggerConfetti()
+            if (b) setVerifiedMatch({ bill: b })
+            void refetch()
+          }}
+        />
+
+        <OnchainMatchModal
+          bill={verifiedMatch?.bill ?? null}
+          txHash={verifiedMatch?.txHash}
+          payerAddress={address}
+          onClose={() => setVerifiedMatch(null)}
+          onViewDonations={() => { setVerifiedMatch(null); setTab('donations') }}
+        />
+
       </div>
 
+      {/* ── MOBILE BOTTOM NAVIGATION BAR & DRAWER (hidden on Home & Requester) ── */}
+      {tab !== 'home' && tab !== 'upload' && tab !== 'mybills' && (
+        <MobileNav
+          currentTab={tab}
+          onSelectTab={setTab}
+          billsOpenCount={billsOpen}
+          activeChainId={activeChainId}
+          onSwitchChain={(id) => switchChain({ chainId: id })}
+          theme={theme}
+          onToggleTheme={() => setTheme(t => t === 'dark' ? 'light' : 'dark')}
+          onOpenProfile={() => setProfileOpen(true)}
+        />
+      )}
     </div>
   )
 }

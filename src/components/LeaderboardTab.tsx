@@ -22,7 +22,7 @@ function badgeFor(e: LeaderEntry) {
 
 const panel: React.CSSProperties = {
   background: 'var(--s1)', border: '1px solid var(--line)',
-  borderRadius: 22, overflow: 'hidden', backdropFilter: 'blur(14px)',
+  borderRadius: 20, overflow: 'hidden', backdropFilter: 'blur(14px)',
 }
 
 export function LeaderboardTab({ leaderboard, activity, loading }: {
@@ -37,13 +37,13 @@ export function LeaderboardTab({ leaderboard, activity, loading }: {
   )
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 18, maxWidth: 680, margin: '0 auto' }}>
 
       {/* ── TOP PAYERS ─────────────────────────────────────────────────── */}
       <div style={panel}>
         <div style={{ height: 3, background: GOLD }} />
-        <div style={{ padding: '20px 22px 24px' }}>
-          <h2 style={{ font: '700 20px var(--serif)', marginBottom: 18 }}>Top payers</h2>
+        <div style={{ padding: '16px 14px 20px' }}>
+          <h2 style={{ font: '700 20px var(--serif)', marginBottom: 16 }}>Top payers</h2>
 
           {leaderboard.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '24px 0' }}>
@@ -82,8 +82,8 @@ export function LeaderboardTab({ leaderboard, activity, loading }: {
 
       {/* ── LIVE ACTIVITY ─────────────────────────────────────────────── */}
       <div style={panel}>
-        <div style={{ padding: '20px 22px 24px' }}>
-          <h2 style={{ font: '700 20px var(--serif)', marginBottom: 18 }}>Live activity</h2>
+        <div style={{ padding: '16px 14px 20px' }}>
+          <h2 style={{ font: '700 20px var(--serif)', marginBottom: 16 }}>Live activity</h2>
 
           {activity.length === 0 ? (
             <p style={{ fontSize: 14, color: 'var(--mute)', textAlign: 'center', padding: '16px 0' }}>

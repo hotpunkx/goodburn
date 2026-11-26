@@ -81,6 +81,53 @@ export function usePayBill() {
     })
   }
 
+  async function payBatch(
+    items: { billId: bigint; remainingRaw: bigint }[],
+    txNote: string,
+    onProgress?: (completed: number, total: number) => void,
+  ) {
+    if (items.length === 0) return
+    if (wrongChain) {
+      switchChain({ chainId: isArcChain(chainId) ? chainId : ARC_TESTNET_ID })
+      return
+    }
+    const totalRaw = items.reduce((sum, item) => sum + item.remainingRaw, 0n)
+    if (!allowance || allowance < totalRaw) {
+      await approve.writeContractAsync({
+        address: usdcAddress,
+        abi: erc20Abi,
+        functionName: 'approve',
+        args: [contractAddress, totalRaw],
+      })
+    }
+    await pay.writeContractAsync({
+      address: contractAddress,
+      abi: BILLSWIPE_ABI,
+      functionName: 'payBatch',
+      args: [items.map(i => i.billId), txNote],
+    })
+    onProgress?.(items.length, items.length)
+  }
+
+  async function payBatchFromVault(
+    items: { billId: bigint; remainingRaw: bigint }[],
+    txNote: string,
+    onProgress?: (completed: number, total: number) => void,
+  ) {
+    if (items.length === 0) return
+    if (wrongChain) {
+      switchChain({ chainId: isArcChain(chainId) ? chainId : ARC_TESTNET_ID })
+      return
+    }
+    await pay.writeContractAsync({
+      address: contractAddress,
+      abi: BILLSWIPE_ABI,
+      functionName: 'payBatchFromVault',
+      args: [items.map(i => i.billId), txNote],
+    })
+    onProgress?.(items.length, items.length)
+  }
+
   function reset() {
     approve.reset()
     pay.reset()
@@ -88,9 +135,76 @@ export function usePayBill() {
   }
 
   return {
-    payBill, contribute, isPending, isConfirming, isSuccess, isApproved,
+    payBill, contribute, payBatch, payBatchFromVault, isPending, isConfirming, isSuccess, isApproved,
     hash: pay.data, error: pay.error ?? approve.error, reset, wrongChain,
     allowance,
+  }
+}
+
+export function useDonorVault() {
+  const { chainId, address } = useAccount()
+  const arcChainId = useArcChainId()
+  const contractAddress = getBillSwipeAddress(arcChainId)
+  const usdcAddress = USDC_ADDRESS_BY_CHAIN[arcChainId]
+
+  const { data: vaultRaw, refetch: refetchVault } = useReadContract({
+    address: contractAddress,
+    abi: BILLSWIPE_ABI,
+    functionName: 'donorBalance',
+    args: address ? [address] : undefined,
+    query: { enabled: !!address },
+  })
+
+  const { data: allowance, refetch: refetchAllowance } = useReadContract({
+    address: usdcAddress,
+    abi: erc20Abi,
+    functionName: 'allowance',
+    args: address ? [address, contractAddress] : undefined,
+    query: { enabled: !!address },
+  })
+
+  const write = useWriteContract()
+  const wrongChain = !isArcChain(chainId)
+
+  async function deposit(amountUSDC: string) {
+    const amountRaw = parseUnits(amountUSDC, USDC_DECIMALS)
+    if (!allowance || allowance < amountRaw) {
+      await write.writeContractAsync({
+        address: usdcAddress,
+        abi: erc20Abi,
+        functionName: 'approve',
+        args: [contractAddress, amountRaw],
+      })
+    }
+    await write.writeContractAsync({
+      address: contractAddress,
+      abi: BILLSWIPE_ABI,
+      functionName: 'deposit',
+      args: [amountRaw],
+    })
+    void refetchVault()
+    void refetchAllowance()
+  }
+
+  async function withdraw(amountUSDC: string) {
+    const amountRaw = parseUnits(amountUSDC, USDC_DECIMALS)
+    await write.writeContractAsync({
+      address: contractAddress,
+      abi: BILLSWIPE_ABI,
+      functionName: 'withdraw',
+      args: [amountRaw],
+    })
+    void refetchVault()
+  }
+
+  return {
+    vaultRaw: (vaultRaw as bigint | undefined) ?? 0n,
+    deposit,
+    withdraw,
+    refetchVault,
+    isPending: write.isPending,
+    error: write.error,
+    wrongChain,
   }
 }
 
@@ -109,6 +223,7 @@ export function useCreateBill() {
     metadataURI: string,
     deadlineTs: number,
     payoutAddress: `0x${string}` = '0x0000000000000000000000000000000000000000',
+    isExternalLink = false,
   ) {
     if (wrongChain) {
       switchChain({ chainId: isArcChain(chainId) ? chainId : ARC_TESTNET_ID })
@@ -119,7 +234,9 @@ export function useCreateBill() {
       address: contractAddress,
       abi: BILLSWIPE_ABI,
       functionName: 'createBill',
-      args: [amountRaw, metadataURI, BigInt(deadlineTs), payoutAddress],
+      args: isExternalLink
+        ? [amountRaw, metadataURI, BigInt(deadlineTs), payoutAddress, true]
+        : [amountRaw, metadataURI, BigInt(deadlineTs), payoutAddress],
     })
   }
 

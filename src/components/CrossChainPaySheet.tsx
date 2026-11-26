@@ -65,7 +65,16 @@ export function CrossChainPaySheet({ bill, onClose, onSuccess }: Props) {
 
           <motion.section
             onClick={e => e.stopPropagation()}
-            style={{ position: 'relative', width: '100%', maxWidth: 500, borderRadius: '28px 28px 0 0', background: 'color-mix(in srgb, var(--card) 95%, white 2%)', border: '1px solid var(--line)', overflow: 'hidden' }}
+            style={{
+              position: 'relative', width: '100%', maxWidth: 500,
+              borderRadius: '26px 26px 0 0',
+              background: 'color-mix(in srgb, var(--card) 95%, white 2%)',
+              border: '1px solid var(--line)',
+              maxHeight: '92dvh',
+              overflowY: 'auto',
+              WebkitOverflowScrolling: 'touch',
+              boxShadow: '0 -16px 40px rgba(0,0,0,0.5)',
+            }}
             initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }}
             transition={spring}
           >
@@ -75,7 +84,7 @@ export function CrossChainPaySheet({ bill, onClose, onSuccess }: Props) {
               <div style={{ width: 40, height: 4, borderRadius: 99, background: 'var(--line2)' }} />
             </div>
 
-            <div style={{ padding: '8px 24px 36px' }}>
+            <div style={{ padding: '8px 18px calc(24px + env(safe-area-inset-bottom, 14px))' }}>
               {step === 'done' ? (
                 // ── SUCCESS ──────────────────────────────────────────────
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '24px 0', gap: 16, textAlign: 'center' }}>

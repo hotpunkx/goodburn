@@ -61,8 +61,8 @@ contract BillSwipeDeployTest is BillSwipeTestBase {
     }
 
     function test_Deploy_RevertFeeTooHigh() public {
-        vm.expectRevert(abi.encodeWithSelector(BillSwipe.FeeTooHigh.selector, 201));
-        new BillSwipe(address(usdc), owner, 201, feeRecipient);
+        vm.expectRevert(abi.encodeWithSelector(BillSwipe.FeeTooHigh.selector, 1001));
+        new BillSwipe(address(usdc), owner, 1001, feeRecipient);
     }
 
     function test_Deploy_RevertFeeWithZeroRecipient() public {

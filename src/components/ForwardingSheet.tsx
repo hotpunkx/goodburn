@@ -124,7 +124,8 @@ export function ForwardingSheet({ bill, onClose, onSuccess }: ForwardingSheetPro
             style={{
               position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 91,
               background: 'var(--canvas)', borderRadius: '24px 24px 0 0',
-              padding: '28px 24px 40px', maxWidth: 520, margin: '0 auto',
+              padding: '20px 20px calc(24px + env(safe-area-inset-bottom, 14px))', maxWidth: 520, margin: '0 auto',
+              maxHeight: '92dvh', overflowY: 'auto', WebkitOverflowScrolling: 'touch',
               boxShadow: '0 -24px 64px rgba(0,0,0,.4)',
             }}
           >

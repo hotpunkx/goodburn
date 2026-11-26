@@ -14,7 +14,7 @@ import { useConnectorClient } from 'wagmi'
 const appKit = new AppKit()
 
 const SPRING = { type: 'spring' as const, stiffness: 380, damping: 38 }
-const GOLD   = 'linear-gradient(135deg,var(--gold),var(--gold2))'
+const GOLD   = 'linear-gradient(140deg, #d4af37, #b88f32)'
 
 // Tokens swappable on Arc Testnet via Circle Swap Kit (testnet only supports Arc_Testnet)
 const SWAP_TOKENS = ['USDC', 'EURC'] as const
@@ -143,8 +143,10 @@ export function SwapSheet({ bill, onClose, onSuccess }: SwapSheetProps) {
               position: 'fixed', bottom: 0, left: 0, right: 0,
               background: 'var(--bg)', borderRadius: '24px 24px 0 0',
               border: '1px solid var(--line)', borderBottom: 'none',
-              padding: '28px 24px 40px', zIndex: 50,
+              padding: '20px 20px calc(24px + env(safe-area-inset-bottom, 14px))', zIndex: 50,
               maxWidth: 480, margin: '0 auto',
+              maxHeight: '92dvh', overflowY: 'auto', WebkitOverflowScrolling: 'touch',
+              boxShadow: '0 -16px 40px rgba(0,0,0,0.5)',
             }}
           >
             {/* handle */}

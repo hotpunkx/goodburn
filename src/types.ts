@@ -19,7 +19,7 @@ export interface Bill {
   imageUrl?: string
 }
 
-export type Tab = 'home' | 'upload' | 'swipe' | 'mybills' | 'leaderboard' | 'agent' | 'bridge' | 'wallets'
+export type Tab = 'home' | 'explore' | 'donations' | 'upload' | 'swipe' | 'mybills' | 'leaderboard' | 'agent' | 'bridge' | 'wallets'
 
 export interface LeaderEntry {
   address: string
@@ -53,4 +53,19 @@ export const CATEGORY_COLORS: Record<string, string> = {
   Emergency: '#c41f1f',
   Startup: '#d4a017',
   Other: '#8a849c',
+}
+
+export interface PatronTier {
+  name: string
+  level: 'Bronze' | 'Silver' | 'Gold' | 'Titan'
+  color: string
+  badge: string
+  thresholdUSD: number
+}
+
+export interface ProfileMetadata {
+  moniker: string
+  bio: string
+  avatarUrl: string
+  socialHandle: string
 }

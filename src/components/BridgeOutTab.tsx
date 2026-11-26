@@ -9,13 +9,14 @@
  */
 
 import { useState, useCallback } from 'react'
-import { useAccount, useConnectorClient, useSwitchChain } from 'wagmi'
+import { useConnectorClient, useSwitchChain } from 'wagmi'
+import { useEffectiveAccount } from '../hooks/useDevAccount'
 import { arcTestnet, baseSepolia, sepolia, arbitrumSepolia, base, mainnet as ethMainnet, arbitrum } from 'viem/chains'
 import type { Chain, EIP1193Provider } from 'viem'
 import { numberToHex } from 'viem'
 import { ARC_TESTNET_ID, ARC_MAINNET_ID, isArcChain } from '../contract'
 import { useUSDCBalance } from '../hooks/useUSDCBalance'
-import { ConnectKitButton } from 'connectkit'
+import { ConnectWalletButton } from './ConnectWalletButton'
 
 // ── Destination chains ─────────────────────────────────────────────────────
 interface DestChain {
@@ -89,7 +90,7 @@ const STEP_LABEL: Record<BridgeStep, string> = {
 const gold = 'linear-gradient(135deg,var(--gold),var(--gold2))'
 
 export function BridgeOutTab() {
-  const { address, isConnected, chainId: walletChainId } = useAccount()
+  const { address, isConnected, chainId: walletChainId } = useEffectiveAccount()
   const { data: connectorClient } = useConnectorClient()
   const { switchChainAsync } = useSwitchChain()
   const { display: balDisplay } = useUSDCBalance(address)
@@ -183,7 +184,7 @@ export function BridgeOutTab() {
   if (!isConnected) return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '80px 20px', gap: 24, textAlign: 'center' }}>
       <p style={{ font: '600 20px var(--serif)', color: 'var(--ink)' }}>Connect your wallet to bridge USDC</p>
-      <ConnectKitButton />
+      <ConnectWalletButton />
     </div>
   )
 
@@ -194,11 +195,11 @@ export function BridgeOutTab() {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 18, maxWidth: 560 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 18, maxWidth: 560, margin: '0 auto' }}>
 
       <div style={panel}>
         <div style={{ height: 3, background: 'linear-gradient(90deg,var(--rose),var(--gold))' }} />
-        <div style={{ padding: '22px 24px 28px', display: 'flex', flexDirection: 'column', gap: 20 }}>
+        <div style={{ padding: '16px 16px 24px', display: 'flex', flexDirection: 'column', gap: 18 }}>
           <div>
             <h2 style={{ font: '700 22px var(--serif)', color: 'var(--ink)' }}>Bridge USDC out of Arc</h2>
             <p style={{ fontSize: 13, color: 'var(--mute)', marginTop: 4 }}>

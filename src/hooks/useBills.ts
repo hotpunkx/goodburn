@@ -9,9 +9,13 @@
 
 import { useReadContract, useAccount } from 'wagmi'
 import { useState, useEffect, useCallback, useRef } from 'react'
+import { createPublicClient, http } from 'viem'
+import { arcTestnet, arcMainnet } from '../config'
 import { BILLSWIPE_ABI, getBillSwipeAddress, ARC_TESTNET_ID, ARC_MAINNET_ID, isArcChain } from '../contract'
 import type { Bill, BillStatus, ActivityItem, LeaderEntry } from '../types'
 import type { IndexedBill, IndexedActivity } from '../../server/indexer'
+
+const API_BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? ''
 
 // ── Chain helpers ─────────────────────────────────────────────────────────────
 
@@ -39,35 +43,116 @@ export function useBill(id: bigint | undefined) {
 
 const STATUS_MAP: BillStatus[] = ['Open', 'Paid', 'Cancelled', 'Expired']
 
+function safeBigInt(val: unknown, fallback: bigint = 0n): bigint {
+  if (typeof val === 'bigint') return val
+  if (val == null) return fallback
+  try {
+    return BigInt(val as string | number)
+  } catch {
+    return fallback
+  }
+}
+
 function fromIndexed(b: IndexedBill): Bill {
   return {
-    id:            BigInt(b.id),
-    requester:     b.requester,
-    payoutAddress: b.payoutAddress ?? b.requester,   // back-compat: old bills w/o field
-    amount:        BigInt(b.amount),
-    funded:        BigInt(b.funded),
-    metadataURI:   b.metadataURI,
-    deadline:      BigInt(b.deadline),
-    status:        (STATUS_MAP.includes(b.status) ? b.status : 'Open'),
-    paidBy:        b.paidBy,
-    paidAt:        BigInt(b.paidAt),
-    txNote:        b.txNote,
-    title:         b.title,
-    pitch:         b.pitch,
-    category:      b.category,
-    imageUrl:      b.imageUrl,
+    id:            safeBigInt(b?.id),
+    requester:     b?.requester ?? '',
+    payoutAddress: b?.payoutAddress ?? b?.requester ?? '',   // back-compat: old bills w/o field
+    amount:        safeBigInt(b?.amount),
+    funded:        safeBigInt(b?.funded),
+    metadataURI:   b?.metadataURI ?? '',
+    deadline:      safeBigInt(b?.deadline),
+    status:        (STATUS_MAP.includes(b?.status) ? b.status : 'Open'),
+    paidBy:        b?.paidBy ?? '',
+    paidAt:        safeBigInt(b?.paidAt),
+    txNote:        b?.txNote ?? '',
+    title:         b?.title,
+    pitch:         b?.pitch,
+    category:      b?.category,
+    imageUrl:      b?.imageUrl,
   }
 }
 
 function fromIndexedActivity(a: IndexedActivity): ActivityItem {
   return {
-    billId:    BigInt(a.billId),
-    payer:     a.payer,
-    requester: a.requester,
-    amount:    BigInt(a.amount),
-    txNote:    a.txNote,
-    timestamp: BigInt(a.timestamp),
-    txHash:    a.txHash,
+    billId:    safeBigInt(a?.billId),
+    payer:     a?.payer ?? '',
+    requester: a?.requester ?? '',
+    amount:    safeBigInt(a?.amount),
+    txNote:    a?.txNote ?? '',
+    timestamp: safeBigInt(a?.timestamp),
+    txHash:    a?.txHash ?? '',
+  }
+}
+
+async function fetchMetadata(uri: string): Promise<Partial<Bill>> {
+  if (!uri || uri.startsWith('\x00')) return {}
+  try {
+    const url = uri.startsWith('ipfs://') ? `https://ipfs.io/ipfs/${uri.slice(7)}` : uri
+    const res = await fetch(url, { signal: AbortSignal.timeout(4000) })
+    if (!res.ok) return {}
+    const j = await res.json() as { title?: string; pitch?: string; category?: string; imageUrl?: string }
+    return { title: j.title, pitch: j.pitch, category: j.category, imageUrl: j.imageUrl }
+  } catch {
+    return {}
+  }
+}
+
+async function fetchDirectFromChain(chainId: number): Promise<{ bills: Bill[]; activity: ActivityItem[] }> {
+  const chain = chainId === ARC_MAINNET_ID ? arcMainnet : arcTestnet
+  const client = createPublicClient({ chain, transport: http() })
+  const address = getBillSwipeAddress(chainId)
+  if (!address || address === '0x' || address.length < 10) return { bills: [], activity: [] }
+
+  try {
+    const countRaw = await client.readContract({
+      address,
+      abi: BILLSWIPE_ABI,
+      functionName: 'billCount',
+    }) as bigint
+    const count = Number(countRaw)
+    const bills: Bill[] = []
+
+    for (let i = count; i >= 1; i--) {
+      try {
+        const r = await client.readContract({
+          address,
+          abi: BILLSWIPE_ABI,
+          functionName: 'getBill',
+          args: [BigInt(i)],
+        }) as {
+          id: bigint; requester: string; payoutAddress: string; amount: bigint; funded: bigint
+          metadataURI: string; deadline: bigint; status: number
+          paidBy: string; paidAt: bigint; txNote: string
+        }
+
+        const meta = await fetchMetadata(r.metadataURI)
+        bills.push({
+          id:            r.id,
+          requester:     r.requester,
+          payoutAddress: r.payoutAddress ?? r.requester,
+          amount:        r.amount,
+          funded:        r.funded,
+          metadataURI:   r.metadataURI,
+          deadline:      r.deadline,
+          status:        (STATUS_MAP[r.status] ?? 'Open'),
+          paidBy:        r.paidBy,
+          paidAt:        r.paidAt,
+          txNote:        r.txNote,
+          title:         meta.title,
+          pitch:         meta.pitch,
+          category:      meta.category,
+          imageUrl:      meta.imageUrl,
+        })
+      } catch (err) {
+        console.warn(`[onchain-fallback] Error reading bill ${i}:`, err)
+      }
+    }
+
+    return { bills, activity: [] }
+  } catch (e) {
+    console.warn('[onchain-fallback] RPC read error:', e)
+    return { bills: [], activity: [] }
   }
 }
 
@@ -91,14 +176,20 @@ export function useBillEvents() {
     let cancelled = false
     const check = async () => {
       try {
-        const res = await fetch(`/api/ready?chainId=${chainId}`)
-        if (!res.ok) return
+        const res = await fetch(`${API_BASE}/api/ready?chainId=${chainId}`, { signal: AbortSignal.timeout(2500) })
+        if (!res.ok) {
+          if (!cancelled) setSyncing(false)
+          return
+        }
         const { ready } = await res.json() as { ready: boolean }
         if (!cancelled) setSyncing(!ready)
-      } catch { /* backend not yet up */ }
+      } catch {
+        // Backend not running locally -> switch off syncing spinner
+        if (!cancelled) setSyncing(false)
+      }
     }
     void check()
-    const id = setInterval(() => { void check() }, 2000)
+    const id = setInterval(() => { void check() }, 3000)
     return () => { cancelled = true; clearInterval(id) }
   }, [chainId])
 
@@ -107,8 +198,8 @@ export function useBillEvents() {
     setLoading(true)
     try {
       const [billsRes, actRes] = await Promise.all([
-        fetch(`/api/bills?chainId=${chainId}`,    { signal }),
-        fetch(`/api/activity?chainId=${chainId}`, { signal }),
+        fetch(`${API_BASE}/api/bills?chainId=${chainId}`,    { signal }),
+        fetch(`${API_BASE}/api/activity?chainId=${chainId}`, { signal }),
       ])
       if (!billsRes.ok || !actRes.ok) throw new Error('backend unavailable')
 
@@ -120,6 +211,7 @@ export function useBillEvents() {
 
       setBills(convertedBills)
       setActivity(convertedActivity)
+      setSyncing(false)
 
       // Build leaderboard from activity
       const payerMap = new Map<string, { totalPaid: bigint; billCount: number; lastPaidAt: number }>()
@@ -138,7 +230,11 @@ export function useBillEvents() {
       )
     } catch (e) {
       if (e instanceof Error && e.name === 'AbortError') return
-      console.warn('[useBills] fetch error:', e)
+      // Fallback to direct on-chain reading
+      const fallback = await fetchDirectFromChain(chainId)
+      setBills(fallback.bills)
+      setActivity(fallback.activity)
+      setSyncing(false)
     } finally {
       setLoading(false)
     }
@@ -161,9 +257,9 @@ export function useBillEvents() {
   // Manual refetch — triggers a backend force-refresh (re-runs billCount + getBill)
   const refetch = useCallback(async () => {
     setSyncing(true)
-    try { await fetch(`/api/refresh?chainId=${chainId}`, { method: 'POST' }) } catch { /* ok */ }
-    // Give the indexer time to complete the re-load, then pull fresh data
-    await new Promise<void>(r => setTimeout(r, 5000))
+    try { await fetch(`${API_BASE}/api/refresh?chainId=${chainId}`, { method: 'POST', signal: AbortSignal.timeout(2000) }) } catch { /* ok */ }
+    // Give time to complete re-load, then pull fresh data
+    await new Promise<void>(r => setTimeout(r, 1500))
     void fetchAll()
   }, [chainId, fetchAll])
 

@@ -146,16 +146,16 @@ export function AgentTab({ bills }: { bills: Bill[] }) {
   const budgetPct = Math.min(100, (spentToday / rules.dailyBudget) * 100)
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 18, maxWidth: 680, margin: '0 auto' }}>
 
       {/* ── HERO PANEL ─────────────────────────────────────────────── */}
       <div style={panel}>
         <div style={{ height: 3, background: 'linear-gradient(90deg,var(--rose),var(--gold))' }} />
-        <div style={{ padding: '22px 24px 26px' }}>
-          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16 }}>
-            <div>
-              <h2 style={{ font: '700 22px var(--serif)', color: 'var(--ink)', marginBottom: 4 }}>Billionaire Agent</h2>
-              <p style={{ fontSize: 14, color: 'var(--mute)' }}>
+        <div style={{ padding: '16px 16px 20px' }}>
+          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+            <div style={{ flex: '1 1 200px' }}>
+              <h2 style={{ font: '700 20px var(--serif)', color: 'var(--ink)', marginBottom: 4 }}>Billionaire Agent</h2>
+              <p style={{ fontSize: 13, color: 'var(--mute)' }}>
                 Autonomous wallet that scores pitches and pays bills within your rules.
                 Backed by Circle Developer-Controlled Wallets — no browser interaction needed.
               </p>

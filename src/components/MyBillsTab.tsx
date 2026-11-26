@@ -1,5 +1,5 @@
-import { useAccount } from 'wagmi'
-import { ConnectKitButton } from 'connectkit'
+import { useEffectiveAccount } from '../hooks/useDevAccount'
+import { ConnectWalletButton } from './ConnectWalletButton'
 import { formatUnits } from 'viem'
 import type { Bill } from '../types'
 import { USDC_DECIMALS, addressUrl, txUrl, formatAddress } from '../contract'
@@ -16,13 +16,13 @@ const STATUS_STYLE: Record<string, { bg: string; color: string }> = {
 }
 
 export function MyBillsTab({ bills, loading }: { bills: Bill[]; loading: boolean }) {
-  const { address, isConnected } = useAccount()
+  const { address, isConnected } = useEffectiveAccount()
   const { cancelBill, isPending } = useCancelBill()
 
   if (!isConnected) return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '80px 20px', gap: 24, textAlign: 'center' }}>
       <p style={{ font: '600 20px var(--serif)' }}>Connect to view your bills</p>
-      <ConnectKitButton />
+      <ConnectWalletButton />
     </div>
   )
 
@@ -44,7 +44,7 @@ export function MyBillsTab({ bills, loading }: { bills: Bill[]; loading: boolean
   )
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 680, margin: '0 auto' }}>
       <h2 style={{ font: '700 22px var(--serif)', marginBottom: 4 }}>My Bills</h2>
 
       {myBills.map(bill => {

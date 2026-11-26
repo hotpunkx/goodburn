@@ -7,6 +7,7 @@ import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {Pausable} from "@openzeppelin/contracts/utils/Pausable.sol";
 
+/// @title GoodBurn (BillSwipe) — Zero-custody & Vault-enabled USDC bill settlement on Arc
 contract BillSwipe is Ownable, ReentrancyGuard, Pausable {
     using SafeERC20 for IERC20;
 
@@ -35,11 +36,21 @@ contract BillSwipe is Ownable, ReentrancyGuard, Pausable {
     uint256 public billCount;
     mapping(address => uint256) public openBillCount;
 
+    /// @notice True when the bill has no requester wallet and is settled manually by the GoodBurn team.
+    mapping(uint256 => bool) public isExternalBill;
+    /// @notice Proof URI recorded by the GoodBurn team after fulfilling an external-link bill.
+    mapping(uint256 => string) public manualFulfillmentProof;
+    /// @notice Pre-funded USDC vault balance per donor (withdrawable anytime).
+    mapping(address => uint256) public donorBalance;
+
     uint256 public constant MAX_OPEN_BILLS = 5;
-    uint256 public constant MAX_FEE_BPS = 200;
+    uint256 public constant MAX_FEE_BPS = 1000; // 10.00%
+    uint256 public constant MAX_BATCH_SIZE = 20;
 
     uint256 public feeBps;
+    uint256 public manualFeeBps = 1000; // 10% default for external-link manual payouts
     address public feeRecipient;
+    address public manualTreasury;
     IERC20 public immutable usdc;
 
     error BillNotFound(uint256 id);
@@ -54,6 +65,10 @@ contract BillSwipe is Ownable, ReentrancyGuard, Pausable {
     error InvalidFeeRecipient();
     error ZeroAddress();
     error MetadataURIEmpty();
+    error EmptyBatch();
+    error BatchTooLarge(uint256 length);
+    error InsufficientVaultBalance(uint256 available, uint256 required);
+    error NotExternalBill(uint256 id);
 
     event BillCreated(
         uint256 indexed id,
@@ -76,12 +91,12 @@ contract BillSwipe is Ownable, ReentrancyGuard, Pausable {
     event BillCancelled(uint256 indexed id, address indexed requester);
     event BillExpired(uint256 indexed id);
     event FeeUpdated(uint256 feeBps, address feeRecipient);
+    event ManualFeeUpdated(uint256 manualFeeBps, address manualTreasury);
+    event ManualBillFulfilled(uint256 indexed id, string proofURI);
+    event VaultDeposited(address indexed donor, uint256 amount, uint256 newBalance);
+    event VaultWithdrawn(address indexed donor, uint256 amount, uint256 newBalance);
 
-    /// @notice Creates a new BillSwipe contract.
-    /// @param _usdc The USDC token address used for bill payments.
-    /// @param _owner The owner address for administrative controls.
-    /// @param _feeBps The protocol fee in basis points.
-    /// @param _feeRecipient The address that receives protocol fees when enabled.
+    /// @notice Creates a new GoodBurn / BillSwipe contract.
     constructor(address _usdc, address _owner, uint256 _feeBps, address _feeRecipient) Ownable(_owner) {
         if (_usdc == address(0)) revert ZeroAddress();
         if (_feeBps > MAX_FEE_BPS) revert FeeTooHigh(_feeBps);
@@ -90,24 +105,47 @@ contract BillSwipe is Ownable, ReentrancyGuard, Pausable {
         usdc = IERC20(_usdc);
         feeBps = _feeBps;
         feeRecipient = _feeRecipient;
+        manualTreasury = _feeRecipient != address(0) ? _feeRecipient : _owner;
     }
 
-    /// @notice Creates a new bill request.
-    /// @param amount The requested gross amount in USDC smallest units.
-    /// @param metadataURI The metadata URI (for example, IPFS URI).
-    /// @param deadline The UNIX timestamp after which bill can be expired.
-    /// @return billId The newly created bill id.
+    /// @notice Creates a new bill request (4-arg backwards-compatible overload).
     function createBill(
         uint256 amount,
         string calldata metadataURI,
         uint256 deadline,
         address payoutAddress
     ) external whenNotPaused returns (uint256 billId) {
+        return _createBill(amount, metadataURI, deadline, payoutAddress, false);
+    }
+
+    /// @notice Creates a new bill request, optionally flagged as an external donation link (10% manual fee).
+    function createBill(
+        uint256 amount,
+        string calldata metadataURI,
+        uint256 deadline,
+        address payoutAddress,
+        bool isExternalLink
+    ) external whenNotPaused returns (uint256 billId) {
+        return _createBill(amount, metadataURI, deadline, payoutAddress, isExternalLink);
+    }
+
+    function _createBill(
+        uint256 amount,
+        string calldata metadataURI,
+        uint256 deadline,
+        address payoutAddress,
+        bool isExternalLink
+    ) internal returns (uint256 billId) {
         if (amount == 0) revert AmountIsZero();
         if (bytes(metadataURI).length == 0) revert MetadataURIEmpty();
         if (deadline <= block.timestamp) revert DeadlineMustBeFuture();
         if (openBillCount[msg.sender] >= MAX_OPEN_BILLS) revert TooManyOpenBills(msg.sender);
-        if (payoutAddress == address(0)) payoutAddress = msg.sender;
+
+        if (isExternalLink) {
+            payoutAddress = manualTreasury;
+        } else if (payoutAddress == address(0)) {
+            payoutAddress = msg.sender;
+        }
 
         billId = ++billCount;
         bills[billId] = Bill({
@@ -124,39 +162,32 @@ contract BillSwipe is Ownable, ReentrancyGuard, Pausable {
             txNote: ""
         });
 
+        if (isExternalLink) {
+            isExternalBill[billId] = true;
+        }
+
         openBillCount[msg.sender] += 1;
 
         emit BillCreated(billId, msg.sender, payoutAddress, amount, metadataURI, deadline);
     }
 
-    /// @notice Pays the remaining amount of an open bill in one transaction.
-    /// @param id The bill id.
-    /// @param txNote An optional note attached to the payment.
+    /// @notice Pays the remaining amount of an open bill in one transaction from wallet.
     function payBill(uint256 id, string calldata txNote) external nonReentrant whenNotPaused {
-        Bill storage bill = _requireOpenBill(id);
+        _settleBillFromWallet(id, msg.sender, txNote);
+    }
 
-        if (msg.sender == bill.payoutAddress) revert SelfPayNotAllowed();
+    /// @notice Pays multiple open bills in a single transaction from wallet.
+    function payBatch(uint256[] calldata ids, string calldata txNote) external nonReentrant whenNotPaused {
+        uint256 len = ids.length;
+        if (len == 0) revert EmptyBatch();
+        if (len > MAX_BATCH_SIZE) revert BatchTooLarge(len);
 
-        uint256 remaining = bill.amount - bill.funded;
-        uint256 fee = (remaining * feeBps) / 10_000;
-
-        _collectPayment(msg.sender, bill.payoutAddress, remaining, fee);
-
-        bill.funded = bill.amount;
-        bill.status = BillStatus.Paid;
-        bill.paidBy = msg.sender;
-        bill.paidAt = block.timestamp;
-        bill.txNote = txNote;
-
-        _decrementOpenBillCount(bill.requester);
-
-        emit BillPaid(id, msg.sender, bill.requester, bill.amount, txNote, block.timestamp);
+        for (uint256 i = 0; i < len; ++i) {
+            _settleBillFromWallet(ids[i], msg.sender, txNote);
+        }
     }
 
     /// @notice Contributes a partial or full remaining amount to an open bill.
-    /// @param id The bill id.
-    /// @param amount The contribution amount in USDC smallest units.
-    /// @param txNote An optional note stored if this contribution completes the bill.
     function contribute(uint256 id, uint256 amount, string calldata txNote) external nonReentrant whenNotPaused {
         Bill storage bill = _requireOpenBill(id);
 
@@ -166,7 +197,8 @@ contract BillSwipe is Ownable, ReentrancyGuard, Pausable {
         uint256 remaining = bill.amount - bill.funded;
         if (amount > remaining) revert OverpayNotAllowed(remaining);
 
-        uint256 fee = (amount * feeBps) / 10_000;
+        uint256 activeBps = isExternalBill[id] ? manualFeeBps : feeBps;
+        uint256 fee = (amount * activeBps) / 10_000;
         _collectPayment(msg.sender, bill.payoutAddress, amount, fee);
 
         bill.funded += amount;
@@ -185,15 +217,59 @@ contract BillSwipe is Ownable, ReentrancyGuard, Pausable {
         }
     }
 
-    /// @notice Emits an event to indicate a bill was passed to another user.
-    /// @param id The bill id.
+    // ── Donor Pre-Funded Vault ───────────────────────────────────────────────
+
+    /// @notice Deposits USDC into the caller's personal GoodBurn Vault for instant 1-sign payments.
+    function deposit(uint256 amount) external nonReentrant whenNotPaused {
+        if (amount == 0) revert AmountIsZero();
+        usdc.safeTransferFrom(msg.sender, address(this), amount);
+        donorBalance[msg.sender] += amount;
+        emit VaultDeposited(msg.sender, amount, donorBalance[msg.sender]);
+    }
+
+    /// @notice Withdraws unused USDC from the caller's personal GoodBurn Vault.
+    function withdraw(uint256 amount) external nonReentrant {
+        if (amount == 0) revert AmountIsZero();
+        uint256 bal = donorBalance[msg.sender];
+        if (bal < amount) revert InsufficientVaultBalance(bal, amount);
+        donorBalance[msg.sender] = bal - amount;
+        usdc.safeTransfer(msg.sender, amount);
+        emit VaultWithdrawn(msg.sender, amount, donorBalance[msg.sender]);
+    }
+
+    /// @notice Pays a single open bill using pre-deposited Vault balance (no ERC-20 approve needed).
+    function payFromVault(uint256 id, string calldata txNote) external nonReentrant whenNotPaused {
+        _settleBillFromVault(id, msg.sender, txNote);
+    }
+
+    /// @notice Pays multiple open bills in one transaction using pre-deposited Vault balance.
+    function payBatchFromVault(uint256[] calldata ids, string calldata txNote) external nonReentrant whenNotPaused {
+        uint256 len = ids.length;
+        if (len == 0) revert EmptyBatch();
+        if (len > MAX_BATCH_SIZE) revert BatchTooLarge(len);
+
+        for (uint256 i = 0; i < len; ++i) {
+            _settleBillFromVault(ids[i], msg.sender, txNote);
+        }
+    }
+
+    // ── External Link Fulfillment Proof ──────────────────────────────────────
+
+    /// @notice Records proof after the GoodBurn team manually pays an external-link bill.
+    function markManualFulfilled(uint256 id, string calldata proofURI) external onlyOwner {
+        _requireBillExists(id);
+        if (!isExternalBill[id]) revert NotExternalBill(id);
+        manualFulfillmentProof[id] = proofURI;
+        emit ManualBillFulfilled(id, proofURI);
+    }
+
+    /// @notice Emits an event to indicate a bill was passed.
     function passBill(uint256 id) external {
         _requireBillExists(id);
         emit BillPassed(id, msg.sender, block.timestamp);
     }
 
     /// @notice Cancels an open bill. Callable only by the bill requester.
-    /// @param id The bill id.
     function cancelBill(uint256 id) external {
         Bill storage bill = _requireOpenBill(id);
         if (msg.sender != bill.requester) revert NotRequester(id);
@@ -205,7 +281,6 @@ contract BillSwipe is Ownable, ReentrancyGuard, Pausable {
     }
 
     /// @notice Marks an open bill as expired if its deadline has passed.
-    /// @param id The bill id.
     function markExpired(uint256 id) external {
         Bill storage bill = _requireOpenBill(id);
         if (block.timestamp <= bill.deadline) revert DeadlineMustBeFuture();
@@ -216,9 +291,7 @@ contract BillSwipe is Ownable, ReentrancyGuard, Pausable {
         emit BillExpired(id);
     }
 
-    /// @notice Updates protocol fee settings.
-    /// @param newFeeBps The new fee in basis points.
-    /// @param newFeeRecipient The new fee recipient address.
+    /// @notice Updates direct-wallet protocol fee settings (e.g. 500 = 5%).
     function setFee(uint256 newFeeBps, address newFeeRecipient) external onlyOwner {
         if (newFeeBps > MAX_FEE_BPS) revert FeeTooHigh(newFeeBps);
         if (newFeeBps > 0 && newFeeRecipient == address(0)) revert InvalidFeeRecipient();
@@ -229,35 +302,83 @@ contract BillSwipe is Ownable, ReentrancyGuard, Pausable {
         emit FeeUpdated(newFeeBps, newFeeRecipient);
     }
 
-    /// @notice Pauses create and payment operations.
+    /// @notice Updates manual external-link fee settings (e.g. 1000 = 10%) and team treasury.
+    function setManualFee(uint256 newManualFeeBps, address newManualTreasury) external onlyOwner {
+        if (newManualFeeBps > MAX_FEE_BPS) revert FeeTooHigh(newManualFeeBps);
+        if (newManualTreasury == address(0)) revert ZeroAddress();
+
+        manualFeeBps = newManualFeeBps;
+        manualTreasury = newManualTreasury;
+
+        emit ManualFeeUpdated(newManualFeeBps, newManualTreasury);
+    }
+
     function pause() external onlyOwner {
         _pause();
     }
 
-    /// @notice Unpauses create and payment operations.
     function unpause() external onlyOwner {
         _unpause();
     }
 
-    /// @notice Blocks ownership renunciation while the contract is paused to prevent permanent bricking.
     function renounceOwnership() public override onlyOwner {
         if (paused()) revert("BillSwipe: renounce blocked while paused");
         super.renounceOwnership();
     }
 
-    /// @notice Returns a bill by id.
-    /// @param id The bill id.
-    /// @return The full Bill struct.
     function getBill(uint256 id) external view returns (Bill memory) {
         _requireBillExists(id);
         return bills[id];
     }
 
-    /// @notice Returns the number of currently open bills for a user.
-    /// @param user The user wallet address.
-    /// @return The user's open bill count.
     function getOpenBillCount(address user) external view returns (uint256) {
         return openBillCount[user];
+    }
+
+    function _settleBillFromWallet(uint256 id, address payer, string calldata txNote) internal {
+        Bill storage bill = _requireOpenBill(id);
+        if (payer == bill.payoutAddress) revert SelfPayNotAllowed();
+
+        uint256 remaining = bill.amount - bill.funded;
+        uint256 activeBps = isExternalBill[id] ? manualFeeBps : feeBps;
+        uint256 fee = (remaining * activeBps) / 10_000;
+
+        _collectPayment(payer, bill.payoutAddress, remaining, fee);
+
+        bill.funded = bill.amount;
+        bill.status = BillStatus.Paid;
+        bill.paidBy = payer;
+        bill.paidAt = block.timestamp;
+        bill.txNote = txNote;
+
+        _decrementOpenBillCount(bill.requester);
+
+        emit BillPaid(id, payer, bill.requester, bill.amount, txNote, block.timestamp);
+    }
+
+    function _settleBillFromVault(uint256 id, address payer, string calldata txNote) internal {
+        Bill storage bill = _requireOpenBill(id);
+        if (payer == bill.payoutAddress) revert SelfPayNotAllowed();
+
+        uint256 remaining = bill.amount - bill.funded;
+        uint256 bal = donorBalance[payer];
+        if (bal < remaining) revert InsufficientVaultBalance(bal, remaining);
+
+        donorBalance[payer] = bal - remaining;
+
+        uint256 activeBps = isExternalBill[id] ? manualFeeBps : feeBps;
+        uint256 fee = (remaining * activeBps) / 10_000;
+        _distributeFromContract(bill.payoutAddress, remaining, fee);
+
+        bill.funded = bill.amount;
+        bill.status = BillStatus.Paid;
+        bill.paidBy = payer;
+        bill.paidAt = block.timestamp;
+        bill.txNote = txNote;
+
+        _decrementOpenBillCount(bill.requester);
+
+        emit BillPaid(id, payer, bill.requester, bill.amount, txNote, block.timestamp);
     }
 
     function _requireBillExists(uint256 id) internal view {
@@ -278,19 +399,24 @@ contract BillSwipe is Ownable, ReentrancyGuard, Pausable {
     }
 
     function _collectPayment(address payer, address payoutAddress, uint256 grossAmount, uint256 fee) internal {
-        if (fee == 0) {
+        if (fee == 0 || feeRecipient == address(0) || feeRecipient == payoutAddress) {
             usdc.safeTransferFrom(payer, payoutAddress, grossAmount);
             return;
         }
 
         uint256 netAmount = grossAmount - fee;
+        usdc.safeTransferFrom(payer, payoutAddress, netAmount);
+        usdc.safeTransferFrom(payer, feeRecipient, fee);
+    }
 
-        if (feeRecipient == payoutAddress) {
-            usdc.safeTransferFrom(payer, payoutAddress, grossAmount);
+    function _distributeFromContract(address payoutAddress, uint256 grossAmount, uint256 fee) internal {
+        if (fee == 0 || feeRecipient == address(0) || feeRecipient == payoutAddress) {
+            usdc.safeTransfer(payoutAddress, grossAmount);
             return;
         }
 
-        usdc.safeTransferFrom(payer, payoutAddress, netAmount);
-        usdc.safeTransferFrom(payer, feeRecipient, fee);
+        uint256 netAmount = grossAmount - fee;
+        usdc.safeTransfer(payoutAddress, netAmount);
+        usdc.safeTransfer(feeRecipient, fee);
     }
 }

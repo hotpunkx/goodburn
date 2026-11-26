@@ -20,7 +20,7 @@ function Card({ children, style }: { children: React.ReactNode; style?: React.CS
   return (
     <div style={{
       background: 'var(--s1)', border: '1px solid var(--line)',
-      borderRadius: 20, padding: '20px 22px', backdropFilter: 'blur(12px)',
+      borderRadius: 18, padding: '16px 16px', backdropFilter: 'blur(12px)',
       ...style,
     }}>
       {children}
@@ -73,7 +73,7 @@ export function PasskeyWalletTab() {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 18, maxWidth: 680, margin: '0 auto' }}>
       <h2 style={{ font: '700 26px var(--serif)', marginBottom: 2 }}>Wallets &amp; Identity</h2>
       <p style={{ color: 'var(--mute)', fontSize: 14, marginBottom: 6 }}>
         Passkey-powered smart accounts (ERC-4337) on Arc. No seed phrase, gasless transactions via Circle Gas Station.

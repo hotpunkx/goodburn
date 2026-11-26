@@ -152,7 +152,7 @@ contract BillSwipeFuzzTest is BillSwipeTestBase {
 
     /// @dev Any feeBps above 200 should revert.
     function testFuzz_SetFee_TooHighReverts(uint256 feeBps_) public {
-        feeBps_ = bound(feeBps_, 201, type(uint256).max);
+        feeBps_ = bound(feeBps_, 1001, type(uint256).max);
         vm.prank(owner);
         vm.expectRevert(abi.encodeWithSelector(BillSwipe.FeeTooHigh.selector, feeBps_));
         bill.setFee(feeBps_, feeRecipient);
