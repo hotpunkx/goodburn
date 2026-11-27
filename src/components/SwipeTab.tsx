@@ -18,12 +18,17 @@ import {
   Tag,
   Layers,
   Bookmark,
+  ArrowUpRight,
+  ChevronRight,
+  Receipt,
 } from 'lucide-react'
 import { useEffectiveAccount } from '../hooks/useDevAccount'
+import { useUSDCBalance } from '../hooks/useUSDCBalance'
 import { ConnectWalletButton } from './ConnectWalletButton'
 import { PaySheet } from './PaySheet'
 import CardDeckCarousel, { type Slide, type CardDeckControls } from './ui/card-deck-carousel'
-import type { Bill, Category } from '../types'
+import './goodburn-discover.css'
+import type { ActivityItem, Bill, Category, Tab } from '../types'
 import { CATEGORIES } from '../types'
 
 const CATEGORY_IMAGES: Record<string, string> = {
@@ -47,6 +52,10 @@ interface SwipeTabProps {
   onCrossChainPay?: (bill: Bill) => void
   onSwapPay?:       (bill: Bill) => void
   onForwardPay?:    (bill: Bill) => void
+  activity?:        ActivityItem[]
+  billsOpen?:       number
+  onNavigate?:      (tab: Tab) => void
+  isMobileFrame?:   boolean
 }
 
 const SHOWCASE_BILLS: Bill[] = [
@@ -140,8 +149,24 @@ function formatDeadlineDays(deadline: bigint | undefined): string {
   return diffDays === 0 ? 'Due today' : `${diffDays}d left`
 }
 
-export function SwipeTab({ bills, loading, refetch, initialFilter = 'All', focusBillId, onPaySuccess, onCrossChainPay, onSwapPay, onForwardPay }: SwipeTabProps) {
-  const { isConnected } = useEffectiveAccount()
+export function SwipeTab({
+  bills,
+  loading,
+  refetch,
+  initialFilter = 'All',
+  focusBillId,
+  onPaySuccess,
+  onCrossChainPay,
+  onSwapPay,
+  onForwardPay,
+  activity = [],
+  billsOpen,
+  onNavigate,
+  isMobileFrame = false,
+}: SwipeTabProps) {
+  const { isConnected, address } = useEffectiveAccount()
+  const { display: usdcDisplay } = useUSDCBalance(address)
+  const [giftPreset,     setGiftPreset]     = useState<'25' | '100' | '500' | 'full'>('full')
   const [queue,          setQueue]          = useState<Bill[]>([])
   const [payBill,        setPayBill]        = useState<Bill | null>(null)
   const [filter,         setFilter]         = useState<FilterOption>(initialFilter)
@@ -153,6 +178,8 @@ export function SwipeTab({ bills, loading, refetch, initialFilter = 'All', focus
   const [carouselIndex,  setCarouselIndex]  = useState(0)
   const [filterOpen,     setFilterOpen]     = useState(false)
   const [expandedDetail, setExpandedDetail] = useState(false)
+  const [quickGive,      setQuickGive]      = useState(false)
+  const [pcFilterOpen,   setPcFilterOpen]   = useState(false)
   const filterRef = useRef<HTMLDivElement>(null)
 
   const [bookmarks, setBookmarks] = useState<Set<string>>(() => {
@@ -172,7 +199,7 @@ export function SwipeTab({ bills, loading, refetch, initialFilter = 'All', focus
     }
     if (filterOpen) {
       document.addEventListener('mousedown', handleClickOutside)
-      return () => document.removeEventListener('mousedown', handleClickOutside)
+  return () => document.removeEventListener('mousedown', handleClickOutside)
     }
   }, [filterOpen])
 
@@ -267,7 +294,7 @@ export function SwipeTab({ bills, loading, refetch, initialFilter = 'All', focus
   }
 
   if (!isConnected) {
-    return (
+  return (
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '80px 20px', gap: 24, textAlign: 'center' }}>
         <p style={{ font: '600 20px var(--serif)' }}>Connect your wallet to start swiping</p>
         <ConnectWalletButton />
@@ -281,6 +308,10 @@ export function SwipeTab({ bills, loading, refetch, initialFilter = 'All', focus
       ? Math.min(100, Math.round(((sl.fundedUSD ?? 0) / sl.amountUSD) * 100))
       : 0
 
+    const deadlineSec = sl.rawBill?.deadline ? Number(sl.rawBill.deadline) : 0
+    const hoursLeft = deadlineSec > 0 ? Math.ceil((deadlineSec - Date.now() / 1000) / 3600) : 999
+    const isEndingSoon = hoursLeft > 0 && hoursLeft <= 48
+
     const matchPills = [
       sl.category || 'Invoice',
       sl.caption ? 'Has Pitch' : 'On-Chain',
@@ -288,27 +319,57 @@ export function SwipeTab({ bills, loading, refetch, initialFilter = 'All', focus
       sl.deadlineText || 'Open',
     ]
 
-    return (
+  return (
       <div className="cd-overlay">
-        {/* Top Segmented Dash Progress Bar (exact Tinder reference) */}
-        <div style={{ display: 'flex', gap: 4, width: '100%', paddingTop: 2 }}>
-          {billSlides.slice(0, 8).map((_, dashIdx) => (
-            <div
-              key={dashIdx}
-              style={{
-                flex: 1,
-                height: 3,
+        {/* Top Segmented Dash Progress Bar + Ending Soon Ribbon */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%' }}>
+          <div style={{ display: 'flex', gap: 4, width: '100%', paddingTop: 2 }}>
+            {billSlides.slice(0, 8).map((_, dashIdx) => (
+              <div
+                key={dashIdx}
+                style={{
+                  flex: 1,
+                  height: 3,
+                  borderRadius: 99,
+                  background: dashIdx === (index % Math.min(billSlides.length, 8))
+                    ? '#ffffff'
+                    : 'rgba(255, 255, 255, 0.32)',
+                }}
+              />
+            ))}
+          </div>
+
+          {isEndingSoon && (
+            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+              <span style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                background: hoursLeft <= 12 ? '#ea6a32' : '#edd89d',
+                color: '#181715',
+                border: '1.5px solid #181715',
+                boxShadow: '2px 2px 0 #181715',
                 borderRadius: 99,
-                background: dashIdx === (index % Math.min(billSlides.length, 8))
-                  ? '#ffffff'
-                  : 'rgba(255, 255, 255, 0.32)',
-              }}
-            />
-          ))}
+                padding: '3px 10px',
+                fontSize: 11,
+                fontWeight: 800,
+                fontVariantNumeric: 'tabular-nums',
+              }}>
+                <Clock size={11} strokeWidth={2.5} />
+                <span>Ending soon · {hoursLeft}h left</span>
+              </span>
+            </div>
+          )}
         </div>
 
-        {/* Bottom Content Area (exact Tinder reference) */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%' }}>
+        {/* Bottom Content Area (Tap-Zone opens Full Bill Detail View) */}
+        <div
+          onClick={() => setExpandedDetail(true)}
+          role="button"
+          tabIndex={0}
+          onKeyDown={e => { if (e.key === 'Enter') setExpandedDetail(true) }}
+          style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%', cursor: 'pointer', pointerEvents: 'auto' }}
+        >
           {/* Row 1: Title + Amount + Up-Arrow Expand Button */}
           <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 10 }}>
             <div style={{ minWidth: 0, flex: 1 }}>
@@ -334,13 +395,31 @@ export function SwipeTab({ bills, loading, refetch, initialFilter = 'All', focus
                 </span>
               </div>
 
-              {/* Row 2: Subtitle ("Matched 4 Preferences" equivalent) */}
-              <div style={{
-                display: 'flex', alignItems: 'center', gap: 6, marginTop: 4,
-                fontSize: 12.5, fontWeight: 500, color: 'rgba(255,255,255,0.88)',
-              }}>
-                <SlidersHorizontal size={12} />
-                <span>Bill #{sl.billId} · {fundedPct}% funded · Arc L1</span>
+              {/* Partial Funding Progress Bar Inside Card */}
+              <div style={{ marginTop: 6 }}>
+                <div style={{
+                  height: 6,
+                  width: '100%',
+                  background: 'rgba(247, 245, 238, 0.28)',
+                  border: '1px solid #181715',
+                  borderRadius: 99,
+                  overflow: 'hidden',
+                }}>
+                  <div style={{
+                    height: '100%',
+                    width: `${fundedPct}%`,
+                    background: '#ea6a32',
+                    transition: 'width .35s ease',
+                  }} />
+                </div>
+                <div style={{
+                  display: 'flex', alignItems: 'center', gap: 6, marginTop: 4,
+                  fontSize: 11.5, fontWeight: 600, color: 'rgba(255,255,255,0.9)',
+                  fontVariantNumeric: 'tabular-nums',
+                }}>
+                  <SlidersHorizontal size={11} />
+                  <span>Bill #{sl.billId} · {fundedPct}% funded · Arc L1</span>
+                </div>
               </div>
             </div>
 
@@ -403,7 +482,7 @@ export function SwipeTab({ bills, loading, refetch, initialFilter = 'All', focus
     const currentBill = currSlide.rawBill as Bill
     const isBookmarked = currSlide.billId ? bookmarks.has(currSlide.billId) : false
 
-    const actionCircle = (size: number, bg = '#ffffff', shadow = '2px 2px 0 #181715'): React.CSSProperties => ({
+    const actionCircle = (size: number, bg = '#ffffff'): React.CSSProperties => ({
       width: size,
       height: size,
       borderRadius: '50%',
@@ -412,11 +491,9 @@ export function SwipeTab({ bills, loading, refetch, initialFilter = 'All', focus
       display: 'grid',
       placeItems: 'center',
       cursor: 'pointer',
-      boxShadow: shadow,
-      transition: 'transform .14s ease',
     })
 
-    return (
+  return (
       <div style={{
         display: 'flex',
         alignItems: 'center',
@@ -430,6 +507,7 @@ export function SwipeTab({ bills, loading, refetch, initialFilter = 'All', focus
         {/* 1. Rewind */}
         <button
           type="button"
+          className="deck-action-btn"
           onClick={() => {
             if ('vibrate' in navigator) { try { navigator.vibrate(10) } catch {} }
             controls.pullBack()
@@ -444,11 +522,12 @@ export function SwipeTab({ bills, loading, refetch, initialFilter = 'All', focus
         {/* 2. Pass (Crisp White + Ink X) */}
         <button
           type="button"
+          className="deck-action-btn deck-action-btn--lg"
           onClick={() => {
             if ('vibrate' in navigator) { try { navigator.vibrate(12) } catch {} }
             controls.throwLeft()
           }}
-          style={{ ...actionCircle(54, '#ffffff', '3px 3px 0 #181715'), color: '#d64045' }}
+          style={{ ...actionCircle(54, '#ffffff'), color: '#d64045' }}
           aria-label="Pass"
           title="Pass"
         >
@@ -458,6 +537,7 @@ export function SwipeTab({ bills, loading, refetch, initialFilter = 'All', focus
         {/* 3. Star / Bookmark (Butter Yellow) */}
         <button
           type="button"
+          className="deck-action-btn"
           onClick={() => {
             if (currSlide.billId) toggleBookmark(currSlide.billId)
           }}
@@ -474,11 +554,12 @@ export function SwipeTab({ bills, loading, refetch, initialFilter = 'All', focus
         {/* 4. Settle / Pay (Burnt Terracotta Hero Circle) */}
         <button
           type="button"
+          className="deck-action-btn deck-action-btn--lg"
           onClick={() => {
             if ('vibrate' in navigator) { try { navigator.vibrate(18) } catch {} }
             setPayBill(currentBill)
           }}
-          style={{ ...actionCircle(56, '#ea6a32', '3px 3px 0 #181715'), color: '#181715' }}
+          style={{ ...actionCircle(56, '#ea6a32'), color: '#181715' }}
           aria-label="Settle bill"
           title={`Settle $${(Number(currentBill.amount) / 1e6).toFixed(0)} USDC`}
         >
@@ -488,6 +569,7 @@ export function SwipeTab({ bills, loading, refetch, initialFilter = 'All', focus
         {/* 5. Bridge / Quick Pay (Sage Mint Circle) */}
         <button
           type="button"
+          className="deck-action-btn"
           onClick={() => {
             if (onCrossChainPay) onCrossChainPay(currentBill)
             else setPayBill(currentBill)
@@ -508,7 +590,7 @@ export function SwipeTab({ bills, loading, refetch, initialFilter = 'All', focus
       ? Math.min(100, Math.round(((currentSlide.fundedUSD ?? 0) / currentSlide.amountUSD) * 100))
       : 0
 
-    return (
+  return (
       <div style={{ maxWidth: 440, margin: '0 auto', width: '100%', paddingBottom: 16 }}>
         <div style={{
           position: 'relative',
@@ -655,16 +737,563 @@ export function SwipeTab({ bills, loading, refetch, initialFilter = 'All', focus
     ...CATEGORIES.map(c => ({ id: c as FilterOption, label: c })),
   ]
 
-  return (
-    <div style={{ maxWidth: 440, margin: '0 auto', width: '100%', paddingBottom: 6 }} tabIndex={0}>
-      {/* ── Reference Top Bar: [Sliders] [For You | Category | Category ...] [Zap] ── */}
-      <div style={{
+  const activeBillRemainingUSD = currentCarouselBill
+    ? Math.max(0, Number(currentCarouselBill.amount - currentCarouselBill.funded) / 1e6)
+    : 0
+  const selectedGiftUSD = giftPreset === 'full' ? activeBillRemainingUSD : Number(giftPreset)
+  const isExternalPayout = currentCarouselBill?.payoutAddress === '0x0000000000000000000000000000000000000000'
+  const feeUSD = isExternalPayout ? selectedGiftUSD * 0.1 : selectedGiftUSD * 0.05
+  const netToCauseUSD = Math.max(0, selectedGiftUSD - feeUSD)
+  const latestAct = activity[0]
+  const latestActTitle = latestAct
+    ? (bills.find(b => b.id === latestAct.billId)?.title || `Bill #${latestAct.billId.toString()}`)
+    : ''
+
+  const renderDeckSkeleton = (cdH: string, cdW: string, aspect = '3 / 4.1', ar = 3 / 4.1) => (
+    <div
+      aria-busy="true"
+      aria-label="Loading open requests"
+      style={{
+        width: '100%',
+        height: cdH,
         display: 'flex',
+        flexDirection: 'column',
         alignItems: 'center',
-        gap: 8,
-        marginBottom: 4,
-        position: 'relative',
-      }} ref={filterRef}>
+        justifyContent: 'center',
+        padding: '6px 4px 0',
+        boxSizing: 'border-box',
+      }}
+    >
+      <div
+        style={{
+          width: cdW,
+          aspectRatio: aspect,
+          maxHeight: `calc(${cdH} * 0.88)`,
+          maxWidth: `calc(${cdH} * 0.88 * ${ar})`,
+          background: 'linear-gradient(160deg, #24211d 0%, #181715 100%)',
+          border: '1px solid rgba(255,255,255,0.12)',
+          borderRadius: 22,
+          boxShadow: '0 22px 54px -14px rgba(0,0,0,0.28)',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 12,
+        }}
+      >
+        <div style={{ width: 32, height: 32, border: '2.5px solid rgba(255,255,255,0.16)', borderTopColor: '#ea6a32', borderRadius: '50%', animation: 'spin .8s linear infinite' }} />
+        <span style={{ fontSize: 12.5, fontWeight: 600, color: 'rgba(247,245,238,0.7)', letterSpacing: '0.01em' }}>
+          Loading open bills…
+        </span>
+      </div>
+      <div style={{ height: 28 }} aria-hidden="true" />
+    </div>
+  )
+
+  return (
+    <div
+      className={isMobileFrame ? 'max-w-[440px] mx-auto w-full pb-1.5' : 'w-full pb-1.5'}
+      tabIndex={0}
+    >
+      {/* ── PC Wide-Card Discover Workbench (matches reference setup in GoodBurn theme) ── */}
+      {!isMobileFrame && (
+        <div className="hidden lg:block gb-discover-stage max-w-[1040px] mx-auto w-full">
+          {/* Header Row: Discover + Filter Pills */}
+          <div className="flex items-end justify-between gap-4 mb-5">
+            <div>
+              <h1 style={{ font: '700 clamp(38px, 4.4vw, 56px)/1 var(--serif)', letterSpacing: '-0.04em', color: '#191611', margin: 0 }}>
+                Discover
+              </h1>
+              <p style={{ fontSize: 14, color: '#5c5548', marginTop: 6 }}>
+                Find a cause worth funding.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2 relative">
+              <button
+                type="button"
+                aria-pressed={filter === 'All'}
+                onClick={() => setFilter('All')}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '7px 14px',
+                  borderRadius: 99,
+                  border: '1.5px solid #191611',
+                  background: filter === 'All' ? '#f5dc91' : '#fff8ed',
+                  color: '#191611',
+                  fontSize: 13,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  boxShadow: filter === 'All' ? '2px 2px 0 #191611' : 'none',
+                }}
+              >
+                <Zap size={13} /> For you
+              </button>
+              <button
+                type="button"
+                aria-pressed={filter === 'Starred'}
+                onClick={() => setFilter('Starred')}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '7px 14px',
+                  borderRadius: 99,
+                  border: '1.5px solid #191611',
+                  background: filter === 'Starred' ? '#f5dc91' : '#fff8ed',
+                  color: '#191611',
+                  fontSize: 13,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  boxShadow: filter === 'Starred' ? '2px 2px 0 #191611' : 'none',
+                }}
+              >
+                <Star size={13} /> Starred
+              </button>
+              <button
+                type="button"
+                onClick={() => setPcFilterOpen(o => !o)}
+                aria-label="Filter categories and max amount"
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: '50%',
+                  border: '1.5px solid #181715',
+                  background: (filter !== 'All' && filter !== 'Starred') || maxFilter ? '#ea6a32' : '#ffffff',
+                  color: '#181715',
+                  display: 'grid',
+                  placeItems: 'center',
+                  cursor: 'pointer',
+                }}
+              >
+                <SlidersHorizontal size={15} />
+              </button>
+
+              {pcFilterOpen && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: 42,
+                    right: 0,
+                    zIndex: 50,
+                    width: 260,
+                    background: 'var(--card)',
+                    border: '1.5px solid #181715',
+                    borderRadius: 14,
+                    padding: 14,
+                    boxShadow: '4px 4px 0 #181715',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink)' }}>Category</span>
+                    {(filter !== 'All' || maxFilter) && (
+                      <button
+                        type="button"
+                        onClick={() => { setFilter('All'); setMaxFilter('') }}
+                        style={{ background: 'none', border: 0, color: '#ea6a32', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                      >
+                        Reset
+                      </button>
+                    )}
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginBottom: 12 }}>
+                    {CATEGORIES.map(c => {
+                      const active = filter === c
+  return (
+                        <button
+                          key={c}
+                          type="button"
+                          onClick={() => { setFilter(c); setPcFilterOpen(false) }}
+                          style={{
+                            padding: '4px 9px',
+                            borderRadius: 6,
+                            border: '1px solid #181715',
+                            background: active ? '#ea6a32' : 'var(--bg)',
+                            color: '#181715',
+                            fontSize: 11.5,
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {c}
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <label style={{ display: 'block', fontSize: 11.5, fontWeight: 700, color: 'var(--ink)', marginBottom: 4 }}>
+                    Max USDC
+                  </label>
+                  <input
+                    type="number"
+                    value={maxFilter}
+                    onChange={e => setMaxFilter(e.target.value)}
+                    placeholder="Any amount"
+                    style={{
+                      width: '100%',
+                      padding: '7px 10px',
+                      borderRadius: 8,
+                      border: '1.5px solid #181715',
+                      background: 'var(--bg)',
+                      fontSize: 12.5,
+                      color: 'var(--ink)',
+                      outline: 'none',
+                    }}
+                  />
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* 2-Column Stage: Tinder-like Swipe Deck + 3-Card Right Stack */}
+          <div className="grid grid-cols-[minmax(280px,1fr)_minmax(290px,365px)] gap-7 items-start">
+            {/* Left Column: Tinder-like Swipeable CardDeckCarousel */}
+            <div className="max-w-[420px] mx-auto w-full min-w-0">
+              {loading ? renderDeckSkeleton('clamp(440px, 60dvh, 560px)', 'min(100%, 400px)') : deck.length === 0 ? (
+                <div
+                  style={{
+                    height: 470,
+                    background: 'var(--card)',
+                    border: '1.5px solid #181715',
+                    borderRadius: 18,
+                    boxShadow: '4px 4px 0 #181715',
+                    padding: 28,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    textAlign: 'center',
+                    gap: 12,
+                  }}
+                >
+                  <div style={{ width: 52, height: 52, borderRadius: '50%', background: '#edd89d', border: '1.5px solid #181715', display: 'grid', placeItems: 'center' }}>
+                    {filter === 'Starred' ? <Star size={22} /> : <Flame size={22} />}
+                  </div>
+                  <h3 style={{ font: '700 22px var(--serif)', color: 'var(--ink)' }}>
+                    {filter === 'Starred' ? 'No starred bills' : 'Queue clear'}
+                  </h3>
+                  <p style={{ fontSize: 13, color: 'var(--mute)', maxWidth: 260 }}>
+                    {filter === 'Starred'
+                      ? 'Tap the star button on any bill to save it here.'
+                      : 'Reset active filters to browse all open bills.'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => { setFilter('All'); setMaxFilter('') }}
+                    style={{
+                      background: '#ea6a32',
+                      color: '#181715',
+                      border: '1.5px solid #181715',
+                      boxShadow: '2px 2px 0 #181715',
+                      borderRadius: 99,
+                      padding: '8px 20px',
+                      fontSize: 13,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Reset filters
+                  </button>
+                </div>
+              ) : (
+                <CardDeckCarousel
+                  slides={billSlides}
+                  height="clamp(440px, 60dvh, 560px)"
+                  cardWidth="min(100%, 400px)"
+                  aspect="3 / 4.1"
+                  scatter={0}
+                  autoplay={0}
+                  background="transparent"
+                  ink="var(--ink)"
+                  hideMeta={true}
+                  disableDrag={false}
+                  onChange={setCarouselIndex}
+                  renderCardOverlay={renderCardOverlay}
+                  renderActions={renderActions}
+                />
+              )}
+            </div>
+
+            {/* Right Column: 3-Card Stack (Giving balance, Gift settings + Quick Give, Latest gift) */}
+            <aside className="grid gap-4" aria-label="Giving controls">
+              {/* 1. Giving Balance Card */}
+              <section className="gb-panel">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                  <h2 style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 16, fontWeight: 700, fontFamily: 'var(--sans)', color: '#191611', margin: 0 }}>
+                    <Wallet size={16} color="#f46a24" /> Giving balance
+                  </h2>
+                  <span
+                    style={{
+                      background: '#f5dc91',
+                      border: '1px solid #191611',
+                      borderRadius: 99,
+                      padding: '2px 10px',
+                      fontSize: 11,
+                      fontWeight: 700,
+                      color: '#191611',
+                    }}
+                  >
+                    Arc L1
+                  </span>
+                </div>
+                <div style={{ font: '700 36px/1.12 var(--serif)', letterSpacing: '-0.04em', marginTop: 10, color: '#191611', fontVariantNumeric: 'tabular-nums' }}>
+                  {isConnected ? usdcDisplay : '0.00'}{' '}
+                  <span style={{ fontSize: 14, fontFamily: 'var(--sans)', fontWeight: 600, color: '#5c5548' }}>USDC</span>
+                </div>
+                <div className="gb-ticket-actions">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (currentCarouselBill) setPayBill(currentCarouselBill)
+                    }}
+                    disabled={!currentCarouselBill}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 6,
+                      minHeight: 40,
+                      borderRadius: 9,
+                      border: '1.5px solid #191611',
+                      background: '#f46a24',
+                      color: '#191611',
+                      fontWeight: 700,
+                      fontSize: 13,
+                      boxShadow: '2px 2px 0 #191611',
+                      cursor: currentCarouselBill ? 'pointer' : 'not-allowed',
+                      opacity: currentCarouselBill ? 1 : 0.55,
+                    }}
+                  >
+                    <DollarSign size={15} strokeWidth={2.5} /> Settle now
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (currentCarouselBill && onCrossChainPay) onCrossChainPay(currentCarouselBill)
+                      else if (onNavigate) onNavigate('bridge')
+                    }}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 6,
+                      minHeight: 40,
+                      borderRadius: 9,
+                      border: '1.5px solid #191611',
+                      background: '#fff8ed',
+                      color: '#191611',
+                      fontWeight: 700,
+                      fontSize: 13,
+                      boxShadow: '2px 2px 0 #191611',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <ArrowLeftRight size={14} /> Bridge
+                  </button>
+                </div>
+              </section>
+
+              {/* 2. Gift Settings + Quick Give */}
+              <section className="gb-panel">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <h2 style={{ fontSize: 16, fontWeight: 700, fontFamily: 'var(--sans)', color: '#191611', margin: 0 }}>Gift settings</h2>
+                  <SlidersHorizontal size={15} color="#5c5548" />
+                </div>
+
+                <span style={{ display: 'block', marginTop: 10, fontSize: 12, fontWeight: 600, color: '#5c5548' }}>
+                  Amount per gift
+                </span>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, marginTop: 6 }}>
+                  {([
+                    { id: '25', label: '$25' },
+                    { id: '100', label: '$100' },
+                    { id: '500', label: '$500' },
+                    { id: 'full', label: 'Full' },
+                  ] as const).map(opt => {
+                    const active = giftPreset === opt.id
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setGiftPreset(opt.id)}
+                        style={{
+                          minHeight: 38,
+                          borderRadius: 9,
+                          border: '1.5px solid #191611',
+                          background: active ? '#f5dc91' : '#fbf0de',
+                          color: '#191611',
+                          fontSize: 12.5,
+                          fontWeight: 700,
+                          boxShadow: active ? '2px 2px 0 #191611' : 'none',
+                          cursor: 'pointer',
+                          fontVariantNumeric: 'tabular-nums',
+                        }}
+                      >
+                        {opt.label}
+                      </button>
+                    )
+                  })}
+                </div>
+
+                <dl style={{ display: 'grid', gap: 6, margin: '12px 0 0', fontSize: 12.5 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <dt style={{ color: '#5c5548' }}>Gift amount</dt>
+                    <dd style={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums', margin: 0 }}>
+                      {selectedGiftUSD.toLocaleString('en-US', { maximumFractionDigits: 2 })} USDC
+                    </dd>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <dt style={{ color: '#5c5548' }}>
+                      Protocol fee{' '}
+                      <span style={{ background: '#f5dc91', color: '#191611', border: '1px solid #191611', borderRadius: 5, padding: '0 5px', fontSize: 10, fontWeight: 700 }}>
+                        {isExternalPayout ? '10%' : '5%'}
+                      </span>
+                    </dt>
+                    <dd style={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums', margin: 0 }}>
+                      {feeUSD.toLocaleString('en-US', { maximumFractionDigits: 2 })} USDC
+                    </dd>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid rgba(25,22,17,0.14)', paddingTop: 7 }}>
+                    <dt style={{ color: '#f46a24', fontWeight: 700 }}>To the cause</dt>
+                    <dd style={{ color: '#f46a24', fontWeight: 800, fontVariantNumeric: 'tabular-nums', margin: 0 }}>
+                      {netToCauseUSD.toLocaleString('en-US', { maximumFractionDigits: 2 })} USDC
+                    </dd>
+                  </div>
+                </dl>
+
+                {/* Quick Give Toggle Row */}
+                <div
+                  style={{
+                    marginTop: 12,
+                    paddingTop: 12,
+                    borderTop: '1px solid rgba(25,22,17,0.14)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+                    <span style={{ width: 28, height: 28, borderRadius: '50%', background: '#d2e6d6', border: '1.5px solid #191611', display: 'grid', placeItems: 'center' }}>
+                      <Zap size={13} color="#191611" />
+                    </span>
+                    <div>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: '#191611' }}>Quick Give</div>
+                      <div style={{ fontSize: 11, color: '#5c5548' }}>Give directly with one click</div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={quickGive}
+                    aria-label="Toggle Quick Give"
+                    onClick={() => setQuickGive(v => !v)}
+                    style={{
+                      width: 40,
+                      height: 24,
+                      borderRadius: 99,
+                      border: '1.5px solid #191611',
+                      background: quickGive ? '#d2e6d6' : '#fbf0de',
+                      position: 'relative',
+                      cursor: 'pointer',
+                      padding: 0,
+                    }}
+                  >
+                    <span
+                      style={{
+                        position: 'absolute',
+                        top: 2,
+                        left: quickGive ? 18 : 2,
+                        width: 16,
+                        height: 16,
+                        borderRadius: '50%',
+                        background: '#191611',
+                        transition: 'left .15s ease',
+                      }}
+                    />
+                  </button>
+                </div>
+              </section>
+
+              {/* 3. Latest Gift Card */}
+              <section className="gb-panel">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <h2 style={{ fontSize: 16, fontWeight: 700, fontFamily: 'var(--sans)', color: '#191611', margin: 0 }}>Latest gift</h2>
+                  {onNavigate && (
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('donations')}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 3,
+                        background: 'none',
+                        border: 0,
+                        padding: 0,
+                        fontSize: 12.5,
+                        fontWeight: 700,
+                        color: '#f46a24',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Activity <ChevronRight size={14} />
+                    </button>
+                  )}
+                </div>
+                {latestAct ? (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10 }}>
+                    <span
+                      style={{
+                        width: 34,
+                        height: 34,
+                        borderRadius: 8,
+                        background: '#d2e6d6',
+                        border: '1.5px solid #191611',
+                        display: 'grid',
+                        placeItems: 'center',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <Receipt size={15} color="#191611" />
+                    </span>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: '#191611', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {latestActTitle}
+                      </div>
+                      <div style={{ fontSize: 11, color: '#5c5548' }}>Paid on Arc</div>
+                    </div>
+                    <strong style={{ fontSize: 13, fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: '#191611' }}>
+                      ${(Number(latestAct.amount) / 1e6).toFixed(0)}
+                    </strong>
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: 12.5, color: '#5c5548' }}>
+                    <Receipt size={14} />
+                    <span>Your gift receipts will appear here.</span>
+                  </div>
+                )}
+              </section>
+            </aside>
+          </div>
+        </div>
+      )}
+
+      {/* ── Mobile / Mobile-Frame Swipe Deck (untouched for phone view) ── */}
+      <div className={isMobileFrame ? 'block' : 'lg:hidden'}>
+      <div className="max-w-[440px] mx-auto w-full min-w-0">
+      {/* ── Reference Top Bar: [Sliders] [For You | Category | Category ...] [Zap] ── */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          marginBottom: 4,
+          position: 'relative',
+        }}
+        ref={filterRef}
+      >
         {/* Left: Max $ Filter Toggle */}
         <button
           type="button"
@@ -688,17 +1317,22 @@ export function SwipeTab({ bills, loading, refetch, initialFilter = 'All', focus
         </button>
 
         {/* Center: Editorial Underline Tab Strip */}
-        <div className="scrollbar-none" style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 14,
-          overflowX: 'auto',
-          flex: 1,
-          padding: '2px 4px',
-        }}>
+        <div
+          className="scrollbar-none"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 14,
+            overflowX: 'auto',
+            flex: 1,
+            padding: '2px 18px 2px 4px',
+            maskImage: 'linear-gradient(90deg, #000 86%, transparent 100%)',
+            WebkitMaskImage: 'linear-gradient(90deg, #000 86%, transparent 100%)',
+          }}
+        >
           {topTabs.map(t => {
             const active = filter === t.id
-            return (
+  return (
               <button
                 key={t.id}
                 type="button"
@@ -760,7 +1394,7 @@ export function SwipeTab({ bills, loading, refetch, initialFilter = 'All', focus
             border: '1px solid var(--line2)',
             borderRadius: 16,
             padding: 12,
-            width: 240,
+            width: 'min(240px, calc(100vw - 28px))',
             boxShadow: 'var(--shadow-lg)',
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
@@ -791,10 +1425,11 @@ export function SwipeTab({ bills, loading, refetch, initialFilter = 'All', focus
       </div>
 
       {/* ── Full-Bleed Card Deck ── */}
-      {loading ? (
-        <div style={{ height: 480, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div style={{ width: 34, height: 34, border: '2px solid var(--line)', borderTopColor: 'var(--gold)', borderRadius: '50%', animation: 'spin .8s linear infinite' }} />
-        </div>
+      {loading ? renderDeckSkeleton(
+        isMobileFrame ? 'clamp(460px, 68dvh, 620px)' : 'clamp(470px, calc(100dvh - 188px), 650px)',
+        isMobileFrame ? 'min(90vw, 392px)' : 'min(94vw, 412px)',
+        '3 / 4.2',
+        3 / 4.2,
       ) : deck.length === 0 ? (
         <div style={{
           display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
@@ -837,19 +1472,22 @@ export function SwipeTab({ bills, loading, refetch, initialFilter = 'All', focus
       ) : (
         <CardDeckCarousel
           slides={billSlides}
-          height="clamp(530px, 73vh, 620px)"
-          cardWidth="min(96vw, 420px)"
-          aspect="3 / 4.35"
+          height={isMobileFrame ? 'clamp(460px, 68dvh, 620px)' : 'clamp(470px, calc(100dvh - 188px), 650px)'}
+          cardWidth={isMobileFrame ? 'min(90vw, 392px)' : 'min(94vw, 412px)'}
+          aspect="3 / 4.2"
           scatter={0}
           autoplay={0}
           background="transparent"
           ink="var(--ink)"
           hideMeta={true}
+          disableDrag={false}
           onChange={setCarouselIndex}
           renderCardOverlay={renderCardOverlay}
           renderActions={renderActions}
         />
       )}
+      </div>
+      </div>
 
       <PaySheet
         bill={payBill}
@@ -858,6 +1496,7 @@ export function SwipeTab({ bills, loading, refetch, initialFilter = 'All', focus
         onSwapPay={onSwapPay ? (b) => { setPayBill(null); setTimeout(() => onSwapPay(b), 320) } : undefined}
         onForwardPay={onForwardPay ? (b) => { setPayBill(null); setTimeout(() => onForwardPay(b), 320) } : undefined}
       />
+
     </div>
   )
 }

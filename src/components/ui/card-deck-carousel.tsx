@@ -60,6 +60,7 @@ export type CardDeckCarouselProps = {
   style?: React.CSSProperties
   ariaLabel?: string
   hideMeta?: boolean
+  disableDrag?: boolean
   renderCardOverlay?: (slide: Slide, index: number, isTop: boolean) => React.ReactNode
   renderActions?: (currentSlide: Slide | null, controls: CardDeckControls) => React.ReactNode
 }
@@ -286,6 +287,7 @@ export default function CardDeckCarousel({
   style,
   ariaLabel = "Image carousel",
   hideMeta = false,
+  disableDrag = false,
   renderCardOverlay,
   renderActions,
 }: CardDeckCarouselProps) {
@@ -303,13 +305,17 @@ export default function CardDeckCarousel({
 
   const later = (fn: () => void, ms: number) => window.setTimeout(fn, ms)
 
+  React.useEffect(() => {
+    setTop(t => wrap(t, n))
+  }, [n])
+
   // Fly the top card off toward (dirX, dirY), then tuck it under the pile.
   const throwTop = React.useCallback(
     (dirX: number, fromX = 0, fromY = 0, dirY = 0) => {
       const w = deckRef.current?.offsetWidth || 400
-      if (busy.current || n < 2) return
+      if (busy.current || n === 0) return
       busy.current = true
-      const i = topRef.current
+      const i = wrap(topRef.current, n)
       const sx = dirX >= 0 ? 1 : -1
       setOver({ i, x: fromX + sx * w * 1.25, y: fromY + dirY * 0.4 - 40, r: sx * 16, mode: "fly" })
       later(() => {
@@ -324,7 +330,7 @@ export default function CardDeckCarousel({
   // Pull the bottom card back on top from the left.
   const pullBack = React.useCallback(() => {
     const w = deckRef.current?.offsetWidth || 400
-    if (busy.current || n < 2) return
+    if (busy.current || n === 0) return
     busy.current = true
     const i = wrap(topRef.current - 1, n)
     setOver({ i, x: -w * 1.25, y: -40, r: -16, mode: "snap" })
@@ -391,6 +397,7 @@ export default function CardDeckCarousel({
     else setOver(null)
   }
   const onKey = (e: React.KeyboardEvent) => {
+    if (disableDrag) return
     lastTouch.current = performance.now()
     if (e.key === "ArrowRight") throwTop(1)
     else if (e.key === "ArrowLeft") pullBack()
@@ -444,12 +451,13 @@ export default function CardDeckCarousel({
                 transform,
                 zIndex: o ? n + 1 : n - depth,
                 opacity: o ? 1 : p.opacity,
+                cursor: isTop && disableDrag ? "default" : undefined,
               }}
               aria-hidden={isTop ? undefined : true}
-              onPointerDown={isTop ? onDown : undefined}
-              onPointerMove={isTop ? onMove : undefined}
-              onPointerUp={isTop ? onUp : undefined}
-              onPointerCancel={isTop ? onUp : undefined}
+              onPointerDown={isTop && !disableDrag ? onDown : undefined}
+              onPointerMove={isTop && !disableDrag ? onMove : undefined}
+              onPointerUp={isTop && !disableDrag ? onUp : undefined}
+              onPointerCancel={isTop && !disableDrag ? onUp : undefined}
             >
               {srcs[i] ? <img src={srcs[i]} alt={isTop ? sl.alt || sl.title || "" : ""} draggable={false} /> : null}
               {renderCardOverlay ? renderCardOverlay(sl, i, isTop) : null}

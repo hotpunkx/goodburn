@@ -1,84 +1,118 @@
 import { useState } from 'react'
-import { Monitor, Smartphone } from 'lucide-react'
+import { Flame, Monitor, Smartphone } from 'lucide-react'
 
 export type ViewMode = 'mobile' | 'desktop'
+export type UserRole = 'donor' | 'requester'
 
 interface WelcomeCoverProps {
-  onComplete: (opts: { isRich: boolean; viewMode: ViewMode }) => void
-}
-
-/** Editorial ink-and-paper cartoon of a bored billionaire */
-function FunnyBillionaireCartoon() {
-  return (
-    <svg
-      width="176"
-      height="156"
-      viewBox="0 0 180 160"
-      fill="none"
-      aria-hidden="true"
-      style={{ display: 'block', margin: '0 auto' }}
-    >
-      {/* Floating Dollar Bills */}
-      <g transform="rotate(-14 28 38)">
-        <rect x="14" y="26" width="32" height="18" rx="3" fill="#ffffff" stroke="#181715" strokeWidth="2.4" />
-        <text x="30" y="39" textAnchor="middle" fontSize="11" fontWeight="900" fill="#181715">$</text>
-      </g>
-      <g transform="rotate(16 148 36)">
-        <rect x="132" y="24" width="32" height="18" rx="3" fill="#ffffff" stroke="#181715" strokeWidth="2.4" />
-        <text x="148" y="37" textAnchor="middle" fontSize="11" fontWeight="900" fill="#181715">$</text>
-      </g>
-
-      {/* Top Hat */}
-      <path d="M62 46 L68 14 L112 14 L118 46 Z" fill="#181715" />
-      <rect x="65" y="37" width="50" height="6" fill="#ea6a32" />
-      <rect x="50" y="44" width="80" height="8" rx="3" fill="#181715" />
-
-      {/* Head */}
-      <circle cx="90" cy="82" r="34" fill="#ffe0bd" stroke="#181715" strokeWidth="3" />
-
-      {/* Raised Eyebrow + Smug Eyes */}
-      <path d="M71 71 Q77 66 83 71" stroke="#181715" strokeWidth="2.6" strokeLinecap="round" />
-      <path d="M97 68 Q104 61 111 67" stroke="#181715" strokeWidth="2.6" strokeLinecap="round" />
-      <circle cx="77" cy="79" r="3.4" fill="#181715" />
-      <circle cx="104" cy="79" r="3.4" fill="#181715" />
-
-      {/* Monocle + Chain */}
-      <circle cx="104" cy="79" r="10.5" fill="rgba(255,255,255,0.45)" stroke="#181715" strokeWidth="2.5" />
-      <path d="M114 82 Q122 98 116 118" stroke="#181715" strokeWidth="2" strokeDasharray="3 2" strokeLinecap="round" />
-
-      {/* Curly Mustache */}
-      <path
-        d="M90 92 Q80 86 71 94 Q65 98 63 93 Q67 102 78 99 Q86 97 90 94 Q94 97 102 99 Q113 102 117 93 Q115 98 109 94 Q100 86 90 92 Z"
-        fill="#181715"
-      />
-
-      {/* Cheeky Grin */}
-      <path d="M79 102 Q90 112 101 102" stroke="#181715" strokeWidth="2.8" strokeLinecap="round" />
-
-      {/* Tuxedo & Terracotta Bowtie */}
-      <path d="M44 152 C44 126 62 116 90 116 C118 116 136 126 136 152 Z" fill="#181715" />
-      <path d="M78 117 L90 134 L102 117 Z" fill="#ffffff" />
-      <path d="M80 118 L90 123 L100 118 L100 128 L90 123 L80 128 Z" fill="#ea6a32" stroke="#181715" strokeWidth="1.5" />
-
-      {/* Hands */}
-      <circle cx="42" cy="130" r="10" fill="#ffe0bd" stroke="#181715" strokeWidth="2.8" />
-      <circle cx="138" cy="130" r="10" fill="#ffe0bd" stroke="#181715" strokeWidth="2.8" />
-    </svg>
-  )
+  onComplete: (opts: { role: UserRole; viewMode: ViewMode }) => void
 }
 
 export function WelcomeCover({ onComplete }: WelcomeCoverProps) {
-  const [step, setStep] = useState<1 | 2>(1)
-  const [isRich, setIsRich] = useState<boolean>(true)
+  const [viewMode, setViewMode] = useState<ViewMode>('desktop')
 
-  function handleRichChoice(choice: boolean) {
-    setIsRich(choice)
-    setStep(2)
-  }
+  const ticketButtons = (
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
+      <button
+        type="button"
+        onClick={() => onComplete({ role: 'donor', viewMode })}
+        aria-label="Donor - Browse requests"
+        className="group transition-transform duration-150 hover:-translate-y-0.5 active:translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#ea6a32] focus-visible:outline-offset-4 rounded-lg"
+        style={{
+          background: 'transparent',
+          border: 0,
+          padding: 0,
+          cursor: 'pointer',
+          display: 'block',
+          width: '100%',
+        }}
+      >
+        <img
+          src="/goodburn-donor-ticket.svg"
+          alt="DONOR - Browse requests"
+          style={{
+            width: '100%',
+            height: 'auto',
+            display: 'block',
+            filter: 'drop-shadow(3px 4px 0 #181715)',
+          }}
+        />
+      </button>
 
-  function handleViewChoice(viewMode: ViewMode) {
-    onComplete({ isRich, viewMode })
-  }
+      <button
+        type="button"
+        onClick={() => onComplete({ role: 'requester', viewMode })}
+        aria-label="Requester - Submit a request"
+        className="group transition-transform duration-150 hover:-translate-y-0.5 active:translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#ea6a32] focus-visible:outline-offset-4 rounded-lg"
+        style={{
+          background: 'transparent',
+          border: 0,
+          padding: 0,
+          cursor: 'pointer',
+          display: 'block',
+          width: '100%',
+        }}
+      >
+        <img
+          src="/goodburn-requester-ticket.svg"
+          alt="REQUESTER - Submit a request"
+          style={{
+            width: '100%',
+            height: 'auto',
+            display: 'block',
+            filter: 'drop-shadow(3px 4px 0 #181715)',
+          }}
+        />
+      </button>
+    </div>
+  )
+
+  const viewToggle = (
+    <div
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        alignSelf: 'flex-start',
+        gap: 4,
+        padding: 3,
+        borderRadius: 99,
+        background: 'rgba(248, 242, 229, 0.92)',
+        backdropFilter: 'blur(8px)',
+        border: '1.5px solid #181715',
+        boxShadow: '2px 2px 0 #181715',
+      }}
+    >
+      {[
+        { id: 'desktop' as ViewMode, label: 'Desktop', icon: Monitor },
+        { id: 'mobile' as ViewMode, label: 'Mobile Frame', icon: Smartphone },
+      ].map(({ id, label, icon: Icon }) => {
+        const active = viewMode === id
+        return (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setViewMode(id)}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              padding: '5px 12px',
+              borderRadius: 99,
+              border: 0,
+              background: active ? '#181715' : 'transparent',
+              color: active ? '#ffffff' : '#5c5850',
+              fontSize: 11.5,
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            <Icon size={12} />
+            <span>{label}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
 
   return (
     <div
@@ -86,175 +120,168 @@ export function WelcomeCover({ onComplete }: WelcomeCoverProps) {
         position: 'fixed',
         inset: 0,
         zIndex: 90,
-        background: '#f7f5ee',
+        background: '#f5edd9',
         color: '#181715',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '24px 20px',
-        textAlign: 'center',
+        overflowY: 'auto',
       }}
     >
-      {/* Top Step Dots */}
-      <div style={{ position: 'absolute', top: 24, display: 'flex', gap: 8 }}>
-        <span
+      {/* Desktop (sm+): Pixel-aligned 16:9 full-page stage */}
+      <div
+        className="hidden sm:grid"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          placeItems: 'center',
+          pointerEvents: 'none',
+        }}
+      >
+        <div
           style={{
-            width: step === 1 ? 26 : 8,
-            height: 8,
-            borderRadius: 4,
-            background: '#ea6a32',
-            border: '1.5px solid #181715',
-            transition: 'width .2s ease',
+            position: 'relative',
+            width: 'min(100vw, 177.78dvh)',
+            height: 'min(56.25vw, 100dvh)',
+            maxWidth: 1672,
+            maxHeight: 941,
           }}
-        />
-        <span
-          style={{
-            width: step === 2 ? 26 : 8,
-            height: 8,
-            borderRadius: 4,
-            background: step === 2 ? '#ea6a32' : '#ffffff',
-            border: '1.5px solid #181715',
-            transition: 'width .2s ease',
-          }}
-        />
+        >
+          <video
+            src="/1127.mp4"
+            poster="/1128.png"
+            autoPlay
+            loop
+            muted
+            playsInline
+            preload="auto"
+            aria-label="GoodBurn animated yacht welcome scene"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              display: 'block',
+            }}
+          />
+          {/* Razor-sharp 1672x941 PNG overlay for the static left brand & headline */}
+          <img
+            src="/1128.png"
+            alt=""
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              clipPath: 'inset(0 55% 0 0)',
+              display: 'block',
+            }}
+          />
+        </div>
       </div>
 
-      {step === 1 ? (
-        <div style={{ maxWidth: 420, width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 18 }}>
-          <FunnyBillionaireCartoon />
-
-          <h1
-            style={{
-              font: '700 clamp(32px, 8vw, 48px)/1.04 var(--serif)',
-              letterSpacing: '-0.03em',
-              color: '#181715',
-              margin: 0,
-            }}
-          >
-            Are you <span style={{ fontStyle: 'italic', color: '#ea6a32' }}>rich</span> or not?
-          </h1>
-
-          <p style={{ fontSize: 15, color: '#5c5850', maxWidth: 320 }}>
-            Either way, somebody&apos;s bill is getting funded today.
-          </p>
-
-          <div style={{ display: 'flex', gap: 12, width: '100%', maxWidth: 340, marginTop: 8 }}>
-            <button
-              type="button"
-              onClick={() => handleRichChoice(true)}
+      {/* Mobile (< sm): Crisp Editorial Header + Cropped Yacht Video + Bottom Controls */}
+      <div
+        className="flex sm:hidden flex-col justify-between min-h-dvh px-4 pt-5"
+        style={{ paddingBottom: 'calc(20px + env(safe-area-inset-bottom, 0px))', gap: 16 }}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <span
               style={{
-                flex: 1,
-                background: '#ea6a32',
-                color: '#181715',
-                border: '1.5px solid #181715',
+                width: 26,
+                height: 26,
                 borderRadius: 6,
-                padding: '14px 18px',
-                fontSize: 15,
-                fontWeight: 700,
-                cursor: 'pointer',
-                boxShadow: '3px 3px 0 #181715',
-              }}
-            >
-              Yes
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleRichChoice(false)}
-              style={{
-                flex: 1,
-                background: '#ffffff',
-                color: '#181715',
-                border: '1.5px solid #181715',
-                borderRadius: 6,
-                padding: '14px 18px',
-                fontSize: 15,
-                fontWeight: 700,
-                cursor: 'pointer',
-                boxShadow: '3px 3px 0 #181715',
-              }}
-            >
-              No
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div style={{ maxWidth: 440, width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 18 }}>
-          <div
-            style={{
-              background: '#edd89d',
-              border: '1.5px solid #181715',
-              borderRadius: 4,
-              padding: '5px 12px',
-              fontSize: 12,
-              fontWeight: 700,
-            }}
-          >
-            {isRich ? 'Patron mode unlocked' : 'Requester mode unlocked'}
-          </div>
-
-          <h1
-            style={{
-              font: '700 clamp(30px, 7.5vw, 44px)/1.06 var(--serif)',
-              letterSpacing: '-0.03em',
-              color: '#181715',
-              margin: 0,
-            }}
-          >
-            Choose your <span style={{ fontStyle: 'italic', color: '#ea6a32' }}>view</span>
-          </h1>
-
-          <p style={{ fontSize: 15, color: '#5c5850', maxWidth: 320 }}>
-            Pick Mobile View or Desktop to open GoodBurn.
-          </p>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 14, width: '100%', maxWidth: 360, marginTop: 8 }}>
-            <button
-              type="button"
-              onClick={() => handleViewChoice('mobile')}
-              style={{
                 background: '#ea6a32',
-                color: '#181715',
                 border: '1.5px solid #181715',
-                borderRadius: 8,
-                padding: '22px 14px',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: 10,
-                cursor: 'pointer',
-                boxShadow: '3px 3px 0 #181715',
+                boxShadow: '2px 2px 0 #181715',
+                display: 'grid',
+                placeItems: 'center',
               }}
             >
-              <Smartphone size={28} color="#181715" />
-              <span style={{ fontSize: 15, fontWeight: 700 }}>Mobile View</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleViewChoice('desktop')}
-              style={{
-                background: '#ffffff',
-                color: '#181715',
-                border: '1.5px solid #181715',
-                borderRadius: 8,
-                padding: '22px 14px',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: 10,
-                cursor: 'pointer',
-                boxShadow: '3px 3px 0 #181715',
-              }}
-            >
-              <Monitor size={28} color="#181715" />
-              <span style={{ fontSize: 15, fontWeight: 700 }}>Desktop</span>
-            </button>
+              <Flame size={14} color="#181715" />
+            </span>
+            <span style={{ font: '700 20px/1 var(--serif)', letterSpacing: '-0.03em', color: '#181715' }}>
+              GOODBURN
+            </span>
           </div>
+
+          <h1 style={{ font: '700 32px/1.02 var(--serif)', letterSpacing: '-0.03em', color: '#181715', margin: 0 }}>
+            Feeling relaxed.
+            <br />
+            <span style={{ fontStyle: 'italic', color: '#ea6a32', fontWeight: 500 }}>
+              Let me pay your bills.
+            </span>
+          </h1>
         </div>
-      )}
+
+        <div
+          style={{
+            position: 'relative',
+            width: '100%',
+            height: '38dvh',
+            minHeight: 230,
+            maxHeight: 340,
+            borderRadius: 14,
+            border: '1.5px solid #181715',
+            boxShadow: '4px 4px 0 #181715',
+            overflow: 'hidden',
+            background: '#f8f2e5',
+          }}
+        >
+          <video
+            src="/1127.mp4"
+            poster="/1128.png"
+            autoPlay
+            loop
+            muted
+            playsInline
+            preload="auto"
+            aria-label="GoodBurn animated yacht scene"
+            style={{
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              objectPosition: '76% center',
+              display: 'block',
+            }}
+          />
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {ticketButtons}
+          {viewToggle}
+        </div>
+      </div>
+
+      {/* Desktop Bottom Role & View Controls */}
+      <div
+        className="hidden sm:flex"
+        style={{
+          position: 'relative',
+          zIndex: 2,
+          height: '100%',
+          flexDirection: 'column',
+          justifyContent: 'flex-end',
+          padding: '16px clamp(16px, 4vw, 48px) calc(22px + env(safe-area-inset-bottom, 0px))',
+          pointerEvents: 'none',
+        }}
+      >
+        <div
+          style={{
+            maxWidth: 580,
+            width: '100%',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'flex-start',
+            gap: 10,
+            pointerEvents: 'auto',
+          }}
+        >
+          {ticketButtons}
+          {viewToggle}
+        </div>
+      </div>
     </div>
   )
 }
-

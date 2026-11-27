@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { Check, ChevronDown, Loader2, Sparkles, Upload } from 'lucide-react'
+import { Check, Loader2, Sparkles, Upload, ArrowLeft } from 'lucide-react'
 import { useEffectiveAccount } from '../hooks/useDevAccount'
 import { ConnectWalletButton } from './ConnectWalletButton'
 import { MyBillsTab } from './MyBillsTab'
@@ -11,6 +11,8 @@ import { txUrl, USDC_DECIMALS } from '../contract'
 
 const today = new Date().toISOString().slice(0, 10)
 const AMOUNT_PRESETS = ['25', '50', '100', '250', '500']
+const APPLICANT_TYPES = ['Individual', 'Nonprofit', 'Volunteer group', 'Startup / Builder'] as const
+const DRAFT_STORAGE_KEY = 'goodburn-bill-draft-v1'
 
 async function uploadMetadata(data: {
   title: string
@@ -18,6 +20,11 @@ async function uploadMetadata(data: {
   category: string
   imageUrl: string
   externalUrl?: string
+  applicantType?: string
+  organization?: string
+  contactEmail?: string
+  fundsUse?: string
+  urgent?: boolean
 }): Promise<string> {
   const key = import.meta.env.VITE_NFT_STORAGE_KEY as string | undefined
   if (key) {
@@ -86,26 +93,34 @@ const lbl: React.CSSProperties = {
 
 interface UploadTabProps {
   onUploaded: (devBill?: Bill) => void
+  onBackHome?: () => void
   bills?: Bill[]
   loading?: boolean
   initialView?: 'submit' | 'mybills'
+  isMobileFrame?: boolean
 }
 
-export function UploadTab({ onUploaded, bills = [], loading = false, initialView = 'submit' }: UploadTabProps) {
+export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false, initialView = 'submit', isMobileFrame = false }: UploadTabProps) {
   const { isConnected, address: connectedAddress, isDevBypass } = useEffectiveAccount()
   const { createBill, isPending, isConfirming, isSuccess, hash, error, reset, wrongChain } = useCreateBill()
 
   const [view,          setView]          = useState<'submit' | 'mybills'>(initialView)
   const [devSuccess,    setDevSuccess]    = useState(false)
+  const [applicantType, setApplicantType] = useState<typeof APPLICANT_TYPES[number]>('Individual')
+  const [organization,  setOrganization]  = useState('')
+  const [contactEmail,  setContactEmail]  = useState('')
   const [title,         setTitle]         = useState('')
   const [pitch,         setPitch]         = useState('')
+  const [fundsUse,      setFundsUse]      = useState('')
   const [amount,        setAmount]        = useState('')
   const [category,      setCategory]      = useState<typeof CATEGORIES[number]>(CATEGORIES[0])
   const [payoutMode,    setPayoutMode]    = useState<'direct' | 'external'>('direct')
   const [externalUrl,   setExternalUrl]   = useState('')
   const [imageUrl,      setImageUrl]      = useState('')
   const [payoutAddress, setPayoutAddress] = useState('')
-  const [showAdvanced,  setShowAdvanced]  = useState(false)
+  const [urgent,        setUrgent]        = useState(false)
+  const [consent,       setConsent]       = useState(true)
+  const [draftSaved,    setDraftSaved]    = useState(false)
   const [pitchReview,   setPitchReview]   = useState<{ score: number; verdict: string; tips: string[] } | null>(null)
   const [reviewing,     setReviewing]     = useState(false)
   const [deadline, setDeadline] = useState(() => {
@@ -114,13 +129,81 @@ export function UploadTab({ onUploaded, bills = [], loading = false, initialView
   const [uploading, setUploading] = useState(false)
   const calledRef = useRef(false)
 
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(DRAFT_STORAGE_KEY)
+      if (!raw) return
+      const draft = JSON.parse(raw) as Record<string, unknown>
+      if (typeof draft.applicantType === 'string' && (APPLICANT_TYPES as readonly string[]).includes(draft.applicantType)) {
+        setApplicantType(draft.applicantType as typeof APPLICANT_TYPES[number])
+      }
+      if (typeof draft.organization === 'string') setOrganization(draft.organization)
+      if (typeof draft.contactEmail === 'string') setContactEmail(draft.contactEmail)
+      if (typeof draft.title === 'string') setTitle(draft.title)
+      if (typeof draft.pitch === 'string') setPitch(draft.pitch)
+      if (typeof draft.fundsUse === 'string') setFundsUse(draft.fundsUse)
+      if (typeof draft.amount === 'string') setAmount(draft.amount)
+      if (typeof draft.category === 'string' && (CATEGORIES as readonly string[]).includes(draft.category)) {
+        setCategory(draft.category as typeof CATEGORIES[number])
+      }
+      if (draft.payoutMode === 'direct' || draft.payoutMode === 'external') setPayoutMode(draft.payoutMode)
+      if (typeof draft.externalUrl === 'string') setExternalUrl(draft.externalUrl)
+      if (typeof draft.payoutAddress === 'string') setPayoutAddress(draft.payoutAddress)
+      if (typeof draft.deadline === 'string' && draft.deadline) setDeadline(draft.deadline)
+      if (typeof draft.urgent === 'boolean') setUrgent(draft.urgent)
+    } catch { /* ignore invalid draft */ }
+  }, [])
+
+  function handleSaveDraft() {
+    try {
+      localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify({
+        applicantType,
+        organization,
+        contactEmail,
+        title,
+        pitch,
+        fundsUse,
+        amount,
+        category,
+        payoutMode,
+        externalUrl,
+        payoutAddress,
+        deadline,
+        urgent,
+      }))
+      setDraftSaved(true)
+      setTimeout(() => setDraftSaved(false), 2000)
+    } catch { /* ignore storage errors */ }
+  }
+
+  function handleNewApplication() {
+    setView('submit')
+    setApplicantType('Individual')
+    setOrganization('')
+    setContactEmail('')
+    setTitle('')
+    setPitch('')
+    setFundsUse('')
+    setAmount('')
+    setCategory(CATEGORIES[0])
+    setPayoutMode('direct')
+    setExternalUrl('')
+    setImageUrl('')
+    setPayoutAddress('')
+    setUrgent(false)
+    setConsent(true)
+    setPitchReview(null)
+    const d = new Date(); d.setDate(d.getDate() + 30); setDeadline(d.toISOString().slice(0, 10))
+    try { localStorage.removeItem(DRAFT_STORAGE_KEY) } catch { /* ignore */ }
+  }
+
   const parsedAmt = parseFloat(amount)
   const amountValid = !isNaN(parsedAmt) && parsedAmt >= 5
   const payoutIsValid = payoutMode === 'external'
     ? /^https?:\/\/.+/.test(externalUrl.trim())
     : (payoutAddress === '' || /^0x[0-9a-fA-F]{40}$/.test(payoutAddress))
 
-  const canSubmit = Boolean(title.trim() && pitch.trim().length <= 280 && amountValid && deadline && payoutIsValid)
+  const canSubmit = Boolean(title.trim() && pitch.trim().length <= 280 && amountValid && deadline && payoutIsValid && consent)
   const isBusy = uploading || isPending || isConfirming
 
   useEffect(() => {
@@ -224,6 +307,11 @@ export function UploadTab({ onUploaded, bills = [], loading = false, initialView
         category,
         imageUrl,
         externalUrl: payoutMode === 'external' ? externalUrl.trim() : undefined,
+        applicantType,
+        organization: organization.trim() || undefined,
+        contactEmail: contactEmail.trim() || undefined,
+        fundsUse: fundsUse.trim() || undefined,
+        urgent,
       })
       await createBill(
         amount,
@@ -237,7 +325,30 @@ export function UploadTab({ onUploaded, bills = [], loading = false, initialView
   }
 
   const viewSwitcher = (
-    <div style={{ maxWidth: 520, margin: '0 auto 14px', display: 'flex', justifyContent: 'center' }}>
+    <div className="max-w-[520px] lg:max-w-[820px] mx-auto mb-3.5 flex justify-between items-center flex-wrap gap-2">
+      {onBackHome ? (
+        <button
+          type="button"
+          onClick={onBackHome}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 5,
+            background: '#ffffff',
+            border: '1.5px solid #181715',
+            boxShadow: '2px 2px 0 #181715',
+            borderRadius: 6,
+            padding: '6px 11px',
+            fontSize: 12,
+            fontWeight: 700,
+            color: '#181715',
+            cursor: 'pointer',
+          }}
+        >
+          <ArrowLeft size={13} strokeWidth={2.5} />
+          <span>Home</span>
+        </button>
+      ) : <span />}
       <div style={{
         display: 'inline-flex',
         gap: 4,
@@ -315,10 +426,64 @@ export function UploadTab({ onUploaded, bills = [], loading = false, initialView
     </div>
   )
 
+  const twoCol = isMobileFrame ? 'grid grid-cols-1 gap-4 items-start' : 'grid grid-cols-1 lg:grid-cols-2 gap-4 items-start'
+
   return (
-    <div>
-      {viewSwitcher}
-      <form onSubmit={e => { void handleSubmit(e) }} style={{ maxWidth: 520, margin: '0 auto' }}>
+    <div className={isMobileFrame ? 'max-w-[440px] mx-auto' : 'max-w-[520px] lg:max-w-[920px] mx-auto'}>
+      {/* Mobile switcher */}
+      <div className={isMobileFrame ? 'block' : 'lg:hidden'}>{viewSwitcher}</div>
+
+      {/* PC Editorial Applications Header */}
+      {!isMobileFrame && (
+        <div className="hidden lg:flex items-end justify-between gap-4 mb-5">
+          <div>
+            <h1 style={{ font: '700 34px/1.05 var(--serif)', letterSpacing: '-0.025em', color: 'var(--ink)' }}>
+              Applications
+            </h1>
+            <p style={{ fontSize: 13.5, color: 'var(--mute)', marginTop: 4 }}>
+              Submit a bill or cause for direct USDC settlement on Arc L1.
+            </p>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleNewApplication}
+              style={{
+                background: '#ffffff',
+                color: '#181715',
+                border: '1.5px solid #181715',
+                borderRadius: 8,
+                padding: '8px 14px',
+                fontSize: 12.5,
+                fontWeight: 700,
+                cursor: 'pointer',
+                boxShadow: '2px 2px 0 #181715',
+              }}
+            >
+              + New application
+            </button>
+            <button
+              type="button"
+              onClick={() => setView('mybills')}
+              style={{
+                background: '#edd89d',
+                color: '#181715',
+                border: '1.5px solid #181715',
+                borderRadius: 8,
+                padding: '8px 14px',
+                fontSize: 12.5,
+                fontWeight: 700,
+                cursor: 'pointer',
+                boxShadow: '2px 2px 0 #181715',
+              }}
+            >
+              My Bills{myBillsCount > 0 ? ` (${myBillsCount})` : ''}
+            </button>
+          </div>
+        </div>
+      )}
+
+      <form onSubmit={e => { void handleSubmit(e) }}>
         <div style={{
           background: 'var(--card)',
           border: '1.5px solid #181715',
@@ -328,117 +493,106 @@ export function UploadTab({ onUploaded, bills = [], loading = false, initialView
         }}>
           <div style={{ height: 4, background: '#ea6a32', borderBottom: '1.5px solid #181715' }} />
 
-          <div style={{ padding: '20px 20px 24px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div className="p-4 sm:p-6 flex flex-col gap-4">
             <div>
               <h2 style={{ font: '700 22px var(--serif)', letterSpacing: '-0.02em', color: 'var(--ink)' }}>
-                Put a bill on GoodBurn
+                Request support
               </h2>
-              <p style={{ fontSize: 13, color: 'var(--mute)', marginTop: 2 }}>
+              <p className={isMobileFrame ? 'block' : 'lg:hidden'} style={{ fontSize: 13, color: 'var(--mute)', marginTop: 2 }}>
                 Direct wallet settlement (5% fee) or external donation link (10% manual fee).
               </p>
             </div>
 
-            {/* Payout Mode Toggle */}
-            <div>
-              <span style={lbl}>Payout method</span>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                {[
-                  { id: 'direct' as const, title: 'Direct Wallet', sub: '5% protocol fee' },
-                  { id: 'external' as const, title: 'No Wallet (Link)', sub: '10% team manual pay' },
-                ].map(opt => {
-                  const active = payoutMode === opt.id
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setPayoutMode(opt.id)}
-                      style={{
-                        padding: '10px 12px',
-                        borderRadius: 8,
-                        border: '1.5px solid #181715',
-                        background: active ? '#edd89d' : 'var(--bg)',
-                        color: '#181715',
-                        textAlign: 'left',
-                        cursor: 'pointer',
-                        boxShadow: active ? '2px 2px 0 #181715' : 'none',
-                      }}
-                    >
-                      <div style={{ fontSize: 13, fontWeight: 700 }}>{opt.title}</div>
-                      <div style={{ fontSize: 11, color: '#5c5850', marginTop: 1 }}>{opt.sub}</div>
-                    </button>
-                  )
-                })}
+            {/* Row 1: Applicant type | Applicant or organization */}
+            <div className={twoCol}>
+              <div>
+                <label htmlFor="bill-applicant-type" style={lbl}>Applicant type</label>
+                <select
+                  id="bill-applicant-type"
+                  value={applicantType}
+                  onChange={e => setApplicantType(e.target.value as typeof APPLICANT_TYPES[number])}
+                  style={inp}
+                >
+                  {APPLICANT_TYPES.map(t => (
+                    <option key={t} value={t}>{t}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="bill-organization" style={lbl}>Applicant or organization</label>
+                <input
+                  id="bill-organization"
+                  type="text"
+                  value={organization}
+                  onChange={e => setOrganization(e.target.value)}
+                  placeholder="Your name, studio, or community org"
+                  maxLength={80}
+                  style={inp}
+                />
               </div>
             </div>
 
-            {payoutMode === 'external' && (
+            {/* Row 2: Contact email | Category */}
+            <div className={twoCol}>
               <div>
-                <label htmlFor="bill-ext-url" style={lbl}>External Donation / Payment Link</label>
+                <label htmlFor="bill-email" style={lbl}>Contact email</label>
                 <input
-                  id="bill-ext-url"
-                  type="url"
-                  value={externalUrl}
-                  onChange={e => setExternalUrl(e.target.value)}
-                  placeholder="https://gofundme.com/f/..."
+                  id="bill-email"
+                  type="email"
+                  value={contactEmail}
+                  onChange={e => setContactEmail(e.target.value)}
+                  placeholder="optional — for verification updates"
+                  style={inp}
+                />
+              </div>
+              <div>
+                <label htmlFor="bill-category" style={lbl}>Category</label>
+                <select
+                  id="bill-category"
+                  value={category}
+                  onChange={e => setCategory(e.target.value as typeof CATEGORIES[number])}
+                  style={inp}
+                >
+                  {CATEGORIES.map(c => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Row 3: Cause title | Funding goal in USDC */}
+            <div className={twoCol}>
+              <div>
+                <label htmlFor="bill-title" style={lbl}>Cause title</label>
+                <input
+                  id="bill-title"
+                  type="text"
+                  value={title}
+                  onChange={e => setTitle(e.target.value)}
+                  placeholder="Vet bill, rent, medical invoice…"
+                  maxLength={60}
                   style={inp}
                   required
                 />
-                <p style={{ fontSize: 11, color: 'var(--mute)', marginTop: 4 }}>
-                  GoodBurn team will manually pay this link and post verification proof (10% fee).
-                </p>
               </div>
-            )}
-
-            {/* Title */}
-            <div>
-              <label htmlFor="bill-title" style={lbl}>Title</label>
-              <input
-                id="bill-title"
-                type="text"
-                value={title}
-                onChange={e => setTitle(e.target.value)}
-                placeholder="Vet bill, rent, electric…"
-                maxLength={60}
-                style={inp}
-                required
-              />
-            </div>
-
-            {/* Amount + Quick Presets */}
-            <div>
-              <label htmlFor="bill-amount" style={lbl}>Amount (USDC · min $5)</label>
-              <div style={{
-                background: 'var(--bg)',
-                border: '1.5px solid #181715',
-                borderRadius: 10,
-                padding: '12px 16px',
-              }}>
-                <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
-                  <div style={{ display: 'flex', alignItems: 'baseline', gap: 4, flex: 1 }}>
-                    <span style={{ font: '600 24px var(--serif)', color: 'var(--mute)' }}>$</span>
+              <div>
+                <label htmlFor="bill-amount" style={lbl}>Funding goal in USDC (min $5)</label>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <div style={{ position: 'relative', flex: 1 }}>
+                    <span style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', font: '600 15px var(--serif)', color: 'var(--mute)' }}>$</span>
                     <input
                       id="bill-amount"
                       inputMode="decimal"
                       value={amount}
                       onChange={e => { const v = e.target.value.replace(/[^0-9.]/g, ''); if (v === '' || /^\d*\.?\d*$/.test(v)) setAmount(v) }}
                       placeholder="240"
-                      style={{
-                        width: '100%',
-                        background: 'transparent',
-                        border: 'none',
-                        font: '700 32px/1.1 var(--serif)',
-                        fontVariantNumeric: 'tabular-nums',
-                        letterSpacing: '-0.03em',
-                        color: 'var(--ink)',
-                        outline: 'none',
-                      }}
+                      style={{ ...inp, paddingLeft: 26, paddingRight: 52, fontVariantNumeric: 'tabular-nums', fontWeight: 700 }}
                       required
                     />
+                    <span style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', fontSize: 11, fontWeight: 700, color: '#ea6a32' }}>USDC</span>
                   </div>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: '#ea6a32' }}>USDC</span>
                 </div>
-
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
                   {AMOUNT_PRESETS.map(p => {
                     const active = amount === p
                     return (
@@ -447,9 +601,9 @@ export function UploadTab({ onUploaded, bills = [], loading = false, initialView
                         type="button"
                         onClick={() => setAmount(p)}
                         style={{
-                          padding: '5px 11px',
+                          padding: '3px 9px',
                           borderRadius: 6,
-                          fontSize: 12,
+                          fontSize: 11.5,
                           fontWeight: 700,
                           fontVariantNumeric: 'tabular-nums',
                           border: '1.5px solid #181715',
@@ -463,236 +617,265 @@ export function UploadTab({ onUploaded, bills = [], loading = false, initialView
                     )
                   })}
                 </div>
+                {amount !== '' && !amountValid && (
+                  <p style={{ fontSize: 11.5, color: 'var(--danger)', marginTop: 4 }}>Minimum bill amount is $5 USDC.</p>
+                )}
               </div>
-              {amount !== '' && !amountValid && (
-                <p style={{ fontSize: 11.5, color: 'var(--danger)', marginTop: 4 }}>Minimum bill amount is $5 USDC.</p>
+            </div>
+
+            {/* Row 4: What is the request? | How will the funds be used? */}
+            <div className={twoCol}>
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                  <label htmlFor="bill-pitch" style={{ ...lbl, marginBottom: 0 }}>What is the request?</label>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <button
+                      type="button"
+                      disabled={!pitch.trim() || reviewing}
+                      onClick={() => { void handleScorePitch() }}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 4,
+                        background: '#c7dec9',
+                        border: '1px solid #181715',
+                        borderRadius: 99,
+                        padding: '2px 9px',
+                        fontSize: 11,
+                        fontWeight: 700,
+                        color: '#181715',
+                        cursor: pitch.trim() ? 'pointer' : 'not-allowed',
+                      }}
+                    >
+                      <Sparkles size={11} />
+                      <span>{reviewing ? 'Scoring…' : 'Score pitch'}</span>
+                    </button>
+                    <span style={{
+                      fontSize: 11,
+                      fontVariantNumeric: 'tabular-nums',
+                      color: pitch.length > 260 ? 'var(--danger)' : 'var(--mute)',
+                    }}>
+                      {pitch.length}/280
+                    </span>
+                  </div>
+                </div>
+                <textarea
+                  id="bill-pitch"
+                  value={pitch}
+                  onChange={e => setPitch(e.target.value)}
+                  placeholder="Make it honest or entertaining (max 280 chars)."
+                  maxLength={280}
+                  rows={3}
+                  style={{ ...inp, resize: 'vertical', minHeight: 84 }}
+                  required
+                />
+                {pitchReview && (
+                  <div style={{
+                    marginTop: 8,
+                    padding: '8px 12px',
+                    borderRadius: 8,
+                    background: '#edd89d',
+                    border: '1.5px solid #181715',
+                    fontSize: 12,
+                    color: '#181715',
+                  }}>
+                    <b>Pitch Score: {pitchReview.score}/10</b> — {pitchReview.verdict}
+                    {pitchReview.tips[0] && <div style={{ fontSize: 11, marginTop: 2 }}>Tip: {pitchReview.tips[0]}</div>}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="bill-funds-use" style={lbl}>How will the funds be used?</label>
+                <textarea
+                  id="bill-funds-use"
+                  value={fundsUse}
+                  onChange={e => setFundsUse(e.target.value)}
+                  placeholder="Optional breakdown: invoice items, vendor, timeline…"
+                  maxLength={400}
+                  rows={3}
+                  style={{ ...inp, resize: 'vertical', minHeight: 84 }}
+                />
+              </div>
+            </div>
+
+            {/* Row 5: Payout method | Arc wallet address or External URL */}
+            <div className={twoCol}>
+              <div>
+                <label htmlFor="bill-payout-mode" style={lbl}>Payout method</label>
+                <select
+                  id="bill-payout-mode"
+                  value={payoutMode}
+                  onChange={e => setPayoutMode(e.target.value as 'direct' | 'external')}
+                  style={inp}
+                >
+                  <option value="direct">Arc wallet (5% protocol fee)</option>
+                  <option value="external">External campaign link (10% manual fee)</option>
+                </select>
+              </div>
+
+              {payoutMode === 'direct' ? (
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <label htmlFor="bill-payout" style={lbl}>Arc wallet address</label>
+                    {payoutAddress === '' && connectedAddress && (
+                      <button
+                        type="button"
+                        onClick={() => setPayoutAddress(connectedAddress)}
+                        style={{ background: 'none', border: 0, color: '#ea6a32', fontSize: 11, fontWeight: 700, cursor: 'pointer', padding: 0, marginBottom: 6 }}
+                      >
+                        Fill my wallet
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    id="bill-payout"
+                    type="text"
+                    value={payoutAddress}
+                    onChange={e => setPayoutAddress(e.target.value)}
+                    placeholder={connectedAddress ? `0x… (defaults to ${connectedAddress.slice(0, 6)}…${connectedAddress.slice(-4)})` : '0x…'}
+                    style={{ ...inp, fontFamily: 'var(--mono)', fontSize: 13, borderColor: payoutAddress && !payoutIsValid ? 'var(--danger)' : '#181715' }}
+                  />
+                </div>
+              ) : (
+                <div>
+                  <label htmlFor="bill-ext-url" style={lbl}>Campaign or payment page</label>
+                  <input
+                    id="bill-ext-url"
+                    type="url"
+                    value={externalUrl}
+                    onChange={e => setExternalUrl(e.target.value)}
+                    placeholder="https://gofundme.com/f/..."
+                    style={inp}
+                    required
+                  />
+                </div>
               )}
             </div>
 
-            {/* Category */}
-            <div>
-              <span style={lbl}>Category</span>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                {CATEGORIES.map(c => {
-                  const active = category === c
-                  return (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => setCategory(c)}
-                      style={{
-                        padding: '6px 12px',
-                        borderRadius: 6,
-                        fontSize: 12,
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        border: '1.5px solid #181715',
-                        background: active ? '#ea6a32' : 'var(--bg)',
-                        color: active ? '#181715' : 'var(--ink2)',
-                      }}
-                    >
-                      {c}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-
-            {/* Pitch + AI Coach */}
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                <label htmlFor="bill-pitch" style={{ ...lbl, marginBottom: 0 }}>Your pitch</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <button
-                    type="button"
-                    disabled={!pitch.trim() || reviewing}
-                    onClick={() => { void handleScorePitch() }}
+            {/* Row 6: Private evidence (optional) | Deadline */}
+            <div className={twoCol}>
+              <div>
+                <label style={lbl}>Private evidence (optional)</label>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <label
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
-                      gap: 4,
-                      background: '#c7dec9',
-                      border: '1px solid #181715',
-                      borderRadius: 99,
-                      padding: '2px 9px',
-                      fontSize: 11,
+                      gap: 6,
+                      background: '#ffffff',
+                      border: '1.5px solid #181715',
+                      borderRadius: 8,
+                      padding: '9px 12px',
+                      fontSize: 12,
                       fontWeight: 700,
                       color: '#181715',
-                      cursor: pitch.trim() ? 'pointer' : 'not-allowed',
+                      cursor: 'pointer',
+                      flexShrink: 0,
                     }}
                   >
-                    <Sparkles size={11} />
-                    <span>{reviewing ? 'Scoring…' : 'Score pitch'}</span>
-                  </button>
-                  <span style={{
-                    fontSize: 11,
-                    fontVariantNumeric: 'tabular-nums',
-                    color: pitch.length > 260 ? 'var(--danger)' : 'var(--mute)',
-                  }}>
-                    {pitch.length}/280
-                  </span>
+                    <Upload size={14} />
+                    <span>Choose File</span>
+                    <input type="file" accept="image/*" onChange={e => { void handleFileUpload(e) }} style={{ display: 'none' }} />
+                  </label>
+                  <input
+                    id="bill-image"
+                    type="url"
+                    value={imageUrl.startsWith('data:') ? '' : imageUrl}
+                    onChange={e => setImageUrl(e.target.value)}
+                    placeholder={imageUrl.startsWith('data:') ? 'Image attached ✓' : 'No file chosen — or paste https://…'}
+                    style={inp}
+                  />
                 </div>
+                <p style={{ fontSize: 11, color: 'var(--mute)', marginTop: 4 }}>
+                  PNG, JPEG, or image URL · Compressed on upload.
+                </p>
               </div>
-              <textarea
-                id="bill-pitch"
-                value={pitch}
-                onChange={e => setPitch(e.target.value)}
-                placeholder="Make it honest or entertaining (max 280 chars)."
-                maxLength={280}
-                rows={2}
-                style={{ ...inp, resize: 'none', minHeight: 72 }}
-              />
-              {pitchReview && (
-                <div style={{
-                  marginTop: 8,
-                  padding: '8px 12px',
-                  borderRadius: 8,
-                  background: '#edd89d',
-                  border: '1.5px solid #181715',
-                  fontSize: 12,
-                  color: '#181715',
-                }}>
-                  <b>Pitch Score: {pitchReview.score}/10</b> — {pitchReview.verdict}
-                  {pitchReview.tips[0] && <div style={{ fontSize: 11, marginTop: 2 }}>Tip: {pitchReview.tips[0]}</div>}
-                </div>
-              )}
+
+              <div>
+                <label htmlFor="bill-deadline" style={lbl}>Deadline</label>
+                <input
+                  id="bill-deadline"
+                  type="date"
+                  value={deadline}
+                  onChange={e => setDeadline(e.target.value)}
+                  min={today}
+                  style={inp}
+                />
+              </div>
             </div>
 
-            {/* Collapsible Optional Details (Image Upload/URL, Deadline, Custom Payout) */}
-            <div style={{ borderTop: '1px solid var(--line-soft)', paddingTop: 10 }}>
-              <button
-                type="button"
-                onClick={() => setShowAdvanced(v => !v)}
-                aria-expanded={showAdvanced}
-                style={{
-                  width: '100%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  background: 'none',
-                  border: 0,
-                  padding: '6px 0',
-                  fontSize: 12,
-                  fontWeight: 700,
-                  color: 'var(--ink)',
-                  cursor: 'pointer',
-                }}
-              >
-                <span>Optional details (photo upload, deadline, payout wallet)</span>
-                <ChevronDown
-                  size={16}
-                  style={{
-                    transform: showAdvanced ? 'rotate(180deg)' : 'rotate(0deg)',
-                    transition: 'transform .18s ease',
-                  }}
+            {/* Checkboxes */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 4 }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 9, fontSize: 13, color: 'var(--ink)', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={urgent}
+                  onChange={e => setUrgent(e.target.checked)}
+                  style={{ width: 15, height: 15, accentColor: '#ea6a32', cursor: 'pointer' }}
                 />
-              </button>
-
-              {showAdvanced && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 14, paddingTop: 10 }}>
-                  <div>
-                    <label style={lbl}>Upload or paste bill photo</label>
-                    <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                      <label
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 6,
-                          background: '#ffffff',
-                          border: '1.5px solid #181715',
-                          borderRadius: 8,
-                          padding: '9px 12px',
-                          fontSize: 12,
-                          fontWeight: 700,
-                          color: '#181715',
-                          cursor: 'pointer',
-                          flexShrink: 0,
-                        }}
-                      >
-                        <Upload size={14} />
-                        <span>Upload</span>
-                        <input type="file" accept="image/*" onChange={e => { void handleFileUpload(e) }} style={{ display: 'none' }} />
-                      </label>
-                      <input
-                        id="bill-image"
-                        type="url"
-                        value={imageUrl.startsWith('data:') ? '' : imageUrl}
-                        onChange={e => setImageUrl(e.target.value)}
-                        placeholder={imageUrl.startsWith('data:') ? 'Compressed image ready ✓' : 'or paste https://…'}
-                        style={inp}
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label htmlFor="bill-deadline" style={lbl}>Deadline</label>
-                    <input
-                      id="bill-deadline"
-                      type="date"
-                      value={deadline}
-                      onChange={e => setDeadline(e.target.value)}
-                      min={today}
-                      style={inp}
-                    />
-                  </div>
-
-                  {payoutMode === 'direct' && (
-                    <div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <label htmlFor="bill-payout" style={lbl}>Payout wallet</label>
-                        {payoutAddress === '' && connectedAddress && (
-                          <button
-                            type="button"
-                            onClick={() => setPayoutAddress(connectedAddress)}
-                            style={{ background: 'none', border: 0, color: '#ea6a32', fontSize: 11, fontWeight: 700, cursor: 'pointer', padding: 0, marginBottom: 6 }}
-                          >
-                            Fill my wallet
-                          </button>
-                        )}
-                      </div>
-                      <input
-                        id="bill-payout"
-                        type="text"
-                        value={payoutAddress}
-                        onChange={e => setPayoutAddress(e.target.value)}
-                        placeholder={connectedAddress ? `Defaults to ${connectedAddress.slice(0, 6)}…${connectedAddress.slice(-4)}` : '0x… EVM wallet'}
-                        style={{ ...inp, fontFamily: 'var(--mono)', fontSize: 13, borderColor: payoutAddress && !payoutIsValid ? 'var(--danger)' : '#181715' }}
-                      />
-                    </div>
-                  )}
-                </div>
-              )}
+                <span>Request priority review</span>
+              </label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 9, fontSize: 13, color: 'var(--ink)', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={consent}
+                  onChange={e => setConsent(e.target.checked)}
+                  style={{ width: 15, height: 15, accentColor: '#ea6a32', cursor: 'pointer' }}
+                />
+                <span>I consent to publishing the reviewed bill details on Arc L1.</span>
+              </label>
             </div>
 
             {!isDevBypass && wrongChain && <p style={{ fontSize: 13, color: 'var(--rose)', fontWeight: 600 }}>Switch to Arc Testnet in your wallet.</p>}
             {error && <p style={{ fontSize: 13, color: 'var(--danger)' }}>{error.message.includes('User rejected') ? 'Transaction cancelled.' : 'Transaction failed. Please try again.'}</p>}
 
-            <button
-              type="submit"
-              disabled={!canSubmit || isBusy}
-              style={{
-                background: '#ea6a32',
-                color: '#181715',
-                border: '1.5px solid #181715',
-                borderRadius: 8,
-                padding: '14px 0',
-                fontSize: 15,
-                fontWeight: 700,
-                cursor: isBusy || !canSubmit ? 'not-allowed' : 'pointer',
-                width: '100%',
-                opacity: (!canSubmit || isBusy) ? 0.45 : 1,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 8,
-                boxShadow: '3px 3px 0 #181715',
-              }}
-            >
-              {isBusy && <Loader2 size={16} style={{ animation: 'spin .8s linear infinite' }} />}
-              <span>
-                {uploading ? 'Uploading metadata…' : isConfirming ? 'Confirming on-chain…' : isPending ? 'Confirm in wallet…' : 'Publish to GoodBurn'}
-              </span>
-            </button>
+            {/* Bottom Actions: Save draft + Submit */}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 10, paddingTop: 6, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={handleSaveDraft}
+                style={{
+                  background: '#ffffff',
+                  color: '#181715',
+                  border: '1.5px solid #181715',
+                  borderRadius: 10,
+                  padding: '11px 18px',
+                  fontSize: 13.5,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  boxShadow: '2px 2px 0 #181715',
+                }}
+              >
+                {draftSaved ? 'Draft saved ✓' : 'Save draft'}
+              </button>
+
+              <button
+                type="submit"
+                disabled={!canSubmit || isBusy}
+                style={{
+                  background: '#ea6a32',
+                  color: '#181715',
+                  border: '1.5px solid #181715',
+                  borderRadius: 10,
+                  padding: '11px 20px',
+                  fontSize: 14,
+                  fontWeight: 700,
+                  boxShadow: canSubmit && !isBusy ? '3px 3px 0 #181715' : 'none',
+                  cursor: canSubmit && !isBusy ? 'pointer' : 'not-allowed',
+                  opacity: canSubmit && !isBusy ? 1 : 0.45,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                }}
+              >
+                {isBusy && <Loader2 size={15} className="animate-spin" />}
+                <span>
+                  {uploading ? 'Uploading metadata…' : isConfirming ? 'Confirming on-chain…' : isPending ? 'Confirm in wallet…' : 'Publish to Arc L1 ↗'}
+                </span>
+              </button>
+            </div>
           </div>
         </div>
       </form>

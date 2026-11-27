@@ -194,8 +194,10 @@ export function useBillEvents() {
   }, [chainId])
 
   const fetchAll = useCallback(async (signal?: AbortSignal, clearFirst = false) => {
-    if (clearFirst) { setBills([]); setActivity([]); setLeaderboard([]) }
-    setLoading(true)
+    if (clearFirst) {
+      setBills([]); setActivity([]); setLeaderboard([])
+      setLoading(true)
+    }
     try {
       const [billsRes, actRes] = await Promise.all([
         fetch(`${API_BASE}/api/bills?chainId=${chainId}`,    { signal }),

@@ -1,9 +1,45 @@
 import { useState, useMemo } from 'react'
-import { BadgeCheck, Clock, CheckCircle2, HandCoins, ExternalLink, Plus, Check, Loader2, Vault } from 'lucide-react'
+import { BadgeCheck, Clock, CheckCircle2, HandCoins, ExternalLink, Plus, Check, Loader2, Vault, ArrowLeft, ShieldCheck } from 'lucide-react'
 import { formatUnits, parseUnits } from 'viem'
+import { useReadContract } from 'wagmi'
 import type { ActivityItem, Bill } from '../types'
-import { txUrl, USDC_DECIMALS } from '../contract'
+import { txUrl, USDC_DECIMALS, BILLSWIPE_ABI, getBillSwipeAddress, ARC_TESTNET_ID } from '../contract'
 import { usePayBill, useDonorVault } from '../hooks/useBillActions'
+
+function TeamProofPill({ billId }: { billId: bigint }) {
+  const { data: proof } = useReadContract({
+    address: getBillSwipeAddress(ARC_TESTNET_ID),
+    abi: BILLSWIPE_ABI,
+    functionName: 'manualFulfillmentProof',
+    args: [billId],
+  })
+  const proofStr = typeof proof === 'string' ? proof : ''
+  if (!proofStr) return null
+  return (
+    <a
+      href={proofStr}
+      target="_blank"
+      rel="noreferrer"
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 4,
+        background: '#c7dec9',
+        border: '1.5px solid #181715',
+        color: '#181715',
+        borderRadius: 6,
+        padding: '4px 9px',
+        fontSize: 11,
+        fontWeight: 700,
+        textDecoration: 'none',
+      }}
+    >
+      <ShieldCheck size={12} />
+      <span>Team Proof</span>
+      <ExternalLink size={10} />
+    </a>
+  )
+}
 
 export type DonationStatus = 'onchain_verified' | 'paid' | 'pay_later' | 'paid_manually'
 
@@ -22,6 +58,7 @@ interface DonationsTabProps {
   onOpenPay?: (bill: Bill) => void
   onOpenVerified?: (bill: Bill, txHash?: string) => void
   onBatchPaid?: (paidBills: Bill[]) => void
+  onBackHome?: () => void
 }
 
 const MANUAL_STORAGE_KEY = 'billswipe_manual_donations'
@@ -36,7 +73,7 @@ const STATUS_META: Record<DonationStatus, { label: string; color: string; bg: st
   paid_manually:    { label: 'Paid Manually',     color: '#181715', bg: '#ebd0cc' },
 }
 
-export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBatchPaid }: DonationsTabProps) {
+export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBatchPaid, onBackHome }: DonationsTabProps) {
   const [filter, setFilter] = useState<FilterTab>('all')
   const [showAddManual, setShowAddManual] = useState(false)
   const [manualTitle, setManualTitle] = useState('')
@@ -268,12 +305,39 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
   return (
     <div style={{ maxWidth: 480, margin: '0 auto', width: '100%', paddingBottom: selectedBills.length > 0 ? 86 : 24 }}>
       {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-        <div>
-          <h2 style={{ font: '700 22px/1.15 var(--serif)', color: 'var(--ink)' }}>Donations Ledger</h2>
-          <p style={{ fontSize: 12.5, color: 'var(--mute)', marginTop: 2 }}>
-            Select starred bills to pay together or track settlements
-          </p>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14, gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          {onBackHome && (
+            <button
+              type="button"
+              onClick={onBackHome}
+              aria-label="Back to home"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+                background: '#ffffff',
+                border: '1.5px solid #181715',
+                boxShadow: '2px 2px 0 #181715',
+                borderRadius: 6,
+                padding: '6px 10px',
+                fontSize: 12,
+                fontWeight: 700,
+                color: '#181715',
+                cursor: 'pointer',
+                flexShrink: 0,
+              }}
+            >
+              <ArrowLeft size={13} strokeWidth={2.5} />
+              <span>Home</span>
+            </button>
+          )}
+          <div>
+            <h2 style={{ font: '700 21px/1.15 var(--serif)', color: 'var(--ink)' }}>Donations Ledger</h2>
+            <p style={{ fontSize: 12, color: 'var(--mute)', marginTop: 2 }}>
+              Batch-pay starred bills or track receipts
+            </p>
+          </div>
         </div>
         <button
           type="button"
@@ -337,55 +401,96 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
         </div>
 
         {vaultOpen && (
-          <div style={{ display: 'flex', gap: 8, marginTop: 10, paddingTop: 10, borderTop: '1px solid rgba(24,23,21,0.2)' }}>
-            <input
-              type="number"
-              value={vaultAmount}
-              onChange={e => setVaultAmount(e.target.value)}
-              placeholder="Amount USDC"
-              style={{
-                flex: 1,
-                background: '#ffffff',
-                border: '1.5px solid #181715',
-                borderRadius: 6,
-                padding: '7px 10px',
-                fontSize: 13,
-                color: '#181715',
-                outline: 'none',
-              }}
-            />
-            <button
-              type="button"
-              disabled={vaultPending || !vaultAmount || parseFloat(vaultAmount) <= 0}
-              onClick={() => { void deposit(vaultAmount).then(() => setVaultAmount('')) }}
-              style={{
-                background: '#ea6a32',
-                border: '1.5px solid #181715',
-                borderRadius: 6,
-                padding: '7px 12px',
-                fontSize: 12,
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
-            >
-              Deposit
-            </button>
-            <button
-              type="button"
-              disabled={vaultPending || !vaultAmount || parseFloat(vaultAmount) <= 0}
-              onClick={() => { void withdraw(vaultAmount).then(() => setVaultAmount('')) }}
-              style={{
-                background: '#ffffff',
-                border: '1.5px solid #181715',
-                borderRadius: 6,
-                padding: '7px 12px',
-                fontSize: 12,
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
-            >
-              Withdraw
-            </button>
+          <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid rgba(24,23,21,0.2)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {['50', '100', '500'].map(preset => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setVaultAmount(preset)}
+                  style={{
+                    background: vaultAmount === preset ? '#ea6a32' : '#ffffff',
+                    border: '1.5px solid #181715',
+                    borderRadius: 6,
+                    padding: '4px 10px',
+                    fontSize: 11.5,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  +${preset}
+                </button>
+              ))}
+              {vaultUSD > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setVaultAmount(vaultUSD.toString())}
+                  style={{
+                    background: '#c4d5e3',
+                    border: '1.5px solid #181715',
+                    borderRadius: 6,
+                    padding: '4px 10px',
+                    fontSize: 11.5,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Max
+                </button>
+              )}
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input
+                type="number"
+                value={vaultAmount}
+                onChange={e => setVaultAmount(e.target.value)}
+                placeholder="Amount USDC"
+                style={{
+                  flex: 1,
+                  background: '#ffffff',
+                  border: '1.5px solid #181715',
+                  borderRadius: 6,
+                  padding: '7px 10px',
+                  fontSize: 13,
+                  color: '#181715',
+                  outline: 'none',
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              />
+              <button
+                type="button"
+                disabled={vaultPending || !vaultAmount || parseFloat(vaultAmount) <= 0}
+                onClick={() => { void deposit(vaultAmount).then(() => setVaultAmount('')) }}
+                style={{
+                  background: '#ea6a32',
+                  border: '1.5px solid #181715',
+                  borderRadius: 6,
+                  padding: '7px 12px',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Deposit
+              </button>
+              <button
+                type="button"
+                disabled={vaultPending || !vaultAmount || parseFloat(vaultAmount) <= 0}
+                onClick={() => { void withdraw(vaultAmount).then(() => setVaultAmount('')) }}
+                style={{
+                  background: '#ffffff',
+                  border: '1.5px solid #181715',
+                  borderRadius: 6,
+                  padding: '7px 12px',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Withdraw
+              </button>
+            </div>
           </div>
         )}
       </div>
@@ -642,6 +747,7 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
                   </span>
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    {item.rawBill?.id != null && <TeamProofPill billId={item.rawBill.id} />}
                     {item.status === 'onchain_verified' && item.rawBill && onOpenVerified && (
                       <button
                         type="button"

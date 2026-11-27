@@ -75,18 +75,19 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
           onClick={handleClose}
         >
           {/* backdrop */}
-          <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,.6)', backdropFilter: 'blur(6px)' }} />
+          <div style={{ position: 'absolute', inset: 0, background: 'rgba(24,23,21,.68)' }} />
 
           <motion.section
             style={{
               position: 'relative', width: '100%', maxWidth: 500,
-              borderRadius: '26px 26px 0 0',
-              background: 'color-mix(in srgb, var(--card) 96%, white 2%)',
-              border: '1px solid var(--line)',
+              borderRadius: '18px 18px 0 0',
+              background: 'var(--bg)',
+              border: '2px solid #181715',
+              borderBottom: 0,
               maxHeight: '92dvh',
               overflowY: 'auto',
               WebkitOverflowScrolling: 'touch',
-              boxShadow: '0 -16px 40px rgba(0,0,0,0.5)',
+              boxShadow: '0 -6px 0 #181715',
             }}
             initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }}
             transition={spring}
@@ -228,8 +229,9 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
                     onClick={() => { void handlePay() }}
                     disabled={isPending || isConfirming || !hasEnough}
                     style={{
-                      width: '100%', background: GOLD, color: '#17130e', border: 0,
-                      borderRadius: 16, padding: '16px 0', fontSize: 16, fontWeight: 700,
+                      width: '100%', background: '#ea6a32', color: '#181715', border: '1.5px solid #181715',
+                      borderRadius: 8, padding: '14px 0', fontSize: 15, fontWeight: 800,
+                      boxShadow: '3px 3px 0 #181715',
                       cursor: 'pointer', transition: '.2s',
                       opacity: (isPending || isConfirming || !hasEnough) ? 0.4 : 1,
                       display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,

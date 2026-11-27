@@ -1,183 +1,196 @@
-import { Smartphone } from 'lucide-react'
+import { ArrowRight, Check, FileText, Smartphone } from 'lucide-react'
 import type { ActivityItem, Bill, Tab } from '../types'
+import type { UserRole } from './WelcomeCover'
 
 interface HomePageProps {
+  role: UserRole
+  onSwitchRole: (next: UserRole) => void
   onNavigate: (tab: Tab) => void
   totalPaid: string
   billsCleared: number
   billsOpen: number
   bills?: Bill[]
   activity?: ActivityItem[]
+  isMobileFrame?: boolean
 }
 
 export function HomePage({
+  role,
+  onSwitchRole,
   onNavigate,
   totalPaid,
   billsCleared,
   billsOpen,
+  isMobileFrame = false,
 }: HomePageProps) {
+  const gridClass = isMobileFrame ? 'gb-home-grid gb-home-grid--mobile' : 'gb-home-grid'
 
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 0, paddingBottom: 20 }}>
-      {/* ── 1. Editorial Hero (Matches Offhour Top Section) ──────────────── */}
-      <section className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center py-6 md:py-10">
-        {/* Left Column */}
-        <div className="md:col-span-6" style={{ textAlign: 'left' }}>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, marginBottom: 14 }}>
-            <span style={{ width: 7, height: 7, background: '#ea6a32', border: '1px solid #181715', display: 'inline-block' }} />
-            <span style={{ font: '600 10.5px var(--mono)', letterSpacing: '0.1em', color: 'var(--mute)' }}>
-              A PLAYABLE ON-CHAIN DECK
-            </span>
+  if (role === 'requester') {
+    return (
+      <div className="gb-home-shell">
+        <section className={gridClass}>
+          <div className="gb-home-copy">
+            <h1 className="gb-home-h1">
+              Rent due.
+              <br />
+              Vet bill waiting.
+              <span className="gb-home-h1-accent">Put it in his phone.</span>
+            </h1>
+
+            <p className="gb-home-lead">
+              Publish your invoice in 30 seconds with a 280-character pitch. Patrons settle directly to your wallet or via an external bill link.
+            </p>
+
+            <div className="gb-home-actions">
+              <button
+                type="button"
+                className="gb-home-cta"
+                onClick={() => onNavigate('upload')}
+              >
+                <FileText size={16} strokeWidth={2.2} />
+                <span>Write a request</span>
+              </button>
+
+              <button
+                type="button"
+                className="gb-home-secondary"
+                onClick={() => onNavigate('mybills')}
+              >
+                <span>My Bills</span>
+              </button>
+            </div>
+
+            <div>
+              <button
+                type="button"
+                className="gb-home-switch"
+                onClick={() => onSwitchRole('donor')}
+              >
+                <span>Actually, I&apos;m a Donor</span>
+                <ArrowRight size={13} strokeWidth={2.2} />
+              </button>
+            </div>
           </div>
 
-          <h1
-            style={{
-              font: '700 clamp(38px, 6.4vw, 60px)/0.98 var(--serif)',
-              letterSpacing: '-0.03em',
-              color: 'var(--ink)',
-              margin: 0,
-            }}
-          >
+          <div className="gb-home-plate-wrap">
+            <div className="gb-home-req-card">
+              <div className="gb-home-req-head">
+                <span style={{ fontFamily: 'var(--sans)', fontSize: 13, fontWeight: 700, color: 'var(--ink)' }}>
+                  How requests get paid
+                </span>
+                <span style={{ fontFamily: 'var(--mono)', fontSize: 12, fontWeight: 600, color: 'var(--gold)', fontVariantNumeric: 'tabular-nums' }}>
+                  {billsOpen} open now
+                </span>
+              </div>
+
+              <div style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
+                {[
+                  { title: '1. Direct Wallet (5% fee)', desc: 'USDC goes straight to your payout address with zero custody.' },
+                  { title: '2. External Link (10% fee)', desc: 'No crypto wallet? Paste a GoFundMe or bill link and our team pays it manually.' },
+                  { title: '3. AI Pitch Coach', desc: 'Score your 280-char story before publishing so donors stop and settle.' },
+                ].map(row => (
+                  <div key={row.title} style={{ display: 'flex', gap: 11, alignItems: 'flex-start', paddingBottom: 12, borderBottom: '1px solid var(--line-soft)' }}>
+                    <div style={{ width: 22, height: 22, borderRadius: 5, background: 'var(--gold-dim)', border: '1px solid var(--gold)', display: 'grid', placeItems: 'center', flexShrink: 0, marginTop: 2 }}>
+                      <Check size={13} strokeWidth={2.8} color="var(--gold)" />
+                    </div>
+                    <div>
+                      <div style={{ fontFamily: 'var(--serif)', fontWeight: 700, fontSize: 14.5, color: 'var(--ink)' }}>{row.title}</div>
+                      <div style={{ fontSize: 13, color: 'var(--mute)', marginTop: 2, lineHeight: 1.45 }}>{row.desc}</div>
+                    </div>
+                  </div>
+                ))}
+
+                <button
+                  type="button"
+                  className="gb-home-req-submit"
+                  onClick={() => onNavigate('upload')}
+                >
+                  <span>Start my request</span>
+                  <ArrowRight size={14} />
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    )
+  }
+
+  return (
+    <div className="gb-home-shell">
+      <section className={gridClass}>
+        <div className="gb-home-copy">
+          <h1 className="gb-home-h1">
             His yacht
             <br />
             has a yacht.
-            <br />
-            <span style={{ fontStyle: 'italic', color: '#ea6a32', fontWeight: 500 }}>
-              He&apos;s still bored.
-            </span>
+            <span className="gb-home-h1-accent">He&apos;s still bored.</span>
           </h1>
 
-          <p
-            style={{
-              fontSize: 15,
-              lineHeight: 1.55,
-              color: 'var(--ink2)',
-              maxWidth: 420,
-              marginTop: 18,
-            }}
-          >
-            A billionaire with USDC to burn. A phone full of real requests. You decide who gets funded on Arc L1.
+          <p className="gb-home-lead">
+            A billionaire with USDC to burn and a phone full of real requests. You decide who gets funded on Arc L1.
           </p>
 
-          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 14, marginTop: 22 }}>
+          <div className="gb-home-actions">
             <button
               type="button"
+              className="gb-home-cta"
               onClick={() => onNavigate('swipe')}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 8,
-                background: '#ea6a32',
-                color: '#181715',
-                border: '1.5px solid #181715',
-                borderRadius: 5,
-                padding: '11px 18px',
-                fontSize: 13.5,
-                fontWeight: 700,
-                cursor: 'pointer',
-                boxShadow: '3px 3px 0 #181715',
-              }}
             >
-              <Smartphone size={15} strokeWidth={2.2} />
+              <Smartphone size={16} strokeWidth={2.2} />
               <span>Open his phone</span>
             </button>
 
-            <span style={{ font: '500 11px var(--mono)', color: 'var(--mute)', fontVariantNumeric: 'tabular-nums' }}>
-              {totalPaid} settled · {billsCleared} cleared · {billsOpen} open
-            </span>
-          </div>
-        </div>
-
-        {/* Right Column: Framed Editorial Cartoon Illustration */}
-        <div className="md:col-span-6">
-          <div
-            style={{
-              background: '#ffffff',
-              border: '1.5px solid #181715',
-              boxShadow: '4px 4px 0 #181715',
-              overflow: 'hidden',
-            }}
-          >
-            <img
-              src="/hero-billionaire.jpg"
-              alt="Bored billionaire lounging in a leather chair looking at his orange phone with a yacht outside"
-              style={{ width: '100%', display: 'block', aspectRatio: '4 / 3', objectFit: 'cover' }}
-            />
-          </div>
-          <p
-            style={{
-              textAlign: 'center',
-              font: 'italic 12.5px var(--serif)',
-              color: 'var(--mute)',
-              marginTop: 8,
-            }}
-          >
-            &ldquo;I suppose we could clear a few bills.&rdquo;
-          </p>
-        </div>
-      </section>
-
-      {/* ── 2. "HOW IT WORKS / What would you fund?" ────────────────────── */}
-      <section className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start py-10" style={{ borderTop: '1px solid var(--line-soft)' }}>
-        <div className="md:col-span-5">
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-            <span style={{ width: 16, height: 1.5, background: '#181715', display: 'inline-block' }} />
-            <span style={{ font: '600 10px var(--mono)', letterSpacing: '0.1em', color: 'var(--mute)' }}>
-              HOW IT WORKS
-            </span>
-          </div>
-          <h2 style={{ font: '700 clamp(30px, 5vw, 40px)/1.05 var(--serif)', letterSpacing: '-0.025em', color: 'var(--ink)' }}>
-            What would
-            <br />
-            you fund?
-          </h2>
-        </div>
-
-        <div className="md:col-span-7" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <p style={{ fontSize: 14.5, lineHeight: 1.6, color: 'var(--ink2)' }}>
-            Open his phone and read each request in the person&apos;s own words. Swipe left to keep looking, or tap the button to settle the USDC amount directly to their wallet.
-          </p>
-          <p style={{ fontSize: 14.5, lineHeight: 1.6, color: 'var(--ink2)' }}>
-            Got a bill of your own? Write a request and see how it feels on the other side of the screen.
-          </p>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', marginTop: 6 }}>
             <button
               type="button"
-              onClick={() => onNavigate('swipe')}
-              style={{
-                background: '#ea6a32',
-                color: '#181715',
-                border: '1.5px solid #181715',
-                borderRadius: 5,
-                padding: '10px 18px',
-                fontSize: 13.5,
-                fontWeight: 700,
-                cursor: 'pointer',
-                boxShadow: '3px 3px 0 #181715',
-              }}
+              className="gb-home-secondary"
+              onClick={() => onNavigate('donations')}
             >
-              Browse requests
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onNavigate('upload')}
-              style={{
-                background: 'none',
-                border: 0,
-                padding: '6px 2px',
-                fontSize: 13.5,
-                fontWeight: 600,
-                color: 'var(--ink)',
-                textDecoration: 'underline',
-                textUnderlineOffset: '4px',
-                cursor: 'pointer',
-              }}
-            >
-              Write a request
+              <span>Donations ledger</span>
             </button>
           </div>
+
+          <div className="gb-home-ledger-strip" aria-label="Live on-chain totals">
+            <div className="gb-home-ledger-cell">
+              <div className="gb-home-ledger-val">{totalPaid}</div>
+              <div className="gb-home-ledger-lbl">Settled</div>
+            </div>
+            <div className="gb-home-ledger-cell">
+              <div className="gb-home-ledger-val">{billsCleared}</div>
+              <div className="gb-home-ledger-lbl">Cleared</div>
+            </div>
+            <div className="gb-home-ledger-cell">
+              <div className="gb-home-ledger-val">{billsOpen}</div>
+              <div className="gb-home-ledger-lbl">Open now</div>
+            </div>
+          </div>
+
+          <div>
+            <button
+              type="button"
+              className="gb-home-switch"
+              onClick={() => onSwitchRole('requester')}
+            >
+              <span>Need a bill paid? Switch to Requester</span>
+              <ArrowRight size={13} strokeWidth={2.2} />
+            </button>
+          </div>
+        </div>
+
+        <div className="gb-home-plate-wrap">
+          <figure className="gb-home-plate">
+            <div className="gb-home-plate-inner">
+              <img
+                src="/hero-billionaire.jpg"
+                alt="Bored billionaire lounging in a leather chair looking at his orange phone with a yacht outside"
+                style={{ width: '100%', display: 'block', aspectRatio: '4 / 3', objectFit: 'cover' }}
+              />
+            </div>
+            <figcaption className="gb-home-plate-caption">
+              <span>&ldquo;I suppose we could clear a few bills.&rdquo;</span>
+              <span style={{ fontStyle: 'normal', fontFamily: 'var(--mono)', fontSize: 11, color: 'var(--mute)' }}>Arc L1</span>
+            </figcaption>
+          </figure>
         </div>
       </section>
     </div>

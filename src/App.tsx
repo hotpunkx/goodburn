@@ -8,6 +8,8 @@ import { useSwitchChain, useDisconnect } from 'wagmi'
 import { useEffectiveAccount, WALLET_CONNECT_FROZEN } from './hooks/useDevAccount'
 import { AnimatePresence, motion } from 'framer-motion'
 import { HomePage }           from './components/HomePage'
+import { WelcomeCover, type UserRole, type ViewMode } from './components/WelcomeCover'
+import { DesktopShell }       from './components/DesktopShell'
 import { ExploreTab }         from './components/ExploreTab'
 import { DonationsTab }       from './components/DonationsTab'
 import { OnchainMatchModal }  from './components/OnchainMatchModal'
@@ -86,6 +88,9 @@ export default function App() {
     return null
   })
   const [tab,          setTab]          = useState<Tab>(() => (focusBillId ? 'swipe' : 'home'))
+  const [showWelcome,  setShowWelcome]  = useState<boolean>(() => !focusBillId)
+  const [userRole,     setUserRole]     = useState<UserRole>('donor')
+  const [viewMode,     setViewMode]     = useState<ViewMode>('desktop')
   const [swipeCategory, setSwipeCategory] = useState<Category | 'All'>('All')
   const [theme,        setTheme]        = useState<'dark' | 'light'>('light')
   const [confetti,     setConfetti]     = useState(false)
@@ -153,14 +158,453 @@ export default function App() {
     backdropFilter: 'blur(10px)', transition: '.2s', cursor: 'pointer', color: 'var(--ink)',
   }
 
+  if (showWelcome) {
+    return (
+      <WelcomeCover
+        onComplete={({ role, viewMode: pickedView }) => {
+          setUserRole(role)
+          setViewMode(pickedView)
+          setShowWelcome(false)
+        }}
+      />
+    )
+  }
+
+  const useDesktopShell = viewMode === 'desktop' && tab !== 'home'
+
+  const accountControl = (
+    <ConnectKitButton.Custom>
+      {({ isConnected: ckConnected, isConnecting, show }) => {
+        if (!ckConnected && !WALLET_CONNECT_FROZEN) {
+          return (
+            <button
+              type="button"
+              onClick={show}
+              style={{
+                ...btn,
+                background: 'linear-gradient(140deg, #d4af37, #b88f32)',
+                color: '#0c0d10',
+                border: '1px solid rgba(255,255,255,0.2)',
+                padding: '8px 13px',
+                borderRadius: 12,
+                fontWeight: 700,
+                fontSize: 12.5,
+                whiteSpace: 'nowrap',
+                cursor: 'pointer',
+                boxShadow: '0 4px 14px rgba(212,175,55,0.25)',
+              }}
+            >
+              {isConnecting ? 'Connecting…' : 'Connect Wallet'}
+            </button>
+          )
+        }
+
+        return (
+          <div style={{ position: 'relative' }} ref={menuRef}>
+            <button
+              onClick={() => setDropdownOpen(o => !o)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 8,
+                background: 'var(--card)',
+                border: '1px solid var(--line-gold)',
+                borderRadius: 12,
+                padding: '7px 12px',
+                cursor: 'pointer',
+                boxShadow: '0 4px 14px rgba(0,0,0,0.3)',
+                transition: 'all .15s',
+              }}
+              aria-label="Account menu"
+            >
+              <span style={{ fontSize: 13 }}>{profile.patronTier.badge}</span>
+              <span style={{ font: '600 12px var(--mono)', color: 'var(--gold)', letterSpacing: '-0.2px' }}>
+                {profile.displayMoniker}
+              </span>
+              <motion.span
+                animate={{ rotate: dropdownOpen ? 180 : 0 }}
+                transition={{ duration: 0.15 }}
+                style={{ fontSize: 9, color: 'var(--mute)', display: 'inline-block' }}
+              >
+                ▼
+              </motion.span>
+            </button>
+
+            <AnimatePresence>
+              {dropdownOpen && (
+                <motion.div
+                  initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 6, scale: 0.96 }}
+                  transition={{ duration: 0.15 }}
+                  style={{
+                    position: 'absolute',
+                    top: 'calc(100% + 8px)',
+                    right: 0,
+                    width: 'min(260px, calc(100vw - 24px))',
+                    background: 'linear-gradient(170deg, var(--card) 0%, var(--card2) 100%)',
+                    border: '1px solid var(--line-gold)',
+                    borderRadius: 16,
+                    padding: 8,
+                    boxShadow: '0 18px 44px rgba(0,0,0,0.7)',
+                    zIndex: 60,
+                    backdropFilter: 'blur(16px)',
+                  }}
+                >
+                  <div style={{ padding: '8px 10px 10px', borderBottom: '1px solid var(--line)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--gold)' }}>
+                        {profile.patronTier.badge} {profile.patronTier.name}
+                      </span>
+                      <span style={{ fontSize: 10, color: isDevBypass ? 'var(--gold)' : 'var(--ok)', fontFamily: 'var(--mono)', fontWeight: 600 }}>
+                        {isDevBypass ? 'DEV MODE' : 'Arc L1'}
+                      </span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
+                      <span style={{ fontSize: 11, fontFamily: 'var(--mono)', color: 'var(--ink2)' }}>
+                        {address ? formatAddress(address) : ''}
+                      </span>
+                      <button
+                        onClick={() => {
+                          if (address) {
+                            navigator.clipboard.writeText(address)
+                            setCopied(true)
+                            setTimeout(() => setCopied(false), 2000)
+                          }
+                        }}
+                        style={{
+                          background: 'none', border: 0,
+                          color: copied ? 'var(--ok)' : 'var(--mute)',
+                          cursor: 'pointer', fontSize: 11, fontWeight: 600,
+                        }}
+                        title="Copy address"
+                      >
+                        {copied ? '✓ Copied' : 'Copy'}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div style={{ padding: '6px 0', display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    <button
+                      onClick={() => { setDropdownOpen(false); setProfileOpen(true) }}
+                      style={{
+                        display: 'flex', alignItems: 'center', gap: 10,
+                        width: '100%', padding: '9px 12px', borderRadius: 9,
+                        background: 'transparent', border: 0, color: 'var(--ink)',
+                        fontSize: 12, cursor: 'pointer', textAlign: 'left',
+                      }}
+                    >
+                      <span style={{ fontSize: 14 }}>🏛️</span>
+                      <div style={{ flex: 1 }}>
+                        <span style={{ display: 'block', fontWeight: 600 }}>Executive Profile Hub</span>
+                        <span style={{ display: 'block', fontSize: 10, color: 'var(--mute)' }}>Portfolio, receipts &amp; impact</span>
+                      </div>
+                    </button>
+
+                    <button
+                      onClick={() => { setDropdownOpen(false); setProfileOpen(true) }}
+                      style={{
+                        display: 'flex', alignItems: 'center', gap: 10,
+                        width: '100%', padding: '9px 12px', borderRadius: 9,
+                        background: 'transparent', border: 0, color: 'var(--ink)',
+                        fontSize: 12, cursor: 'pointer', textAlign: 'left',
+                      }}
+                    >
+                      <span style={{ fontSize: 14 }}>⭐</span>
+                      <div style={{ flex: 1 }}>
+                        <span style={{ display: 'block', fontWeight: 600 }}>Starred Bills</span>
+                        <span style={{ display: 'block', fontSize: 10, color: 'var(--mute)' }}>
+                          {profile.bookmarks.size} saved to pay later
+                        </span>
+                      </div>
+                    </button>
+
+                    <button
+                      onClick={() => setTheme(t => t === 'dark' ? 'light' : 'dark')}
+                      style={{
+                        display: 'flex', alignItems: 'center', gap: 10,
+                        width: '100%', padding: '9px 12px', borderRadius: 9,
+                        background: 'transparent', border: 0, color: 'var(--ink)',
+                        fontSize: 12, cursor: 'pointer', textAlign: 'left',
+                      }}
+                    >
+                      <span style={{ fontSize: 14 }}>{theme === 'dark' ? '☀' : '◑'}</span>
+                      <span style={{ flex: 1, fontWeight: 500 }}>
+                        {theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+                      </span>
+                    </button>
+
+                    {address && (
+                      <a
+                        href={`${explorerBase}/address/${address}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={() => setDropdownOpen(false)}
+                        style={{
+                          display: 'flex', alignItems: 'center', gap: 10,
+                          width: '100%', padding: '9px 12px', borderRadius: 9,
+                          background: 'transparent', border: 0, color: 'var(--ink)',
+                          fontSize: 12, cursor: 'pointer', textDecoration: 'none',
+                        }}
+                      >
+                        <span style={{ fontSize: 14 }}>↗</span>
+                        <span style={{ flex: 1, fontWeight: 500 }}>View on ArcScan</span>
+                      </a>
+                    )}
+                  </div>
+
+                  {!isDevBypass && (
+                    <div style={{ borderTop: '1px solid var(--line)', paddingTop: 4, marginTop: 2 }}>
+                      <button
+                        onClick={() => { setDropdownOpen(false); disconnect() }}
+                        style={{
+                          display: 'flex', alignItems: 'center', gap: 10,
+                          width: '100%', padding: '9px 12px', borderRadius: 9,
+                          background: 'transparent', border: 0, color: 'var(--danger)',
+                          fontSize: 12, cursor: 'pointer', textAlign: 'left', fontWeight: 600,
+                        }}
+                      >
+                        <span style={{ fontSize: 13 }}>✕</span>
+                        <span>Disconnect Wallet</span>
+                      </button>
+                    </div>
+                  )}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        )
+      }}
+    </ConnectKitButton.Custom>
+  )
+
+  const mainContent = (
+    <div key={tab} style={{ minHeight: '60vh', width: '100%' }}>
+      {tab === 'home' && (
+        <ErrorBoundary fallbackTitle="Overview Error">
+          <HomePage
+            role={userRole}
+            onSwitchRole={setUserRole}
+            onNavigate={setTab}
+            totalPaid={String(statVal(totalPaidUSD))}
+            billsCleared={billsCleared}
+            billsOpen={billsOpen}
+            isMobileFrame={viewMode === 'mobile'}
+          />
+        </ErrorBoundary>
+      )}
+      {tab === 'swipe' && (
+        <ErrorBoundary fallbackTitle="Philanthropic Deck Error">
+          <SwipeTab
+            bills={bills}
+            loading={loading}
+            refetch={() => { void refetch() }}
+            initialFilter={swipeCategory}
+            focusBillId={focusBillId}
+            onPaySuccess={(paidBill) => {
+              triggerConfetti()
+              if (paidBill) setVerifiedMatch({ bill: paidBill })
+            }}
+            onCrossChainPay={setXChainBill}
+            onSwapPay={setSwapBill}
+            onForwardPay={setForwardBill}
+            activity={activity}
+            billsOpen={billsOpen}
+            onNavigate={setTab}
+            isMobileFrame={viewMode === 'mobile'}
+          />
+        </ErrorBoundary>
+      )}
+      {tab === 'explore' && (
+        <ErrorBoundary fallbackTitle="Explore Error">
+          <ExploreTab
+            bills={bills}
+            onSelectCategory={(cat) => { setSwipeCategory(cat); setTab('swipe') }}
+            onNavigate={setTab}
+          />
+        </ErrorBoundary>
+      )}
+      {tab === 'donations' && (
+        <ErrorBoundary fallbackTitle="Donations Ledger Error">
+          <DonationsTab
+            bills={bills}
+            activity={activity}
+            onOpenPay={setPaySheetBill}
+            onOpenVerified={(b, txHash) => setVerifiedMatch({ bill: b, txHash })}
+            onBatchPaid={(paidBills) => {
+              triggerConfetti()
+              if (paidBills.length > 0) setVerifiedMatch({ bill: paidBills[0] })
+              void refetch()
+            }}
+            onBackHome={() => setTab('home')}
+          />
+        </ErrorBoundary>
+      )}
+      {tab === 'upload' && (
+        <ErrorBoundary fallbackTitle="Requester Hub Error">
+          <UploadTab
+            bills={bills}
+            loading={loading}
+            initialView="submit"
+            isMobileFrame={viewMode === 'mobile'}
+            onBackHome={() => setTab('home')}
+            onUploaded={(devBill) => {
+              if (devBill) setDevBills(prev => [devBill, ...prev])
+              void refetch()
+              triggerConfetti()
+            }}
+          />
+        </ErrorBoundary>
+      )}
+      {tab === 'mybills' && (
+        <ErrorBoundary fallbackTitle="My Settlements Error">
+          <UploadTab
+            bills={bills}
+            loading={loading}
+            initialView="mybills"
+            isMobileFrame={viewMode === 'mobile'}
+            onUploaded={(devBill) => {
+              if (devBill) setDevBills(prev => [devBill, ...prev])
+              void refetch()
+              triggerConfetti()
+            }}
+          />
+        </ErrorBoundary>
+      )}
+      {tab === 'leaderboard' && (
+        <ErrorBoundary fallbackTitle="Benefactors Error">
+          <LeaderboardTab leaderboard={leaderboard} activity={activity} loading={loading} />
+        </ErrorBoundary>
+      )}
+      {tab === 'wallets' && (
+        <ErrorBoundary fallbackTitle="Passkey Vault Error">
+          <PasskeyWalletTab />
+        </ErrorBoundary>
+      )}
+      {tab === 'agent' && (
+        <ErrorBoundary fallbackTitle="Billionaire Agent Error">
+          <AgentTab bills={bills} />
+        </ErrorBoundary>
+      )}
+      {tab === 'bridge' && (
+        <ErrorBoundary fallbackTitle="Settlement Bridge Error">
+          <BridgeOutTab />
+        </ErrorBoundary>
+      )}
+    </div>
+  )
+
   return (
     <div style={{ minHeight: '100dvh', overflowX: 'clip', position: 'relative' }}>
       <Confetti active={confetti} onDone={() => setConfetti(false)} />
 
-      <div style={{ maxWidth: 1040, margin: '0 auto', padding: (tab === 'home' || tab === 'upload' || tab === 'mybills') ? '10px 14px 28px' : '10px 14px calc(76px + env(safe-area-inset-bottom, 0px))' }}>
+      {/* ── PC Desktop Sidebar Shell (only on >= 1024px when not on HomePage and not Mobile Frame) ── */}
+      {useDesktopShell && (
+        <DesktopShell
+          role={userRole}
+          onSwitchRole={setUserRole}
+          currentTab={tab}
+          onSelectTab={setTab}
+          billsOpenCount={billsOpen}
+          address={address}
+          isConnected={isConnected}
+          activeChainId={activeChainId}
+          onSwitchChain={(id) => switchChain({ chainId: id })}
+          accountMenu={accountControl}
+        >
+          {mainContent}
+        </DesktopShell>
+      )}
+
+      {/* ── Mobile / Landing / Mobile-Frame Container ── */}
+      <div className={viewMode === 'mobile' ? 'sm:py-4 sm:px-4' : ''}>
+        {viewMode === 'mobile' && (
+          <div
+            className="hidden sm:flex items-center justify-between gap-2 mx-auto mb-2.5 px-1"
+            style={{ maxWidth: 420 }}
+          >
+            <div className="flex items-center gap-1.5">
+              <span
+                style={{
+                  font: '700 10.5px var(--mono)',
+                  letterSpacing: '0.08em',
+                  textTransform: 'uppercase',
+                  padding: '3px 8px',
+                  borderRadius: 99,
+                  background: '#edd89d',
+                  border: '1.5px solid #181715',
+                  color: '#181715',
+                }}
+              >
+                Mobile Frame
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = userRole === 'donor' ? 'requester' : 'donor'
+                  setUserRole(next)
+                  if (tab !== 'home') setTab(next === 'donor' ? 'swipe' : 'upload')
+                }}
+                style={{
+                  font: '700 11px var(--sans)',
+                  padding: '3px 9px',
+                  borderRadius: 99,
+                  background: '#ffffff',
+                  border: '1.5px solid #181715',
+                  color: '#181715',
+                  cursor: 'pointer',
+                }}
+              >
+                {userRole === 'donor' ? 'Role: Donor ⇄' : 'Role: Requester ⇄'}
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => setViewMode('desktop')}
+              style={{
+                font: '700 11px var(--sans)',
+                padding: '4px 10px',
+                borderRadius: 99,
+                background: '#ea6a32',
+                border: '1.5px solid #181715',
+                boxShadow: '2px 2px 0 #181715',
+                color: '#181715',
+                cursor: 'pointer',
+              }}
+            >
+              Switch to Desktop ↗
+            </button>
+          </div>
+        )}
+
+        <div
+          className={`${useDesktopShell ? 'lg:hidden ' : ''}${
+            viewMode === 'mobile'
+              ? 'w-full sm:max-w-[420px] mx-auto sm:border-2 sm:border-[#181715] sm:rounded-[32px] sm:shadow-[8px_8px_0_#181715] sm:bg-[var(--bg)] sm:overflow-hidden sm:flex sm:flex-col sm:h-[min(840px,calc(100dvh-72px))]'
+              : 'px-3 sm:px-4 pt-2.5 mx-auto max-w-[1040px]'
+          }`}
+          style={
+            viewMode === 'mobile'
+              ? undefined
+              : { paddingBottom: 'calc(84px + env(safe-area-inset-bottom, 0px))' }
+          }
+        >
+          {viewMode === 'mobile' && (
+            <div className="hidden sm:flex items-center justify-center pt-2.5 pb-1 shrink-0">
+              <div style={{ width: 64, height: 5, borderRadius: 99, background: '#181715', opacity: 0.85 }} />
+            </div>
+          )}
+
+          <div
+            className={
+              viewMode === 'mobile'
+                ? 'flex-1 overflow-y-auto overflow-x-hidden px-3 pt-2 pb-[calc(78px+env(safe-area-inset-bottom,0px))] sm:pb-4 scrollbar-none'
+                : ''
+            }
+          >
 
         {/* ── HEADER ─────────────────────────────────────────────────────── */}
-        <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '2px 0 8px', flexWrap: 'nowrap' }}>
+        <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '4px 2px 10px', marginBottom: 8, borderBottom: '1px solid var(--line-soft)', flexWrap: 'nowrap' }}>
 
           {/* logo + network pill */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flexShrink: 1 }}>
@@ -174,7 +618,6 @@ export default function App() {
           {/* controls */}
           <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexShrink: 0 }}>
 
-            {/* network switcher buttons (visible on desktop, mobile has it in More drawer) */}
             {isConnected && (
               <div className="hidden sm:flex items-center gap-2">
                 <button
@@ -195,243 +638,7 @@ export default function App() {
               </button>
             )}
 
-            {/* ── Single Executive Identity & Dropdown Button ── */}
-            <ConnectKitButton.Custom>
-              {({ isConnected: ckConnected, isConnecting, show }) => {
-                if (!ckConnected && !WALLET_CONNECT_FROZEN) {
-                  return (
-                    <button
-                      type="button"
-                      onClick={show}
-                      style={{
-                        ...btn,
-                        background: 'linear-gradient(140deg, #d4af37, #b88f32)',
-                        color: '#0c0d10',
-                        border: '1px solid rgba(255,255,255,0.2)',
-                        padding: '9px 18px',
-                        borderRadius: 12,
-                        fontWeight: 700,
-                        fontSize: 13,
-                        cursor: 'pointer',
-                        boxShadow: '0 4px 14px rgba(212,175,55,0.25)',
-                      }}
-                    >
-                      {isConnecting ? 'Connecting…' : 'Connect Wallet'}
-                    </button>
-                  )
-                }
-
-                return (
-                  <div style={{ position: 'relative' }} ref={menuRef}>
-                    <button
-                      onClick={() => setDropdownOpen(o => !o)}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 8,
-                        background: 'var(--card)',
-                        border: '1px solid var(--line-gold)',
-                        borderRadius: 12,
-                        padding: '7px 12px',
-                        cursor: 'pointer',
-                        boxShadow: '0 4px 14px rgba(0,0,0,0.3)',
-                        transition: 'all .15s',
-                      }}
-                      aria-label="Account menu"
-                    >
-                      <span style={{ fontSize: 13 }}>{profile.patronTier.badge}</span>
-                      <span style={{ font: '600 12px var(--mono)', color: 'var(--gold)', letterSpacing: '-0.2px' }}>
-                        {profile.displayMoniker}
-                      </span>
-                      <motion.span
-                        animate={{ rotate: dropdownOpen ? 180 : 0 }}
-                        transition={{ duration: 0.15 }}
-                        style={{ fontSize: 9, color: 'var(--mute)', display: 'inline-block' }}
-                      >
-                        ▼
-                      </motion.span>
-                    </button>
-
-                    {/* Floating Dropdown Menu */}
-                    <AnimatePresence>
-                      {dropdownOpen && (
-                        <motion.div
-                          initial={{ opacity: 0, y: 8, scale: 0.96 }}
-                          animate={{ opacity: 1, y: 0, scale: 1 }}
-                          exit={{ opacity: 0, y: 6, scale: 0.96 }}
-                          transition={{ duration: 0.15 }}
-                          style={{
-                            position: 'absolute',
-                            top: 'calc(100% + 8px)',
-                            right: 0,
-                            width: 250,
-                            background: 'linear-gradient(170deg, var(--card) 0%, var(--card2) 100%)',
-                            border: '1px solid var(--line-gold)',
-                            borderRadius: 16,
-                            padding: 8,
-                            boxShadow: '0 18px 44px rgba(0,0,0,0.7)',
-                            zIndex: 60,
-                            backdropFilter: 'blur(16px)',
-                          }}
-                        >
-                          {/* Account Summary Header */}
-                          <div style={{ padding: '8px 10px 10px', borderBottom: '1px solid var(--line)' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--gold)' }}>
-                                {profile.patronTier.badge} {profile.patronTier.name}
-                              </span>
-                              <span style={{ fontSize: 10, color: isDevBypass ? 'var(--gold)' : 'var(--ok)', fontFamily: 'var(--mono)', fontWeight: 600 }}>
-                                {isDevBypass ? 'DEV MODE' : 'Arc L1'}
-                              </span>
-                            </div>
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
-                              <span style={{ fontSize: 11, fontFamily: 'var(--mono)', color: 'var(--ink2)' }}>
-                                {address ? formatAddress(address) : ''}
-                              </span>
-                              <button
-                                onClick={() => {
-                                  if (address) {
-                                    navigator.clipboard.writeText(address)
-                                    setCopied(true)
-                                    setTimeout(() => setCopied(false), 2000)
-                                  }
-                                }}
-                                style={{
-                                  background: 'none', border: 0,
-                                  color: copied ? 'var(--ok)' : 'var(--mute)',
-                                  cursor: 'pointer', fontSize: 11, fontWeight: 600,
-                                }}
-                                title="Copy address"
-                              >
-                                {copied ? '✓ Copied' : 'Copy'}
-                              </button>
-                            </div>
-                          </div>
-
-                          {/* Menu Navigation Items */}
-                          <div style={{ padding: '6px 0', display: 'flex', flexDirection: 'column', gap: 2 }}>
-                            {/* Executive Profile Hub */}
-                            <button
-                              onClick={() => {
-                                setDropdownOpen(false)
-                                setProfileOpen(true)
-                              }}
-                              style={{
-                                display: 'flex', alignItems: 'center', gap: 10,
-                                width: '100%', padding: '9px 12px', borderRadius: 9,
-                                background: 'transparent', border: 0, color: 'var(--ink)',
-                                fontSize: 12, cursor: 'pointer', textAlign: 'left',
-                                transition: 'background .15s',
-                              }}
-                              onMouseEnter={e => { e.currentTarget.style.background = 'var(--s1)' }}
-                              onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
-                            >
-                              <span style={{ fontSize: 14 }}>🏛️</span>
-                              <div style={{ flex: 1 }}>
-                                <span style={{ display: 'block', fontWeight: 600 }}>Executive Profile Hub</span>
-                                <span style={{ display: 'block', fontSize: 10, color: 'var(--mute)' }}>Portfolio, receipts & impact</span>
-                              </div>
-                            </button>
-
-                            {/* Starred Bills */}
-                            <button
-                              onClick={() => {
-                                setDropdownOpen(false)
-                                setProfileOpen(true)
-                              }}
-                              style={{
-                                display: 'flex', alignItems: 'center', gap: 10,
-                                width: '100%', padding: '9px 12px', borderRadius: 9,
-                                background: 'transparent', border: 0, color: 'var(--ink)',
-                                fontSize: 12, cursor: 'pointer', textAlign: 'left',
-                                transition: 'background .15s',
-                              }}
-                              onMouseEnter={e => { e.currentTarget.style.background = 'var(--s1)' }}
-                              onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
-                            >
-                              <span style={{ fontSize: 14 }}>⭐</span>
-                              <div style={{ flex: 1 }}>
-                                <span style={{ display: 'block', fontWeight: 600 }}>Starred Bills</span>
-                                <span style={{ display: 'block', fontSize: 10, color: 'var(--mute)' }}>
-                                  {profile.bookmarks.size} saved to pay later
-                                </span>
-                              </div>
-                            </button>
-
-                            {/* Theme Switcher */}
-                            <button
-                              onClick={() => {
-                                setTheme(t => t === 'dark' ? 'light' : 'dark')
-                              }}
-                              style={{
-                                display: 'flex', alignItems: 'center', gap: 10,
-                                width: '100%', padding: '9px 12px', borderRadius: 9,
-                                background: 'transparent', border: 0, color: 'var(--ink)',
-                                fontSize: 12, cursor: 'pointer', textAlign: 'left',
-                                transition: 'background .15s',
-                              }}
-                              onMouseEnter={e => { e.currentTarget.style.background = 'var(--s1)' }}
-                              onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
-                            >
-                              <span style={{ fontSize: 14 }}>{theme === 'dark' ? '☀' : '◑'}</span>
-                              <span style={{ flex: 1, fontWeight: 500 }}>
-                                {theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-                              </span>
-                            </button>
-
-                            {/* View on Explorer */}
-                            {address && (
-                              <a
-                                href={`${explorerBase}/address/${address}`}
-                                target="_blank"
-                                rel="noreferrer"
-                                onClick={() => setDropdownOpen(false)}
-                                style={{
-                                  display: 'flex', alignItems: 'center', gap: 10,
-                                  width: '100%', padding: '9px 12px', borderRadius: 9,
-                                  background: 'transparent', border: 0, color: 'var(--ink)',
-                                  fontSize: 12, cursor: 'pointer', textDecoration: 'none',
-                                  transition: 'background .15s',
-                                }}
-                                onMouseEnter={e => { e.currentTarget.style.background = 'var(--s1)' }}
-                                onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
-                              >
-                                <span style={{ fontSize: 14 }}>↗</span>
-                                <span style={{ flex: 1, fontWeight: 500 }}>View on ArcScan</span>
-                              </a>
-                            )}
-                          </div>
-
-                          {/* Disconnect Option */}
-                          {!isDevBypass && (
-                            <div style={{ borderTop: '1px solid var(--line)', paddingTop: 4, marginTop: 2 }}>
-                              <button
-                                onClick={() => {
-                                  setDropdownOpen(false)
-                                  disconnect()
-                                }}
-                                style={{
-                                  display: 'flex', alignItems: 'center', gap: 10,
-                                  width: '100%', padding: '9px 12px', borderRadius: 9,
-                                  background: 'transparent', border: 0, color: 'var(--danger)',
-                                  fontSize: 12, cursor: 'pointer', textAlign: 'left',
-                                  fontWeight: 600, transition: 'background .15s',
-                                }}
-                                onMouseEnter={e => { e.currentTarget.style.background = 'rgba(255,107,139,.12)' }}
-                                onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
-                              >
-                                <span style={{ fontSize: 13 }}>✕</span>
-                                <span>Disconnect Wallet</span>
-                              </button>
-                            </div>
-                          )}
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
-                )
-              }}
-            </ConnectKitButton.Custom>
+            {accountControl}
           </div>
         </header>
 
@@ -448,188 +655,91 @@ export default function App() {
           </div>
         )}
 
-        {/* ── Syncing banner — shown while the indexer is doing its initial load */}
-        {syncing && loading && (
-          <div style={{
-            display: 'flex', alignItems: 'center', gap: 10,
-            background: 'rgba(255,107,139,.07)', border: '1px solid rgba(255,107,139,.25)',
-            borderRadius: 14, padding: '10px 14px', marginBottom: 14,
-            font: '500 12px var(--sans)', color: 'var(--rose)',
-          }}>
-            <span style={{ width: 10, height: 10, borderRadius: '50%', border: '2px solid var(--rose)', borderTopColor: 'transparent', animation: 'spin .8s linear infinite', flexShrink: 0 }} />
-            Loading bills from chain…
-          </div>
-        )}
-
         {/* ── CONTENT ────────────────────────────────────────────────────── */}
-        <div
-          key={tab}
-          style={{ minHeight: '60vh', width: '100%' }}
-        >
-          {tab === 'home' && (
-            <ErrorBoundary fallbackTitle="Overview Error">
-              <HomePage
-                onNavigate={setTab}
-                totalPaid={String(statVal(totalPaidUSD))}
-                billsCleared={billsCleared}
-                billsOpen={billsOpen}
+        {mainContent}
+          </div>
+
+          {/* ── MOBILE BOTTOM NAVIGATION BAR inside Phone Frame on sm+ ── */}
+          {viewMode === 'mobile' && tab !== 'home' && tab !== 'upload' && tab !== 'mybills' && (
+            <div className="hidden sm:block shrink-0">
+              <MobileNav
+                contained={true}
+                currentTab={tab}
+                onSelectTab={setTab}
+                billsOpenCount={billsOpen}
+                activeChainId={activeChainId}
+                onSwitchChain={(id) => switchChain({ chainId: id })}
+                theme={theme}
+                onToggleTheme={() => setTheme(t => t === 'dark' ? 'light' : 'dark')}
+                onOpenProfile={() => setProfileOpen(true)}
               />
-            </ErrorBoundary>
-          )}
-          {tab === 'swipe' && (
-            <ErrorBoundary fallbackTitle="Philanthropic Deck Error">
-              <SwipeTab
-                bills={bills}
-                loading={loading}
-                refetch={() => { void refetch() }}
-                initialFilter={swipeCategory}
-                focusBillId={focusBillId}
-                onPaySuccess={(paidBill) => {
-                  triggerConfetti()
-                  if (paidBill) setVerifiedMatch({ bill: paidBill })
-                }}
-                onCrossChainPay={setXChainBill}
-                onSwapPay={setSwapBill}
-                onForwardPay={setForwardBill}
-              />
-            </ErrorBoundary>
-          )}
-          {tab === 'explore' && (
-            <ErrorBoundary fallbackTitle="Explore Error">
-              <ExploreTab
-                bills={bills}
-                onSelectCategory={(cat) => { setSwipeCategory(cat); setTab('swipe') }}
-                onNavigate={setTab}
-              />
-            </ErrorBoundary>
-          )}
-          {tab === 'donations' && (
-            <ErrorBoundary fallbackTitle="Donations Ledger Error">
-              <DonationsTab
-                bills={bills}
-                activity={activity}
-                onOpenPay={setPaySheetBill}
-                onOpenVerified={(b, txHash) => setVerifiedMatch({ bill: b, txHash })}
-                onBatchPaid={(paidBills) => {
-                  triggerConfetti()
-                  if (paidBills.length > 0) setVerifiedMatch({ bill: paidBills[0] })
-                  void refetch()
-                }}
-              />
-            </ErrorBoundary>
-          )}
-          {tab === 'upload' && (
-            <ErrorBoundary fallbackTitle="Requester Hub Error">
-              <UploadTab
-                bills={bills}
-                loading={loading}
-                initialView="submit"
-                onUploaded={(devBill) => {
-                  if (devBill) setDevBills(prev => [devBill, ...prev])
-                  void refetch()
-                  triggerConfetti()
-                }}
-              />
-            </ErrorBoundary>
-          )}
-          {tab === 'mybills' && (
-            <ErrorBoundary fallbackTitle="My Settlements Error">
-              <UploadTab
-                bills={bills}
-                loading={loading}
-                initialView="mybills"
-                onUploaded={(devBill) => {
-                  if (devBill) setDevBills(prev => [devBill, ...prev])
-                  void refetch()
-                  triggerConfetti()
-                }}
-              />
-            </ErrorBoundary>
-          )}
-          {tab === 'leaderboard' && (
-            <ErrorBoundary fallbackTitle="Benefactors Error">
-              <LeaderboardTab leaderboard={leaderboard} activity={activity} loading={loading} />
-            </ErrorBoundary>
-          )}
-          {tab === 'wallets' && (
-            <ErrorBoundary fallbackTitle="Passkey Vault Error">
-              <PasskeyWalletTab />
-            </ErrorBoundary>
-          )}
-          {tab === 'agent' && (
-            <ErrorBoundary fallbackTitle="Billionaire Agent Error">
-              <AgentTab bills={bills} />
-            </ErrorBoundary>
-          )}
-          {tab === 'bridge' && (
-            <ErrorBoundary fallbackTitle="Settlement Bridge Error">
-              <BridgeOutTab />
-            </ErrorBoundary>
+            </div>
           )}
         </div>
-
-        <CrossChainPaySheet
-          bill={xChainBill}
-          onClose={() => setXChainBill(null)}
-          onSuccess={() => { setXChainBill(null); triggerConfetti(); void refetch() }}
-        />
-
-        <SwapSheet
-          bill={swapBill}
-          onClose={() => setSwapBill(null)}
-          onSuccess={() => { setSwapBill(null); triggerConfetti(); void refetch() }}
-        />
-
-        <ForwardingSheet
-          bill={forwardBill}
-          onClose={() => setForwardBill(null)}
-          onSuccess={() => { setForwardBill(null); triggerConfetti(); void refetch() }}
-        />
-
-        <ProfileDrawer
-          isOpen={profileOpen}
-          onClose={() => setProfileOpen(false)}
-          address={address}
-          explorerBase={explorerBase}
-          metadata={profile.metadata}
-          displayMoniker={profile.displayMoniker}
-          updateProfile={profile.updateProfile}
-          patronTier={profile.patronTier}
-          totalSettledUSD={profile.totalSettledUSD}
-          billsClearedCount={profile.billsClearedCount}
-          receipts={profile.receipts}
-          bookmarkedBills={profile.bookmarkedBills}
-          onToggleBookmark={profile.toggleBookmark}
-          myBills={profile.myBills}
-          totalReliefUSD={profile.totalReliefUSD}
-          onPayBill={(b) => setPaySheetBill(b)}
-        />
-
-        <PaySheet
-          bill={paySheetBill}
-          onClose={() => setPaySheetBill(null)}
-          onSuccess={() => {
-            const b = paySheetBill
-            setPaySheetBill(null)
-            triggerConfetti()
-            if (b) setVerifiedMatch({ bill: b })
-            void refetch()
-          }}
-        />
-
-        <OnchainMatchModal
-          bill={verifiedMatch?.bill ?? null}
-          txHash={verifiedMatch?.txHash}
-          payerAddress={address}
-          onClose={() => setVerifiedMatch(null)}
-          onViewDonations={() => { setVerifiedMatch(null); setTab('donations') }}
-        />
-
       </div>
 
-      {/* ── MOBILE BOTTOM NAVIGATION BAR & DRAWER (hidden on Home & Requester) ── */}
+      {/* ── SHARED MODALS & SHEETS ──────────────────────────────────────── */}
+      <CrossChainPaySheet
+        bill={xChainBill}
+        onClose={() => setXChainBill(null)}
+        onSuccess={() => { setXChainBill(null); triggerConfetti(); void refetch() }}
+      />
+
+      <SwapSheet
+        bill={swapBill}
+        onClose={() => setSwapBill(null)}
+        onSuccess={() => { setSwapBill(null); triggerConfetti(); void refetch() }}
+      />
+
+      <ForwardingSheet
+        bill={forwardBill}
+        onClose={() => setForwardBill(null)}
+        onSuccess={() => { setForwardBill(null); triggerConfetti(); void refetch() }}
+      />
+
+      <ProfileDrawer
+        isOpen={profileOpen}
+        onClose={() => setProfileOpen(false)}
+        address={address}
+        explorerBase={explorerBase}
+        metadata={profile.metadata}
+        displayMoniker={profile.displayMoniker}
+        updateProfile={profile.updateProfile}
+        patronTier={profile.patronTier}
+        totalSettledUSD={profile.totalSettledUSD}
+        billsClearedCount={profile.billsClearedCount}
+        receipts={profile.receipts}
+        bookmarkedBills={profile.bookmarkedBills}
+        onToggleBookmark={profile.toggleBookmark}
+        myBills={profile.myBills}
+        totalReliefUSD={profile.totalReliefUSD}
+        onPayBill={(b) => setPaySheetBill(b)}
+      />
+
+      <PaySheet
+        bill={paySheetBill}
+        onClose={() => setPaySheetBill(null)}
+        onSuccess={() => {
+          const b = paySheetBill
+          setPaySheetBill(null)
+          triggerConfetti()
+          if (b) setVerifiedMatch({ bill: b })
+          void refetch()
+        }}
+      />
+
+      <OnchainMatchModal
+        bill={verifiedMatch?.bill ?? null}
+        txHash={verifiedMatch?.txHash}
+        payerAddress={address}
+        onClose={() => setVerifiedMatch(null)}
+        onViewDonations={() => { setVerifiedMatch(null); setTab('donations') }}
+      />
+
+      {/* ── MOBILE BOTTOM NAVIGATION BAR & DRAWER (hidden on Home, Requester, and PC DesktopShell) ── */}
       {tab !== 'home' && tab !== 'upload' && tab !== 'mybills' && (
-        <MobileNav
+        <div className={viewMode === 'mobile' ? 'sm:hidden' : useDesktopShell ? 'lg:hidden' : ''}>
+          <MobileNav
           currentTab={tab}
           onSelectTab={setTab}
           billsOpenCount={billsOpen}
@@ -639,6 +749,7 @@ export default function App() {
           onToggleTheme={() => setTheme(t => t === 'dark' ? 'light' : 'dark')}
           onOpenProfile={() => setProfileOpen(true)}
         />
+        </div>
       )}
     </div>
   )

@@ -98,8 +98,7 @@ export function ProfileDrawer({
             onClick={onClose}
             style={{
               position: 'absolute', inset: 0,
-              background: 'rgba(5,6,8,0.7)',
-              backdropFilter: 'blur(8px)',
+              background: 'rgba(24,23,21,0.68)',
             }}
           />
 
@@ -114,9 +113,9 @@ export function ProfileDrawer({
               width: '100%',
               maxWidth: 480,
               height: '100dvh',
-              background: 'linear-gradient(180deg, var(--card) 0%, var(--card2) 100%)',
-              borderLeft: '1px solid var(--line-gold)',
-              boxShadow: '-16px 0 48px rgba(0,0,0,0.7)',
+              background: 'var(--bg)',
+              borderLeft: '2px solid #181715',
+              boxShadow: '-6px 0 0 #181715',
               display: 'flex',
               flexDirection: 'column',
               overflow: 'hidden',

@@ -36,6 +36,7 @@ interface MobileNavProps {
   theme: 'dark' | 'light'
   onToggleTheme: () => void
   onOpenProfile?: () => void
+  contained?: boolean
 }
 
 const MORE_TABS: { id: Tab; label: string; desc: string; icon: React.ElementType; color: string }[] = [
@@ -55,6 +56,7 @@ export function MobileNav({
   theme,
   onToggleTheme,
   onOpenProfile,
+  contained = false,
 }: MobileNavProps) {
   const [drawerOpen, setDrawerOpen] = useState(false)
 
@@ -75,12 +77,12 @@ export function MobileNav({
     <>
       {/* ── Editorial Paper & Ink Bottom Navbar ── */}
       <nav
-        className="fixed bottom-0 left-0 right-0 z-40 border-t"
+        className={contained ? 'sticky bottom-0 left-0 right-0 z-40 border-t sm:relative sm:mt-auto' : 'fixed bottom-0 left-0 right-0 z-40 border-t'}
         style={{
           background: 'var(--card)',
           borderColor: 'var(--line)',
           borderTopWidth: '1.5px',
-          paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+          paddingBottom: contained ? '0px' : 'env(safe-area-inset-bottom, 0px)',
         }}
         aria-label="Navigation Dock"
       >

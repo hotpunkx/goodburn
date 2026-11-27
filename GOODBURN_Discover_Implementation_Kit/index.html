@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>GOODBURN Discover</title><link rel="stylesheet" href="discover.css"><script src="preview.js" defer></script></head>
+<body><div class="gb-app">
+<aside class="gb-sidebar"><img class="gb-logo" src="assets/goodburn-logo.svg" alt="GOODBURN"><nav aria-label="Donor navigation"><button aria-current="page">Discover</button><button>Explore</button><button>Donations</button><button>Benefactors</button><button>Passkey Vault</button><button>Billionaire Agent</button><button>Bridge</button></nav><button class="gb-apply">Apply for funding</button><small>Donor · Arc Testnet</small></aside>
+<header class="gb-header"><span>● ARC TESTNET</span><span class="gb-pill">0.02 USDC</span></header>
+<main class="gb-main"><div class="gb-heading"><div><h1>Discover</h1><p>Find a cause worth funding.</p></div><div class="gb-filters"><button data-view="all" aria-pressed="true">For you</button><button data-view="starred" aria-pressed="false">☆ Starred</button></div></div>
+<div class="gb-grid"><section class="gb-deck" aria-label="Request deck">
+<article class="gb-card"><img src="assets/demo-request-medical.webp" alt="Gloved clinician administering an injection"><div class="gb-card-copy"><h2 id="request-title">Medical support</h2><strong id="request-amount">1 USDC</strong><progress max="100" value="0" aria-label="Funding progress"></progress><small>Demo request · 0% funded</small></div></article>
+<div class="gb-actions"><button id="undo" aria-label="Previous request">↶</button><button id="skip" aria-label="Skip request">×</button><button id="star" aria-label="Star request" aria-pressed="false">☆</button><button id="give" class="gb-give">Give</button><button id="quick" class="gb-mint" aria-label="Quick give">ϟ</button></div>
+<p id="empty" hidden>No starred requests yet.</p></section>
+<aside class="gb-panels" aria-label="Giving controls">
+<section class="gb-panel gb-balance"><h2>Giving balance</h2><strong>0.02 <small>USDC</small></strong><div class="gb-ticket-actions"><button class="gb-give" id="settle">Settle now</button><button id="bridge">Bridge</button></div></section>
+<section class="gb-panel"><h2>Gift settings</h2><p>Amount per gift</p><div class="gb-presets"><button>25</button><button>100</button><button>500</button><button aria-pressed="true">Full</button></div><dl><dt>Gift amount</dt><dd id="gift-amount">1 USDC</dd><dt>Protocol fee · demo 5%</dt><dd id="gift-fee">0.05 USDC</dd><dt>To the cause</dt><dd id="gift-net">0.95 USDC</dd></dl><label><input id="quick-setting" type="checkbox"> Quick Give</label></section>
+<section class="gb-panel"><h2>Latest gift</h2><p id="latest">Your gift receipts will appear here.</p></section></aside></div>
+<p class="gb-status" role="status" id="status">Local demo · no wallet transactions</p></main>
+</div></body></html>
