@@ -19,6 +19,7 @@ import { MyBillsTab }         from './components/MyBillsTab'
 import { LeaderboardTab }     from './components/LeaderboardTab'
 import { AgentTab }           from './components/AgentTab'
 import { BridgeOutTab }       from './components/BridgeOutTab'
+import { AdminTab }           from './components/AdminTab'
 import { CrossChainPaySheet } from './components/CrossChainPaySheet'
 import { PasskeyWalletTab }   from './components/PasskeyWalletTab'
 import { SwapSheet }          from './components/SwapSheet'
@@ -491,6 +492,11 @@ export default function App() {
           <BridgeOutTab />
         </ErrorBoundary>
       )}
+      {tab === 'admin' && (
+        <ErrorBoundary fallbackTitle="Admin Dashboard Error">
+          <AdminTab adminAddress={address} onSynced={() => { void refetch() }} />
+        </ErrorBoundary>
+      )}
     </div>
   )
 
@@ -637,6 +643,19 @@ export default function App() {
                 Switch
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={() => setTab(tab === 'admin' ? 'swipe' : 'admin')}
+              style={{
+                ...btn,
+                padding: '7px 11px',
+                fontSize: 12,
+                ...(tab === 'admin' ? { background: '#181715', color: '#fff' } : {}),
+              }}
+            >
+              {tab === 'admin' ? '← Back' : 'Admin'}
+            </button>
 
             {accountControl}
           </div>

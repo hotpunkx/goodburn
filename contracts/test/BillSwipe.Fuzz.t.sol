@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
-import {BillSwipeTestBase} from "./BillSwipe.Base.t.sol";
-import {BillSwipe} from "../BillSwipe.sol";
+import {GoodBurnTestBase} from "./GoodBurn.Base.t.sol";
+import {GoodBurn} from "../GoodBurn.sol";
 
-contract BillSwipeFuzzTest is BillSwipeTestBase {
+contract BillSwipeFuzzTest is GoodBurnTestBase {
 
     // ── createBill: arbitrary valid amounts ───────────────────────────────────
 
@@ -16,10 +16,10 @@ contract BillSwipeFuzzTest is BillSwipeTestBase {
         vm.prank(alice);
         uint256 id = bill.createBill(amount, META, block.timestamp + DEADLINE_OFFSET, address(0));
 
-        BillSwipe.Bill memory b = bill.getBill(id);
+        GoodBurn.Bill memory b = bill.getBill(id);
         assertEq(b.amount, amount);
         assertEq(b.requester, alice);
-        assertEq(uint8(b.status), uint8(BillSwipe.BillStatus.Open));
+        assertEq(uint8(b.status), uint8(GoodBurn.BillStatus.Open));
     }
 
     /// @dev deadline must be strictly > block.timestamp; any future ts works.
@@ -27,7 +27,7 @@ contract BillSwipeFuzzTest is BillSwipeTestBase {
         offset = bound(offset, 1, 365 days);
         vm.prank(alice);
         uint256 id = bill.createBill(100e6, META, block.timestamp + offset, address(0));
-        BillSwipe.Bill memory b = bill.getBill(id);
+        GoodBurn.Bill memory b = bill.getBill(id);
         assertGt(b.deadline, block.timestamp);
     }
 
@@ -41,7 +41,7 @@ contract BillSwipeFuzzTest is BillSwipeTestBase {
 
         // deploy a fresh instance with the fuzzed fee
         address fRecipient = feeBps_ > 0 ? feeRecipient : address(0);
-        BillSwipe fBill = new BillSwipe(address(usdc), owner, feeBps_, fRecipient);
+        GoodBurn fBill = new GoodBurn(address(usdc), owner, feeBps_, fRecipient);
 
         usdc.mint(alice, amount);
         usdc.mint(bob,   amount);
@@ -96,16 +96,16 @@ contract BillSwipeFuzzTest is BillSwipeTestBase {
         vm.prank(bob);
         bill.contribute(id, first, "");
 
-        BillSwipe.Bill memory after1 = bill.getBill(id);
+        GoodBurn.Bill memory after1 = bill.getBill(id);
         assertEq(after1.funded, first);
-        assertEq(uint8(after1.status), uint8(BillSwipe.BillStatus.Open));
+        assertEq(uint8(after1.status), uint8(GoodBurn.BillStatus.Open));
 
         vm.prank(carol);
         bill.contribute(id, second, NOTE);
 
-        BillSwipe.Bill memory after2 = bill.getBill(id);
+        GoodBurn.Bill memory after2 = bill.getBill(id);
         assertEq(after2.funded, total);
-        assertEq(uint8(after2.status), uint8(BillSwipe.BillStatus.Paid));
+        assertEq(uint8(after2.status), uint8(GoodBurn.BillStatus.Paid));
     }
 
     /// @dev Single contribution for the exact remaining amount completes the bill.
@@ -119,8 +119,8 @@ contract BillSwipeFuzzTest is BillSwipeTestBase {
         vm.prank(bob);
         bill.contribute(id, total, NOTE);
 
-        BillSwipe.Bill memory b = bill.getBill(id);
-        assertEq(uint8(b.status), uint8(BillSwipe.BillStatus.Paid));
+        GoodBurn.Bill memory b = bill.getBill(id);
+        assertEq(uint8(b.status), uint8(GoodBurn.BillStatus.Paid));
     }
 
     // ── contribute: overpay always reverts ────────────────────────────────────
@@ -135,7 +135,7 @@ contract BillSwipeFuzzTest is BillSwipeTestBase {
         uint256 id = _aliceCreatesBill(total);
 
         vm.prank(bob);
-        vm.expectRevert(abi.encodeWithSelector(BillSwipe.OverpayNotAllowed.selector, total));
+        vm.expectRevert(abi.encodeWithSelector(GoodBurn.OverpayNotAllowed.selector, total));
         bill.contribute(id, total + excess, "");
     }
 
@@ -154,7 +154,7 @@ contract BillSwipeFuzzTest is BillSwipeTestBase {
     function testFuzz_SetFee_TooHighReverts(uint256 feeBps_) public {
         feeBps_ = bound(feeBps_, 1001, type(uint256).max);
         vm.prank(owner);
-        vm.expectRevert(abi.encodeWithSelector(BillSwipe.FeeTooHigh.selector, feeBps_));
+        vm.expectRevert(abi.encodeWithSelector(GoodBurn.FeeTooHigh.selector, feeBps_));
         bill.setFee(feeBps_, feeRecipient);
     }
 
@@ -166,7 +166,7 @@ contract BillSwipeFuzzTest is BillSwipeTestBase {
         uint256 deadline = block.timestamp - offset;
 
         vm.prank(alice);
-        vm.expectRevert(BillSwipe.DeadlineMustBeFuture.selector);
+        vm.expectRevert(GoodBurn.DeadlineMustBeFuture.selector);
         bill.createBill(100e6, META, deadline, address(0));
     }
 }

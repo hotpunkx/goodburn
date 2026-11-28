@@ -2,16 +2,16 @@
 pragma solidity 0.8.28;
 
 import {Test} from "forge-std/Test.sol";
-import {BillSwipe} from "../BillSwipe.sol";
+import {GoodBurn} from "../GoodBurn.sol";
 import {MockERC20} from "../test-helpers/MockERC20.sol";
 
 /// @dev Invariant handler – every action that can change openBillCount or
 ///      bill statuses is represented here.  The invariant asserts that
 ///      openBillCount[requester] always equals the number of bills whose
 ///      status is Open for that requester.
-contract BillSwipeHandler is Test {
+contract GoodBurnHandler is Test {
 
-    BillSwipe  internal bill;
+    GoodBurn  internal bill;
     MockERC20  internal usdc;
 
     // tracked requesters
@@ -27,7 +27,7 @@ contract BillSwipeHandler is Test {
     string  internal constant NOTE = "handler-note";
     uint256 internal constant DEADLINE_OFFSET = 7 days;
 
-    constructor(BillSwipe _bill, MockERC20 _usdc, address[] memory _actors) {
+    constructor(GoodBurn _bill, MockERC20 _usdc, address[] memory _actors) {
         bill   = _bill;
         usdc   = _usdc;
         actors = _actors;
@@ -65,8 +65,8 @@ contract BillSwipeHandler is Test {
         if (bill.billCount() == 0) return;
 
         uint256 id = (idSeed % bill.billCount()) + 1;
-        BillSwipe.Bill memory b = bill.getBill(id);
-        if (b.status != BillSwipe.BillStatus.Open) return;
+        GoodBurn.Bill memory b = bill.getBill(id);
+        if (b.status != GoodBurn.BillStatus.Open || block.timestamp > b.deadline) return;
 
         address payer = actors[payerSeed % actors.length];
         if (payer == b.payoutAddress) return;
@@ -88,8 +88,8 @@ contract BillSwipeHandler is Test {
         if (bill.billCount() == 0) return;
 
         uint256 id = (idSeed % bill.billCount()) + 1;
-        BillSwipe.Bill memory b = bill.getBill(id);
-        if (b.status != BillSwipe.BillStatus.Open) return;
+        GoodBurn.Bill memory b = bill.getBill(id);
+        if (b.status != GoodBurn.BillStatus.Open || block.timestamp > b.deadline) return;
 
         address payer = actors[payerSeed % actors.length];
         if (payer == b.payoutAddress) return;
@@ -106,8 +106,8 @@ contract BillSwipeHandler is Test {
         bill.contribute(id, amount, NOTE);
 
         // check if this contribution completed the bill
-        BillSwipe.Bill memory after_ = bill.getBill(id);
-        if (after_.status == BillSwipe.BillStatus.Paid) {
+        GoodBurn.Bill memory after_ = bill.getBill(id);
+        if (after_.status == GoodBurn.BillStatus.Paid) {
             ghostOpenCount[b.requester] -= 1;
         }
     }
@@ -117,8 +117,8 @@ contract BillSwipeHandler is Test {
         if (bill.billCount() == 0) return;
 
         uint256 id = (idSeed % bill.billCount()) + 1;
-        BillSwipe.Bill memory b = bill.getBill(id);
-        if (b.status != BillSwipe.BillStatus.Open) return;
+        GoodBurn.Bill memory b = bill.getBill(id);
+        if (b.status != GoodBurn.BillStatus.Open || b.funded > 0) return;
 
         vm.prank(b.requester);
         bill.cancelBill(id);
@@ -131,8 +131,8 @@ contract BillSwipeHandler is Test {
         if (bill.billCount() == 0) return;
 
         uint256 id = (idSeed % bill.billCount()) + 1;
-        BillSwipe.Bill memory b = bill.getBill(id);
-        if (b.status != BillSwipe.BillStatus.Open) return;
+        GoodBurn.Bill memory b = bill.getBill(id);
+        if (b.status != GoodBurn.BillStatus.Open) return;
 
         // warp past deadline
         uint256 target = b.deadline + bound(warpSeconds, 1, 30 days);
@@ -153,9 +153,9 @@ contract BillSwipeHandler is Test {
 
 contract BillSwipeInvariantTest is Test {
 
-    BillSwipe        internal bill;
+    GoodBurn        internal bill;
     MockERC20        internal usdc;
-    BillSwipeHandler internal handler;
+    GoodBurnHandler internal handler;
 
     address internal owner        = makeAddr("inv-owner");
     address internal feeRecipient = makeAddr("inv-feeRecipient");
@@ -164,7 +164,7 @@ contract BillSwipeInvariantTest is Test {
 
     function setUp() public {
         usdc = new MockERC20("Mock USDC", "mUSDC", 6);
-        bill = new BillSwipe(address(usdc), owner, 0, address(0));
+        bill = new GoodBurn(address(usdc), owner, 0, address(0));
 
         // 4 distinct actors
         actors.push(makeAddr("inv-alice"));
@@ -172,7 +172,7 @@ contract BillSwipeInvariantTest is Test {
         actors.push(makeAddr("inv-carol"));
         actors.push(makeAddr("inv-dave"));
 
-        handler = new BillSwipeHandler(bill, usdc, actors);
+        handler = new GoodBurnHandler(bill, usdc, actors);
 
         // focus fuzzer on the handler only
         targetContract(address(handler));
@@ -212,8 +212,8 @@ contract BillSwipeInvariantTest is Test {
         uint256 countOpen = 0;
         uint256 total = bill.billCount();
         for (uint256 id = 1; id <= total; id++) {
-            (, , , , , , , BillSwipe.BillStatus status, , ,) = _getBillFields(id);
-            if (status == BillSwipe.BillStatus.Open) countOpen++;
+            (, , , , , , , GoodBurn.BillStatus status, , ,) = _getBillFields(id);
+            if (status == GoodBurn.BillStatus.Open) countOpen++;
         }
 
         assertEq(sumFromMap, countOpen, "sum(openBillCount) != count(Open bills)");
@@ -246,7 +246,7 @@ contract BillSwipeInvariantTest is Test {
             uint256,              // funded
             string memory,        // metadataURI
             uint256,              // deadline
-            BillSwipe.BillStatus, // status
+            GoodBurn.BillStatus, // status
             address,              // paidBy
             uint256,              // paidAt
             string memory         // txNote

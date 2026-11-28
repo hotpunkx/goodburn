@@ -4,12 +4,13 @@ pragma solidity 0.8.28;
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
+import {Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
-import {BillSwipe} from "./BillSwipe.sol";
+import {GoodBurn} from "./GoodBurn.sol";
 import {GoodBurnVerifier} from "./GoodBurnVerifier.sol";
 
 /// @title GoodBurnAgent — Policy-guarded automated USDC bill settlement for donors
-contract GoodBurnAgent is Ownable, ReentrancyGuard {
+contract GoodBurnAgent is Ownable2Step, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     struct GivingPolicy {
@@ -21,7 +22,7 @@ contract GoodBurnAgent is Ownable, ReentrancyGuard {
         bool active;
     }
 
-    BillSwipe public immutable billSwipe;
+    GoodBurn public immutable goodBurn;
     IERC20 public immutable usdc;
     GoodBurnVerifier public verifier;
 
@@ -38,6 +39,8 @@ contract GoodBurnAgent is Ownable, ReentrancyGuard {
     error PolicyInactive();
     error UnverifiedBill();
     error BillNotOpen();
+    error BillDeadlinePassed();
+    error SelfPayNotAllowed();
     error ExceedsMaxPerBill();
     error ExceedsDailyLimit();
 
@@ -46,10 +49,10 @@ contract GoodBurnAgent is Ownable, ReentrancyGuard {
         _;
     }
 
-    constructor(address initialOwner, BillSwipe _billSwipe, GoodBurnVerifier _verifier) Ownable(initialOwner) {
-        if (address(_billSwipe) == address(0)) revert ZeroAddress();
-        billSwipe = _billSwipe;
-        usdc = _billSwipe.usdc();
+    constructor(address initialOwner, GoodBurn _goodBurn, GoodBurnVerifier _verifier) Ownable(initialOwner) {
+        if (initialOwner == address(0) || address(_goodBurn) == address(0)) revert ZeroAddress();
+        goodBurn = _goodBurn;
+        usdc = _goodBurn.usdc();
         verifier = _verifier;
     }
 
@@ -94,6 +97,7 @@ contract GoodBurnAgent is Ownable, ReentrancyGuard {
         uint256 billId,
         string calldata txNote
     ) external onlyExecutor nonReentrant {
+        if (donor == address(0)) revert ZeroAddress();
         GivingPolicy storage p = policies[donor];
         if (!p.active) revert PolicyInactive();
 
@@ -103,8 +107,10 @@ contract GoodBurnAgent is Ownable, ReentrancyGuard {
             }
         }
 
-        BillSwipe.Bill memory b = billSwipe.getBill(billId);
-        if (b.status != BillSwipe.BillStatus.Open) revert BillNotOpen();
+        GoodBurn.Bill memory b = goodBurn.getBill(billId);
+        if (b.status != GoodBurn.BillStatus.Open) revert BillNotOpen();
+        if (block.timestamp > b.deadline) revert BillDeadlinePassed();
+        if (donor == b.payoutAddress) revert SelfPayNotAllowed();
 
         uint256 remaining = b.amount - b.funded;
         if (remaining > p.maxPerBill) revert ExceedsMaxPerBill();
@@ -119,8 +125,8 @@ contract GoodBurnAgent is Ownable, ReentrancyGuard {
         p.spentToday += remaining;
 
         usdc.safeTransferFrom(donor, address(this), remaining);
-        usdc.forceApprove(address(billSwipe), remaining);
-        billSwipe.payBill(billId, txNote);
+        usdc.forceApprove(address(goodBurn), remaining);
+        goodBurn.payBillFor(donor, billId, txNote);
 
         emit AutoSettled(donor, billId, remaining, msg.sender);
     }

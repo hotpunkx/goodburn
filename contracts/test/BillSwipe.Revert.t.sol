@@ -1,37 +1,37 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
-import {BillSwipeTestBase} from "./BillSwipe.Base.t.sol";
-import {BillSwipe} from "../BillSwipe.sol";
+import {GoodBurnTestBase} from "./GoodBurn.Base.t.sol";
+import {GoodBurn} from "../GoodBurn.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {Pausable} from "@openzeppelin/contracts/utils/Pausable.sol";
 
-contract BillSwipeRevertTest is BillSwipeTestBase {
+contract BillSwipeRevertTest is GoodBurnTestBase {
 
     // ── createBill ────────────────────────────────────────────────────────────
 
     function test_Revert_CreateBill_AmountZero() public {
         vm.prank(alice);
-        vm.expectRevert(BillSwipe.AmountIsZero.selector);
+        vm.expectRevert(GoodBurn.AmountIsZero.selector);
         bill.createBill(0, META, block.timestamp + DEADLINE_OFFSET, address(0));
     }
 
     function test_Revert_CreateBill_EmptyMetadata() public {
         vm.prank(alice);
-        vm.expectRevert(BillSwipe.MetadataURIEmpty.selector);
+        vm.expectRevert(GoodBurn.MetadataURIEmpty.selector);
         bill.createBill(100e6, "", block.timestamp + DEADLINE_OFFSET, address(0));
     }
 
     function test_Revert_CreateBill_DeadlineInPast() public {
         vm.prank(alice);
-        vm.expectRevert(BillSwipe.DeadlineMustBeFuture.selector);
+        vm.expectRevert(GoodBurn.DeadlineMustBeFuture.selector);
         bill.createBill(100e6, META, block.timestamp, address(0));
     }
 
     function test_Revert_CreateBill_DeadlineBeforeNow() public {
         vm.warp(1_000_000);
         vm.prank(alice);
-        vm.expectRevert(BillSwipe.DeadlineMustBeFuture.selector);
+        vm.expectRevert(GoodBurn.DeadlineMustBeFuture.selector);
         bill.createBill(100e6, META, block.timestamp - 1, address(0));
     }
 
@@ -42,7 +42,7 @@ contract BillSwipeRevertTest is BillSwipeTestBase {
         }
         // 6th should revert
         vm.prank(alice);
-        vm.expectRevert(abi.encodeWithSelector(BillSwipe.TooManyOpenBills.selector, alice));
+        vm.expectRevert(abi.encodeWithSelector(GoodBurn.TooManyOpenBills.selector, alice));
         bill.createBill(100e6, META, block.timestamp + DEADLINE_OFFSET, address(0));
     }
 
@@ -59,13 +59,13 @@ contract BillSwipeRevertTest is BillSwipeTestBase {
 
     function test_Revert_PayBill_NotFound_IdZero() public {
         vm.prank(bob);
-        vm.expectRevert(abi.encodeWithSelector(BillSwipe.BillNotFound.selector, 0));
+        vm.expectRevert(abi.encodeWithSelector(GoodBurn.BillNotFound.selector, 0));
         bill.payBill(0, NOTE);
     }
 
     function test_Revert_PayBill_NotFound_IdTooHigh() public {
         vm.prank(bob);
-        vm.expectRevert(abi.encodeWithSelector(BillSwipe.BillNotFound.selector, 99));
+        vm.expectRevert(abi.encodeWithSelector(GoodBurn.BillNotFound.selector, 99));
         bill.payBill(99, NOTE);
     }
 
@@ -75,7 +75,7 @@ contract BillSwipeRevertTest is BillSwipeTestBase {
         bill.payBill(id, NOTE);
 
         vm.prank(carol);
-        vm.expectRevert(abi.encodeWithSelector(BillSwipe.BillNotOpen.selector, id));
+        vm.expectRevert(abi.encodeWithSelector(GoodBurn.BillNotOpen.selector, id));
         bill.payBill(id, "");
     }
 
@@ -85,14 +85,14 @@ contract BillSwipeRevertTest is BillSwipeTestBase {
         bill.cancelBill(id);
 
         vm.prank(bob);
-        vm.expectRevert(abi.encodeWithSelector(BillSwipe.BillNotOpen.selector, id));
+        vm.expectRevert(abi.encodeWithSelector(GoodBurn.BillNotOpen.selector, id));
         bill.payBill(id, "");
     }
 
     function test_Revert_PayBill_SelfPay() public {
         uint256 id = _aliceCreatesBill(100e6);
         vm.prank(alice);
-        vm.expectRevert(BillSwipe.SelfPayNotAllowed.selector);
+        vm.expectRevert(GoodBurn.SelfPayNotAllowed.selector);
         bill.payBill(id, NOTE);
     }
 
@@ -110,7 +110,7 @@ contract BillSwipeRevertTest is BillSwipeTestBase {
 
     function test_Revert_Contribute_BillNotFound() public {
         vm.prank(bob);
-        vm.expectRevert(abi.encodeWithSelector(BillSwipe.BillNotFound.selector, 1));
+        vm.expectRevert(abi.encodeWithSelector(GoodBurn.BillNotFound.selector, 1));
         bill.contribute(1, 50e6, "");
     }
 
@@ -120,21 +120,21 @@ contract BillSwipeRevertTest is BillSwipeTestBase {
         bill.payBill(id, NOTE);
 
         vm.prank(carol);
-        vm.expectRevert(abi.encodeWithSelector(BillSwipe.BillNotOpen.selector, id));
+        vm.expectRevert(abi.encodeWithSelector(GoodBurn.BillNotOpen.selector, id));
         bill.contribute(id, 50e6, "");
     }
 
     function test_Revert_Contribute_SelfPay() public {
         uint256 id = _aliceCreatesBill(100e6);
         vm.prank(alice);
-        vm.expectRevert(BillSwipe.SelfPayNotAllowed.selector);
+        vm.expectRevert(GoodBurn.SelfPayNotAllowed.selector);
         bill.contribute(id, 50e6, "");
     }
 
     function test_Revert_Contribute_AmountZero() public {
         uint256 id = _aliceCreatesBill(100e6);
         vm.prank(bob);
-        vm.expectRevert(BillSwipe.AmountIsZero.selector);
+        vm.expectRevert(GoodBurn.AmountIsZero.selector);
         bill.contribute(id, 0, "");
     }
 
@@ -143,7 +143,7 @@ contract BillSwipeRevertTest is BillSwipeTestBase {
         uint256 id = _aliceCreatesBill(total);
 
         vm.prank(bob);
-        vm.expectRevert(abi.encodeWithSelector(BillSwipe.OverpayNotAllowed.selector, total));
+        vm.expectRevert(abi.encodeWithSelector(GoodBurn.OverpayNotAllowed.selector, total));
         bill.contribute(id, total + 1, "");
     }
 
@@ -157,7 +157,7 @@ contract BillSwipeRevertTest is BillSwipeTestBase {
 
         uint256 remaining = total - firstPay;
         vm.prank(carol);
-        vm.expectRevert(abi.encodeWithSelector(BillSwipe.OverpayNotAllowed.selector, remaining));
+        vm.expectRevert(abi.encodeWithSelector(GoodBurn.OverpayNotAllowed.selector, remaining));
         bill.contribute(id, remaining + 1, "");
     }
 
@@ -175,13 +175,13 @@ contract BillSwipeRevertTest is BillSwipeTestBase {
 
     function test_Revert_PassBill_BillNotFound_Zero() public {
         vm.prank(bob);
-        vm.expectRevert(abi.encodeWithSelector(BillSwipe.BillNotFound.selector, 0));
+        vm.expectRevert(abi.encodeWithSelector(GoodBurn.BillNotFound.selector, 0));
         bill.passBill(0);
     }
 
     function test_Revert_PassBill_BillNotFound_TooHigh() public {
         vm.prank(bob);
-        vm.expectRevert(abi.encodeWithSelector(BillSwipe.BillNotFound.selector, 42));
+        vm.expectRevert(abi.encodeWithSelector(GoodBurn.BillNotFound.selector, 42));
         bill.passBill(42);
     }
 
@@ -189,7 +189,7 @@ contract BillSwipeRevertTest is BillSwipeTestBase {
 
     function test_Revert_CancelBill_NotFound() public {
         vm.prank(alice);
-        vm.expectRevert(abi.encodeWithSelector(BillSwipe.BillNotFound.selector, 1));
+        vm.expectRevert(abi.encodeWithSelector(GoodBurn.BillNotFound.selector, 1));
         bill.cancelBill(1);
     }
 
@@ -199,21 +199,21 @@ contract BillSwipeRevertTest is BillSwipeTestBase {
         bill.cancelBill(id);
 
         vm.prank(alice);
-        vm.expectRevert(abi.encodeWithSelector(BillSwipe.BillNotOpen.selector, id));
+        vm.expectRevert(abi.encodeWithSelector(GoodBurn.BillNotOpen.selector, id));
         bill.cancelBill(id);
     }
 
     function test_Revert_CancelBill_NotRequester() public {
         uint256 id = _aliceCreatesBill(100e6);
         vm.prank(bob);
-        vm.expectRevert(abi.encodeWithSelector(BillSwipe.NotRequester.selector, id));
+        vm.expectRevert(abi.encodeWithSelector(GoodBurn.NotRequester.selector, id));
         bill.cancelBill(id);
     }
 
     // ── markExpired ───────────────────────────────────────────────────────────
 
     function test_Revert_MarkExpired_BillNotFound() public {
-        vm.expectRevert(abi.encodeWithSelector(BillSwipe.BillNotFound.selector, 1));
+        vm.expectRevert(abi.encodeWithSelector(GoodBurn.BillNotFound.selector, 1));
         bill.markExpired(1);
     }
 
@@ -222,24 +222,24 @@ contract BillSwipeRevertTest is BillSwipeTestBase {
         vm.prank(alice);
         bill.cancelBill(id);
 
-        vm.expectRevert(abi.encodeWithSelector(BillSwipe.BillNotOpen.selector, id));
+        vm.expectRevert(abi.encodeWithSelector(GoodBurn.BillNotOpen.selector, id));
         bill.markExpired(id);
     }
 
     function test_Revert_MarkExpired_DeadlineNotReached_AtExact() public {
         uint256 id = _aliceCreatesBill(100e6);
-        BillSwipe.Bill memory b = bill.getBill(id);
+        GoodBurn.Bill memory b = bill.getBill(id);
         // at exactly deadline timestamp, strict > requires timestamp > deadline → still reverts
         vm.warp(b.deadline);
-        vm.expectRevert(BillSwipe.DeadlineMustBeFuture.selector);
+        vm.expectRevert(GoodBurn.DeadlineMustBeFuture.selector);
         bill.markExpired(id);
     }
 
     function test_Revert_MarkExpired_DeadlineNotReached_Before() public {
         uint256 id = _aliceCreatesBill(100e6);
-        BillSwipe.Bill memory b = bill.getBill(id);
+        GoodBurn.Bill memory b = bill.getBill(id);
         vm.warp(b.deadline - 1);
-        vm.expectRevert(BillSwipe.DeadlineMustBeFuture.selector);
+        vm.expectRevert(GoodBurn.DeadlineMustBeFuture.selector);
         bill.markExpired(id);
     }
 
@@ -253,13 +253,13 @@ contract BillSwipeRevertTest is BillSwipeTestBase {
 
     function test_Revert_SetFee_TooHigh() public {
         vm.prank(owner);
-        vm.expectRevert(abi.encodeWithSelector(BillSwipe.FeeTooHigh.selector, 1001));
+        vm.expectRevert(abi.encodeWithSelector(GoodBurn.FeeTooHigh.selector, 1001));
         bill.setFee(1001, feeRecipient);
     }
 
     function test_Revert_SetFee_InvalidRecipient() public {
         vm.prank(owner);
-        vm.expectRevert(BillSwipe.InvalidFeeRecipient.selector);
+        vm.expectRevert(GoodBurn.InvalidFeeRecipient.selector);
         bill.setFee(50, address(0));
     }
 
@@ -287,7 +287,7 @@ contract BillSwipeRevertTest is BillSwipeTestBase {
         bill.pause();
 
         vm.prank(owner);
-        vm.expectRevert(bytes("BillSwipe: renounce blocked while paused"));
+        vm.expectRevert(GoodBurn.RenounceBlockedWhilePaused.selector);
         bill.renounceOwnership();
     }
 

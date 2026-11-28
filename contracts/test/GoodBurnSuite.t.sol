@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
-import {BillSwipeTestBase} from "./BillSwipe.Base.t.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {GoodBurnTestBase} from "./GoodBurn.Base.t.sol";
 import {GoodBurnVerifier} from "../GoodBurnVerifier.sol";
 import {GoodBurnAgent} from "../GoodBurnAgent.sol";
 import {GoodBurnBadges} from "../GoodBurnBadges.sol";
 import {GoodBurnEscrow} from "../GoodBurnEscrow.sol";
 import {GoodBurnPaymaster} from "../GoodBurnPaymaster.sol";
 
-contract GoodBurnSuiteTest is BillSwipeTestBase {
+contract GoodBurnSuiteTest is GoodBurnTestBase {
     GoodBurnVerifier internal verifier;
     GoodBurnAgent internal agent;
     GoodBurnBadges internal badges;
@@ -20,6 +21,10 @@ contract GoodBurnSuiteTest is BillSwipeTestBase {
     address internal reviewer = makeAddr("reviewer");
     address internal keeper = makeAddr("keeper");
     address internal treasury = makeAddr("treasury");
+    address internal requester1 = alice;
+    address internal requester2 = makeAddr("requester2");
+    address internal payer1 = bob;
+    address internal payer2 = carol;
 
     function setUp() public override {
         super.setUp();
@@ -31,11 +36,14 @@ contract GoodBurnSuiteTest is BillSwipeTestBase {
 
         agent = new GoodBurnAgent(owner, bill, verifier);
         agent.setExecutor(keeper, true);
+        bill.setTrustedAgent(address(agent), true);
 
         badges = new GoodBurnBadges(owner);
-        escrow = new GoodBurnEscrow(owner, usdc, treasury, feeRecipient);
+        escrow = new GoodBurnEscrow(owner, bill, treasury, feeRecipient);
+        bill.setTrustedEscrow(address(escrow), true);
         paymaster = new GoodBurnPaymaster(owner, bill);
         paymaster.setRelayer(keeper, true);
+        bill.setTrustedPaymaster(address(paymaster), true);
         vm.stopPrank();
     }
 
@@ -52,7 +60,7 @@ contract GoodBurnSuiteTest is BillSwipeTestBase {
     }
 
     function test_Agent_AutoPayRespectsPolicyAndVerification() public {
-        uint256 id = _createBill(requester1, 50e6);
+        uint256 id = _createBillAs(requester1, 50e6);
 
         vm.prank(payer1);
         usdc.approve(address(agent), 500e6);
@@ -76,8 +84,8 @@ contract GoodBurnSuiteTest is BillSwipeTestBase {
     }
 
     function test_Agent_EnforcesDailyLimit() public {
-        uint256 id1 = _createBill(requester1, 80e6);
-        uint256 id2 = _createBill(requester2, 80e6);
+        uint256 id1 = _createBillAs(requester1, 80e6);
+        uint256 id2 = _createBillAs(requester2, 80e6);
 
         vm.prank(reviewer);
         verifier.verifyBill(id1, "ok");
@@ -109,10 +117,15 @@ contract GoodBurnSuiteTest is BillSwipeTestBase {
     }
 
     function test_Escrow_ReleaseAndTimelockRefund() public {
+        vm.startPrank(requester1);
+        uint256 b1 = bill.createBill(100e6, "ipfs://ext1", block.timestamp + 14 days, address(0), true);
+        uint256 b2 = bill.createBill(100e6, "ipfs://ext2", block.timestamp + 14 days, address(0), true);
+        vm.stopPrank();
+
         vm.startPrank(payer1);
         usdc.approve(address(escrow), 300e6);
-        uint256 e1 = escrow.lockForExternalBill(1, 100e6);
-        uint256 e2 = escrow.lockForExternalBill(2, 100e6);
+        uint256 e1 = escrow.lockForExternalBill(b1, 100e6);
+        uint256 e2 = escrow.lockForExternalBill(b2, 100e6);
         vm.stopPrank();
 
         uint256 treasuryBefore = usdc.balanceOf(treasury);
@@ -121,9 +134,14 @@ contract GoodBurnSuiteTest is BillSwipeTestBase {
         escrow.releaseWithProof(e1, "https://gofundme.com/proof/1");
         assertEq(usdc.balanceOf(treasury) - treasuryBefore, 90e6);
         assertEq(usdc.balanceOf(feeRecipient) - feeBefore, 10e6);
+        assertEq(bill.manualFulfillmentProof(b1), "https://gofundme.com/proof/1");
 
-        // Refund after fulfill window expires
+        // After fulfill window expires, releaseWithProof reverts and donor can claimRefund
         vm.warp(block.timestamp + 8 days);
+        vm.prank(owner);
+        vm.expectRevert(GoodBurnEscrow.DeadlinePassed.selector);
+        escrow.releaseWithProof(e2, "https://gofundme.com/late");
+
         uint256 donorBefore = usdc.balanceOf(payer1);
         vm.prank(payer1);
         escrow.claimRefund(e2);

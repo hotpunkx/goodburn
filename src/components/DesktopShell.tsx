@@ -10,6 +10,7 @@ import {
   KeyRound,
   Layers,
   Receipt,
+  ShieldCheck,
   Sparkles,
   Trophy,
   Wallet,
@@ -65,12 +66,14 @@ export function DesktopShell({
     { id: 'wallets',     label: 'Passkey Vault',   icon: KeyRound },
     { id: 'agent',       label: 'Billionaire Agent', icon: Bot },
     { id: 'bridge',      label: 'Bridge',          icon: ArrowLeftRight },
+    { id: 'admin',       label: 'Admin Verify',    icon: ShieldCheck },
   ]
 
   const requesterNav: NavItem[] = [
     { id: 'upload',  label: 'Submit a Bill', icon: FileText },
     { id: 'mybills', label: 'My Bills',      icon: Receipt },
     { id: 'home',    label: 'Overview',      icon: Sparkles },
+    { id: 'admin',   label: 'Admin Verify',  icon: ShieldCheck },
   ]
 
   const navItems = role === 'requester' ? requesterNav : donorNav

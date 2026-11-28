@@ -3,9 +3,10 @@ pragma solidity 0.8.28;
 
 import {ERC721} from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
+import {Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
 
 /// @title GoodBurnBadges — Non-transferable Soulbound Impact Badges for GoodBurn Donors
-contract GoodBurnBadges is ERC721, Ownable {
+contract GoodBurnBadges is ERC721, Ownable2Step {
     uint256 public nextTokenId = 1;
 
     mapping(address => bool) public minters;
@@ -15,9 +16,12 @@ contract GoodBurnBadges is ERC721, Ownable {
 
     event MinterUpdated(address indexed minter, bool active);
     event BadgeAwarded(address indexed donor, uint256 indexed tokenId, uint8 indexed tier, string uri);
+    event BadgeBurned(address indexed donor, uint256 indexed tokenId);
 
     error NotMinter();
+    error NotBadgeOwner();
     error ZeroAddress();
+    error EmptyURI();
     error AlreadyHasTier();
     error SoulboundNonTransferable();
     error InvalidTier();
@@ -27,7 +31,9 @@ contract GoodBurnBadges is ERC721, Ownable {
         _;
     }
 
-    constructor(address initialOwner) ERC721("GoodBurn Patron Badges", "GBBADGE") Ownable(initialOwner) {}
+    constructor(address initialOwner) ERC721("GoodBurn Patron Badges", "GBBADGE") Ownable(initialOwner) {
+        if (initialOwner == address(0)) revert ZeroAddress();
+    }
 
     function setMinter(address minter, bool active) external onlyOwner {
         if (minter == address(0)) revert ZeroAddress();
@@ -37,6 +43,7 @@ contract GoodBurnBadges is ERC721, Ownable {
 
     function awardBadge(address donor, uint8 tier, string calldata uri) external onlyMinter returns (uint256 tokenId) {
         if (donor == address(0)) revert ZeroAddress();
+        if (bytes(uri).length == 0) revert EmptyURI();
         if (tier == 0 || tier > 5) revert InvalidTier();
         if (hasTier[donor][tier]) revert AlreadyHasTier();
 
@@ -47,6 +54,17 @@ contract GoodBurnBadges is ERC721, Ownable {
 
         _safeMint(donor, tokenId);
         emit BadgeAwarded(donor, tokenId, tier, uri);
+    }
+
+    /// @notice Allows a donor to burn their own soulbound badge if desired.
+    function burn(uint256 tokenId) external {
+        if (ownerOf(tokenId) != msg.sender) revert NotBadgeOwner();
+        uint8 tier = tierOf[tokenId];
+        hasTier[msg.sender][tier] = false;
+        delete tierOf[tokenId];
+        delete _tokenURIs[tokenId];
+        _burn(tokenId);
+        emit BadgeBurned(msg.sender, tokenId);
     }
 
     function tokenURI(uint256 tokenId) public view override returns (string memory) {

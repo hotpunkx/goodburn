@@ -2,12 +2,12 @@
 pragma solidity 0.8.28;
 
 import {Test} from "forge-std/Test.sol";
-import {BillSwipe} from "../BillSwipe.sol";
+import {GoodBurn} from "../GoodBurn.sol";
 import {MockERC20} from "../test-helpers/MockERC20.sol";
 
 /// @dev Abstract base – shared actors, setUp, and helpers.
 ///      No test_* / testFuzz_* / invariant_* functions here.
-abstract contract BillSwipeTestBase is Test {
+abstract contract GoodBurnTestBase is Test {
     // ── actors ────────────────────────────────────────────────────────────────
     address internal owner        = makeAddr("owner");
     address internal alice        = makeAddr("alice");   // typical requester
@@ -17,7 +17,7 @@ abstract contract BillSwipeTestBase is Test {
 
     // ── contract handles ──────────────────────────────────────────────────────
     MockERC20  internal usdc;
-    BillSwipe  internal bill;
+    GoodBurn  internal bill;
 
     // ── constants ─────────────────────────────────────────────────────────────
     uint256 internal constant INITIAL_BALANCE = 1_000_000e6;  // 1 M USDC
@@ -30,15 +30,15 @@ abstract contract BillSwipeTestBase is Test {
         // deploy mock USDC (6 decimals, no hardcoded address needed)
         usdc = new MockERC20("Mock USDC", "mUSDC", 6);
 
-        // deploy BillSwipe with zero fee by default
-        bill = new BillSwipe(address(usdc), owner, 0, address(0));
+        // deploy GoodBurn with zero fee by default
+        bill = new GoodBurn(address(usdc), owner, 0, address(0));
 
         // fund actors
         usdc.mint(alice,  INITIAL_BALANCE);
         usdc.mint(bob,    INITIAL_BALANCE);
         usdc.mint(carol,  INITIAL_BALANCE);
 
-        // pre-approve BillSwipe for payers
+        // pre-approve GoodBurn for payers
         vm.prank(bob);
         usdc.approve(address(bill), type(uint256).max);
         vm.prank(carol);

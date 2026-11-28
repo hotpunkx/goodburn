@@ -5,7 +5,7 @@
  * Mainnet deploy: set VITE_BILLSWIPE_MAINNET_ADDRESS in .env, then deploy
  * BillSwipe.sol to Arc Mainnet (chain ID 5042) from your own wallet.
  */
-import artifact from '../contracts/out/BillSwipe.sol/BillSwipe.json'
+import artifact from '../contracts/out/GoodBurn.sol/GoodBurn.json'
 import { requireChain, buildTxExplorerUrl, buildAddressExplorerUrl } from './onchain-facts'
 
 const V3_EXTRA_ABI = [

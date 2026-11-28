@@ -39,7 +39,7 @@ export function useProfile(address: string | undefined, bills: Bill[], activity:
     }
   })
 
-  // Reload metadata when active wallet address switches
+  // Reload metadata from localStorage + sync with backend DB when active wallet address switches
   useEffect(() => {
     if (!normAddress) {
       setMetadata({ moniker: '', bio: '', avatarUrl: '', socialHandle: '' })
@@ -47,17 +47,31 @@ export function useProfile(address: string | undefined, bills: Bill[], activity:
     }
     try {
       const saved = localStorage.getItem(`billswipe_profile_${normAddress}`)
-      if (saved) {
-        setMetadata(JSON.parse(saved))
-        return
-      }
+      if (saved) setMetadata(JSON.parse(saved))
+      else setMetadata({
+        moniker: '',
+        bio: 'Private Philanthropist on Arc Network',
+        avatarUrl: '',
+        socialHandle: '',
+      })
     } catch { /* fallback */ }
-    setMetadata({
-      moniker: '',
-      bio: 'Private Philanthropist on Arc Network',
-      avatarUrl: '',
-      socialHandle: '',
-    })
+
+    let cancelled = false
+    fetch(`/api/profile/${normAddress}`)
+      .then(r => (r.ok ? r.json() : null))
+      .then((remote: (ProfileMetadata & { updatedAt?: number }) | null) => {
+        if (cancelled || !remote || !remote.updatedAt) return
+        const next: ProfileMetadata = {
+          moniker: remote.moniker ?? '',
+          bio: remote.bio ?? '',
+          avatarUrl: remote.avatarUrl ?? '',
+          socialHandle: remote.socialHandle ?? '',
+        }
+        setMetadata(next)
+        try { localStorage.setItem(`billswipe_profile_${normAddress}`, JSON.stringify(next)) } catch { /* ignore */ }
+      })
+      .catch(() => { /* offline fallback */ })
+    return () => { cancelled = true }
   }, [normAddress])
 
   const updateProfile = useCallback((patch: Partial<ProfileMetadata>) => {
@@ -67,6 +81,11 @@ export function useProfile(address: string | undefined, bills: Bill[], activity:
       try {
         localStorage.setItem(`billswipe_profile_${normAddress}`, JSON.stringify(updated))
       } catch { /* ignore */ }
+      fetch('/api/profile', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ address: normAddress, ...updated }),
+      }).catch(() => { /* offline fallback */ })
       return updated
     })
   }, [normAddress])
@@ -81,6 +100,23 @@ export function useProfile(address: string | undefined, bills: Bill[], activity:
     }
   })
 
+  useEffect(() => {
+    if (!normAddress) return
+    let cancelled = false
+    fetch(`/api/bookmarks/${normAddress}`)
+      .then(r => (r.ok ? r.json() : null))
+      .then((data: { bookmarks?: string[] } | null) => {
+        if (cancelled || !data?.bookmarks?.length) return
+        setBookmarks(prev => {
+          const merged = new Set([...prev, ...data.bookmarks!])
+          try { localStorage.setItem('billswipe_bookmarks', JSON.stringify(Array.from(merged))) } catch { /* ignore */ }
+          return merged
+        })
+      })
+      .catch(() => { /* offline fallback */ })
+    return () => { cancelled = true }
+  }, [normAddress])
+
   const toggleBookmark = useCallback((billId: bigint | string | undefined | null) => {
     if (billId == null) return
     const idStr = billId.toString()
@@ -93,10 +129,17 @@ export function useProfile(address: string | undefined, bills: Bill[], activity:
       } catch { /* ignore */ }
       return next
     })
+    if (normAddress) {
+      fetch('/api/bookmarks/toggle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ address: normAddress, billId: idStr }),
+      }).catch(() => { /* offline fallback */ })
+    }
     if ('vibrate' in navigator) {
       try { navigator.vibrate(10) } catch { /* ignore */ }
     }
-  }, [])
+  }, [normAddress])
 
   const isBookmarked = useCallback((billId: bigint | string | undefined | null) => {
     if (billId == null) return false

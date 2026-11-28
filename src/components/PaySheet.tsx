@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { formatUnits } from 'viem'
+import { formatUnits, parseUnits } from 'viem'
 import type { Bill } from '../types'
 import { USDC_DECIMALS, txUrl, formatAddress } from '../contract'
 import { usePayBill } from '../hooks/useBillActions'
@@ -27,13 +27,38 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
   const { raw: balance, display: balDisplay } = useUSDCBalance(address)
   const { payBill, contribute, isPending, isConfirming, isSuccess, hash, error, reset, isApproved } = usePayBill()
   const preApprove = usePreApprove()
+  const syncedHashRef = useRef<string | null>(null)
 
   const remaining  = bill ? bill.amount - bill.funded : 0n
   const remDisplay = parseFloat(formatUnits(remaining, USDC_DECIMALS)).toLocaleString('en-US', { minimumFractionDigits: 2 })
   const fullAmt    = parseFloat(formatUnits(remaining, USDC_DECIMALS)).toFixed(6)
+
+  useEffect(() => {
+    if (!isSuccess || !bill || !address) return
+    const syncKey = hash || `${bill.id.toString()}-${mode}`
+    if (syncedHashRef.current === syncKey) return
+    syncedHashRef.current = syncKey
+
+    const targetId = bill.requestId ?? bill.id.toString()
+    const paidAmount = mode === 'full' ? fullAmt : (partialAmt || fullAmt)
+    fetch(`/api/requests/${encodeURIComponent(targetId)}/pay`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        paidBy: address,
+        amountUsdc: paidAmount,
+        txHash: hash,
+        fullPay: mode === 'full',
+      }),
+    }).catch(() => { /* non-blocking */ })
+  }, [isSuccess, bill, address, hash, mode, fullAmt, partialAmt])
+  const partialAmountBigInt = (() => {
+    if (!partialAmt) return 0n
+    try { return parseUnits(partialAmt, USDC_DECIMALS) } catch { return 0n }
+  })()
   const hasEnough  = mode === 'full'
     ? balance >= remaining
-    : balance >= (partialAmt ? BigInt(Math.floor(parseFloat(partialAmt) * 10 ** USDC_DECIMALS)) : 0n)
+    : balance >= partialAmountBigInt
 
   // whole-dollar display (no trailing .00 if whole)
   const amtFloat = bill ? parseFloat(formatUnits(bill.amount, USDC_DECIMALS)) : 0

@@ -1,0 +1,68 @@
+-- BillSwipe / GoodBurn Cloudflare D1 (SQLite) Schema
+-- Apply locally:  npx wrangler d1 execute goodburn-db --local --file=server/schema.sql
+-- Apply remote:   npx wrangler d1 execute goodburn-db --remote --file=server/schema.sql
+
+CREATE TABLE IF NOT EXISTS requests (
+  id TEXT PRIMARY KEY,
+  chain_id INTEGER NOT NULL DEFAULT 5042002,
+  onchain_bill_id TEXT,
+  tx_hash TEXT,
+  requester_address TEXT NOT NULL,
+  payout_address TEXT NOT NULL,
+  payout_mode TEXT NOT NULL DEFAULT 'direct',
+  external_url TEXT,
+  title TEXT NOT NULL,
+  pitch TEXT NOT NULL,
+  category TEXT NOT NULL,
+  amount_usdc TEXT NOT NULL,
+  funded_usdc TEXT NOT NULL DEFAULT '0',
+  deadline INTEGER NOT NULL,
+  image_key TEXT,
+  image_url TEXT,
+  applicant_type TEXT DEFAULT 'Individual',
+  organization TEXT,
+  contact_email TEXT,
+  funds_use TEXT,
+  urgent INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'open',
+  fulfillment_status TEXT NOT NULL DEFAULT 'awaiting_donor',
+  verification_status TEXT NOT NULL DEFAULT 'pending_review',
+  paid_by TEXT,
+  donor_tx_hash TEXT,
+  paid_at INTEGER,
+  fulfillment_proof TEXT,
+  admin_note TEXT,
+  verified_by TEXT,
+  verified_at INTEGER,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_requests_chain_status ON requests(chain_id, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_requests_fulfillment ON requests(chain_id, fulfillment_status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_requests_requester ON requests(requester_address);
+CREATE INDEX IF NOT EXISTS idx_requests_onchain_id ON requests(chain_id, onchain_bill_id);
+
+CREATE TABLE IF NOT EXISTS media_objects (
+  key TEXT PRIMARY KEY,
+  content_type TEXT NOT NULL,
+  size_bytes INTEGER NOT NULL,
+  uploader_address TEXT,
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS profiles (
+  address TEXT PRIMARY KEY,
+  moniker TEXT NOT NULL DEFAULT '',
+  bio TEXT NOT NULL DEFAULT '',
+  avatar_url TEXT NOT NULL DEFAULT '',
+  social_handle TEXT NOT NULL DEFAULT '',
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS bookmarks (
+  address TEXT NOT NULL,
+  bill_id TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (address, bill_id)
+);

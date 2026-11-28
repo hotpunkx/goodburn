@@ -12,14 +12,22 @@ export interface Bill {
   paidBy: string
   paidAt: bigint
   txNote: string
-  // enriched from metadata
+  // enriched from metadata / backend DB
   title?: string
   pitch?: string
   category?: string
   imageUrl?: string
+  requestId?: string
+  payoutMode?: 'direct' | 'external'
+  externalUrl?: string
+  verificationStatus?: 'pending_review' | 'unverified' | 'verified' | 'rejected'
+  fulfillmentStatus?: 'awaiting_donor' | 'donor_paid_pending_manual' | 'verified' | 'rejected'
+  fulfillmentProof?: string
+  isOffchain?: boolean
+  txHash?: string
 }
 
-export type Tab = 'home' | 'explore' | 'donations' | 'upload' | 'swipe' | 'mybills' | 'leaderboard' | 'agent' | 'bridge' | 'wallets'
+export type Tab = 'home' | 'explore' | 'donations' | 'upload' | 'swipe' | 'mybills' | 'leaderboard' | 'agent' | 'bridge' | 'wallets' | 'admin'
 
 export interface LeaderEntry {
   address: string

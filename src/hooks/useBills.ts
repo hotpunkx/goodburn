@@ -9,11 +9,12 @@
 
 import { useReadContract, useAccount } from 'wagmi'
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { createPublicClient, http } from 'viem'
+import { createPublicClient, http, parseUnits } from 'viem'
 import { arcTestnet, arcMainnet } from '../config'
-import { BILLSWIPE_ABI, getBillSwipeAddress, ARC_TESTNET_ID, ARC_MAINNET_ID, isArcChain } from '../contract'
+import { BILLSWIPE_ABI, getBillSwipeAddress, ARC_TESTNET_ID, ARC_MAINNET_ID, isArcChain, USDC_DECIMALS } from '../contract'
 import type { Bill, BillStatus, ActivityItem, LeaderEntry } from '../types'
 import type { IndexedBill, IndexedActivity } from '../../server/indexer'
+import type { StoredRequest } from '../../server/localStore'
 
 const API_BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? ''
 
@@ -158,6 +159,75 @@ async function fetchDirectFromChain(chainId: number): Promise<{ bills: Bill[]; a
 
 // ── Main hook ─────────────────────────────────────────────────────────────────
 
+function fromDbRequest(r: StoredRequest, idx: number): Bill {
+  const amt = (() => {
+    try { return parseUnits(r.amountUsdc || '0', USDC_DECIMALS) } catch { return 0n }
+  })()
+  const funded = (() => {
+    try { return parseUnits(r.fundedUsdc || '0', USDC_DECIMALS) } catch { return 0n }
+  })()
+  const syntheticId = r.onchainBillId ? safeBigInt(r.onchainBillId) : BigInt(900_000 + idx)
+  return {
+    id:                 syntheticId,
+    requester:          r.requesterAddress,
+    payoutAddress:      r.payoutAddress || '0x0000000000000000000000000000000000000000',
+    amount:             amt,
+    funded,
+    metadataURI:        '',
+    deadline:           BigInt(r.deadline || 0),
+    status:             (STATUS_MAP.includes(r.status as BillStatus) ? (r.status as BillStatus) : 'Open'),
+    paidBy:             r.paidBy ?? '',
+    paidAt:             BigInt(r.paidAt || 0),
+    txNote:             '',
+    title:              r.title,
+    pitch:              r.pitch,
+    category:           r.category,
+    imageUrl:           r.imageUrl ?? undefined,
+    requestId:          r.id,
+    payoutMode:         r.payoutMode,
+    externalUrl:        r.externalUrl ?? undefined,
+    verificationStatus: r.verificationStatus,
+    fulfillmentStatus:  r.fulfillmentStatus,
+    fulfillmentProof:   r.fulfillmentProof ?? undefined,
+    isOffchain:         !r.onchainBillId,
+    txHash:             r.donorTxHash ?? r.txHash ?? undefined,
+  }
+}
+
+function mergeChainAndDbBills(chainBills: Bill[], dbRequests: StoredRequest[]): Bill[] {
+  const byOnchainId = new Map<string, StoredRequest>()
+  const offchainOnly: Bill[] = []
+
+  dbRequests.forEach((r, idx) => {
+    if (r.onchainBillId) {
+      byOnchainId.set(r.onchainBillId, r)
+    } else if (r.verificationStatus !== 'rejected') {
+      offchainOnly.push(fromDbRequest(r, idx))
+    }
+  })
+
+  const enrichedChain = chainBills
+    .map(b => {
+      const match = byOnchainId.get(b.id.toString())
+      if (!match) return b
+      if (match.verificationStatus === 'rejected') return null
+      return {
+        ...b,
+        imageUrl:           b.imageUrl || match.imageUrl || undefined,
+        requestId:          match.id,
+        payoutMode:         match.payoutMode,
+        externalUrl:        match.externalUrl ?? undefined,
+        verificationStatus: match.verificationStatus,
+        fulfillmentStatus:  match.fulfillmentStatus,
+        fulfillmentProof:   match.fulfillmentProof ?? undefined,
+        status:             match.fulfillmentStatus === 'verified' && match.status === 'Paid' ? ('Paid' as BillStatus) : b.status,
+      }
+    })
+    .filter((b): b is Bill => b !== null)
+
+  return [...offchainOnly, ...enrichedChain]
+}
+
 const POLL_MS = 8_000   // poll the backend every 8 s (much cheaper than RPC)
 
 export function useBillEvents() {
@@ -199,16 +269,20 @@ export function useBillEvents() {
       setLoading(true)
     }
     try {
-      const [billsRes, actRes] = await Promise.all([
+      const [billsRes, actRes, reqRes] = await Promise.all([
         fetch(`${API_BASE}/api/bills?chainId=${chainId}`,    { signal }),
         fetch(`${API_BASE}/api/activity?chainId=${chainId}`, { signal }),
+        fetch(`${API_BASE}/api/requests?chainId=${chainId}`, { signal }).catch(() => null),
       ])
       if (!billsRes.ok || !actRes.ok) throw new Error('backend unavailable')
 
       const rawBills:    IndexedBill[]     = await billsRes.json() as IndexedBill[]
       const rawActivity: IndexedActivity[] = await actRes.json()   as IndexedActivity[]
+      const rawRequests: StoredRequest[]   = reqRes && reqRes.ok
+        ? ((await reqRes.json() as { requests?: StoredRequest[] }).requests ?? [])
+        : []
 
-      const convertedBills    = rawBills.map(fromIndexed)
+      const convertedBills    = mergeChainAndDbBills(rawBills.map(fromIndexed), rawRequests)
       const convertedActivity = rawActivity.map(fromIndexedActivity)
 
       setBills(convertedBills)

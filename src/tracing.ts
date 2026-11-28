@@ -161,10 +161,11 @@ const _parentOrigin: string = (() => {
     }
   } catch { /* malformed referrer */ }
 
-  return '*';
+  return '';
 })();
 
 function emit(event: TraceEvent): void {
+  if (!import.meta.env.DEV || !_parentOrigin) return;
   try {
     window.parent.postMessage({ type: 'studio-trace-event', event }, _parentOrigin);
   } catch {
@@ -216,7 +217,7 @@ function parseChainId(raw: unknown): number {
 let _enabled = false;
 
 window.addEventListener('message', (e: MessageEvent<MessageData>) => {
-  if (e.source !== window.parent) {
+  if (!import.meta.env.DEV || e.source !== window.parent || !_parentOrigin || e.origin !== _parentOrigin) {
     return;
   }
 
@@ -226,7 +227,7 @@ window.addEventListener('message', (e: MessageEvent<MessageData>) => {
   }
 });
 
-const NOISE = ['/_vite/', '/@vite/', '/@id/', '/node_modules/.vite/', 'chrome-extension://', 'localhost:5173'];
+const NOISE = ['/_vite/', '/@vite/', '/@id/', '/node_modules/.vite/', 'chrome-extension://', 'localhost:5173', '/api/admin/'];
 
 function isNoise(url: string): boolean {
   return NOISE.some((p) => url.includes(p));

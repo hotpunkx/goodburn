@@ -1,6 +1,3 @@
-import { useState } from 'react'
-import { Flame, Monitor, Smartphone } from 'lucide-react'
-
 export type ViewMode = 'mobile' | 'desktop'
 export type UserRole = 'donor' | 'requester'
 
@@ -9,13 +6,11 @@ interface WelcomeCoverProps {
 }
 
 export function WelcomeCover({ onComplete }: WelcomeCoverProps) {
-  const [viewMode, setViewMode] = useState<ViewMode>('desktop')
-
   const ticketButtons = (
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
+    <div className="grid grid-cols-2 gap-2.5 sm:gap-3 w-full">
       <button
         type="button"
-        onClick={() => onComplete({ role: 'donor', viewMode })}
+        onClick={() => onComplete({ role: 'donor', viewMode: 'desktop' })}
         aria-label="Donor - Browse requests"
         className="group transition-transform duration-150 hover:-translate-y-0.5 active:translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#ea6a32] focus-visible:outline-offset-4 rounded-lg"
         style={{
@@ -34,14 +29,14 @@ export function WelcomeCover({ onComplete }: WelcomeCoverProps) {
             width: '100%',
             height: 'auto',
             display: 'block',
-            filter: 'drop-shadow(3px 4px 0 #181715)',
+            filter: 'drop-shadow(2px 3px 0 #181715)',
           }}
         />
       </button>
 
       <button
         type="button"
-        onClick={() => onComplete({ role: 'requester', viewMode })}
+        onClick={() => onComplete({ role: 'requester', viewMode: 'desktop' })}
         aria-label="Requester - Submit a request"
         className="group transition-transform duration-150 hover:-translate-y-0.5 active:translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#ea6a32] focus-visible:outline-offset-4 rounded-lg"
         style={{
@@ -60,57 +55,10 @@ export function WelcomeCover({ onComplete }: WelcomeCoverProps) {
             width: '100%',
             height: 'auto',
             display: 'block',
-            filter: 'drop-shadow(3px 4px 0 #181715)',
+            filter: 'drop-shadow(2px 3px 0 #181715)',
           }}
         />
       </button>
-    </div>
-  )
-
-  const viewToggle = (
-    <div
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        alignSelf: 'flex-start',
-        gap: 4,
-        padding: 3,
-        borderRadius: 99,
-        background: 'rgba(248, 242, 229, 0.92)',
-        backdropFilter: 'blur(8px)',
-        border: '1.5px solid #181715',
-        boxShadow: '2px 2px 0 #181715',
-      }}
-    >
-      {[
-        { id: 'desktop' as ViewMode, label: 'Desktop', icon: Monitor },
-        { id: 'mobile' as ViewMode, label: 'Mobile Frame', icon: Smartphone },
-      ].map(({ id, label, icon: Icon }) => {
-        const active = viewMode === id
-        return (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setViewMode(id)}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 5,
-              padding: '5px 12px',
-              borderRadius: 99,
-              border: 0,
-              background: active ? '#181715' : 'transparent',
-              color: active ? '#ffffff' : '#5c5850',
-              fontSize: 11.5,
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
-          >
-            <Icon size={12} />
-            <span>{label}</span>
-          </button>
-        )
-      })}
     </div>
   )
 
@@ -180,81 +128,81 @@ export function WelcomeCover({ onComplete }: WelcomeCoverProps) {
         </div>
       </div>
 
-      {/* Mobile (< sm): Crisp Editorial Header + Cropped Yacht Video + Bottom Controls */}
+      {/* Mobile (< sm): Full-Screen Static Image Background */}
       <div
-        className="flex sm:hidden flex-col justify-between min-h-dvh px-4 pt-5"
-        style={{ paddingBottom: 'calc(20px + env(safe-area-inset-bottom, 0px))', gap: 16 }}
+        className="block sm:hidden"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          overflow: 'hidden',
+          pointerEvents: 'none',
+          zIndex: 0,
+        }}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-            <span
-              style={{
-                width: 26,
-                height: 26,
-                borderRadius: 6,
-                background: '#ea6a32',
-                border: '1.5px solid #181715',
-                boxShadow: '2px 2px 0 #181715',
-                display: 'grid',
-                placeItems: 'center',
-              }}
-            >
-              <Flame size={14} color="#181715" />
-            </span>
-            <span style={{ font: '700 20px/1 var(--serif)', letterSpacing: '-0.03em', color: '#181715' }}>
-              GOODBURN
-            </span>
-          </div>
+        <img
+          src="/Goodburn_Welcome_1080x2340.png"
+          alt="GoodBurn - Feeling relaxed. Let me pay your bills."
+          loading="eager"
+          decoding="async"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            width: '100%',
+            height: '100%',
+            objectFit: 'cover',
+            objectPosition: 'center',
+            display: 'block',
+          }}
+        />
+      </div>
 
-          <h1 style={{ font: '700 32px/1.02 var(--serif)', letterSpacing: '-0.03em', color: '#181715', margin: 0 }}>
-            Feeling relaxed.
-            <br />
-            <span style={{ fontStyle: 'italic', color: '#ea6a32', fontWeight: 500 }}>
-              Let me pay your bills.
-            </span>
-          </h1>
-        </div>
-
+      {/* Mobile (< sm): Larger Centered Wordmark & Tickets Positioned Above the Ship */}
+      <div
+        className="block sm:hidden min-h-dvh"
+        style={{
+          position: 'relative',
+          zIndex: 2,
+        }}
+      >
+        {/* Top centered larger GOODBURN wordmark SVG in safe area */}
         <div
           style={{
-            position: 'relative',
-            width: '100%',
-            height: '38dvh',
-            minHeight: 230,
-            maxHeight: 340,
-            borderRadius: 14,
-            border: '1.5px solid #181715',
-            boxShadow: '4px 4px 0 #181715',
-            overflow: 'hidden',
-            background: '#f8f2e5',
+            position: 'absolute',
+            top: 'calc(14px + env(safe-area-inset-top, 0px))',
+            left: 0,
+            right: 0,
+            display: 'flex',
+            justifyContent: 'center',
+            padding: '0 16px',
           }}
         >
-          <video
-            src="/1127.mp4"
-            poster="/1128.png"
-            autoPlay
-            loop
-            muted
-            playsInline
-            preload="auto"
-            aria-label="GoodBurn animated yacht scene"
+          <img
+            src="/goodburn-wordmark-primary.svg"
+            alt="GOODBURN"
             style={{
-              width: '100%',
-              height: '100%',
-              objectFit: 'cover',
-              objectPosition: '76% center',
+              height: 'clamp(42px, 5.8dvh, 52px)',
+              width: 'auto',
               display: 'block',
             }}
           />
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {/* Ticket Actions positioned in the open cream sky directly above the seagull & ship */}
+        <div
+          style={{
+            position: 'absolute',
+            top: '27%',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            width: 'calc(100% - 28px)',
+            maxWidth: 400,
+          }}
+        >
           {ticketButtons}
-          {viewToggle}
         </div>
       </div>
 
-      {/* Desktop Bottom Role & View Controls */}
+      {/* Desktop Bottom Role Controls */}
       <div
         className="hidden sm:flex"
         style={{
@@ -263,7 +211,7 @@ export function WelcomeCover({ onComplete }: WelcomeCoverProps) {
           height: '100%',
           flexDirection: 'column',
           justifyContent: 'flex-end',
-          padding: '16px clamp(16px, 4vw, 48px) calc(22px + env(safe-area-inset-bottom, 0px))',
+          padding: '16px clamp(16px, 4vw, 48px) calc(28px + env(safe-area-inset-bottom, 0px))',
           pointerEvents: 'none',
         }}
       >
@@ -274,12 +222,10 @@ export function WelcomeCover({ onComplete }: WelcomeCoverProps) {
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'flex-start',
-            gap: 10,
             pointerEvents: 'auto',
           }}
         >
           {ticketButtons}
-          {viewToggle}
         </div>
       </div>
     </div>

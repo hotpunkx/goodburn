@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
-import {BillSwipeTestBase} from "./BillSwipe.Base.t.sol";
-import {BillSwipe} from "../BillSwipe.sol";
+import {GoodBurnTestBase} from "./GoodBurn.Base.t.sol";
+import {GoodBurn} from "../GoodBurn.sol";
 
-contract BillSwipeHappyTest is BillSwipeTestBase {
+contract BillSwipeHappyTest is GoodBurnTestBase {
 
     // ── createBill ────────────────────────────────────────────────────────────
 
@@ -25,7 +25,7 @@ contract BillSwipeHappyTest is BillSwipeTestBase {
         vm.prank(alice);
         uint256 id = bill.createBill(500e6, META, deadline, address(0));
 
-        BillSwipe.Bill memory b = bill.getBill(id);
+        GoodBurn.Bill memory b = bill.getBill(id);
         assertEq(b.id,            id);
         assertEq(b.requester,     alice);
         assertEq(b.payoutAddress, alice);  // defaults to msg.sender
@@ -33,7 +33,7 @@ contract BillSwipeHappyTest is BillSwipeTestBase {
         assertEq(b.funded,        0);
         assertEq(b.deadline,      deadline);
         assertEq(b.metadataURI,   META);
-        assertEq(uint8(b.status), uint8(BillSwipe.BillStatus.Open));
+        assertEq(uint8(b.status), uint8(GoodBurn.BillStatus.Open));
         assertEq(b.paidBy,        address(0));
         assertEq(b.paidAt,        0);
     }
@@ -44,7 +44,7 @@ contract BillSwipeHappyTest is BillSwipeTestBase {
         vm.prank(alice);
         uint256 id = bill.createBill(100e6, META, deadline, payout);
 
-        BillSwipe.Bill memory b = bill.getBill(id);
+        GoodBurn.Bill memory b = bill.getBill(id);
         assertEq(b.requester,     alice);
         assertEq(b.payoutAddress, payout);
     }
@@ -71,7 +71,7 @@ contract BillSwipeHappyTest is BillSwipeTestBase {
         uint256 deadline = block.timestamp + DEADLINE_OFFSET;
         vm.prank(alice);
         vm.expectEmit(true, true, false, true, address(bill));
-        emit BillSwipe.BillCreated(1, alice, alice, 100e6, META, deadline);
+        emit GoodBurn.BillCreated(1, alice, alice, 100e6, META, deadline);
         bill.createBill(100e6, META, deadline, address(0));
     }
 
@@ -96,8 +96,8 @@ contract BillSwipeHappyTest is BillSwipeTestBase {
         vm.prank(bob);
         bill.payBill(id, NOTE);
 
-        BillSwipe.Bill memory b = bill.getBill(id);
-        assertEq(uint8(b.status), uint8(BillSwipe.BillStatus.Paid));
+        GoodBurn.Bill memory b = bill.getBill(id);
+        assertEq(uint8(b.status), uint8(GoodBurn.BillStatus.Paid));
     }
 
     function test_PayBill_SetsPaidByAndTimestamp() public {
@@ -106,7 +106,7 @@ contract BillSwipeHappyTest is BillSwipeTestBase {
         vm.prank(bob);
         bill.payBill(id, NOTE);
 
-        BillSwipe.Bill memory b = bill.getBill(id);
+        GoodBurn.Bill memory b = bill.getBill(id);
         assertEq(b.paidBy, bob);
         assertEq(b.paidAt, ts);
         assertEq(b.txNote, NOTE);
@@ -126,13 +126,13 @@ contract BillSwipeHappyTest is BillSwipeTestBase {
 
         vm.prank(bob);
         vm.expectEmit(true, true, true, true, address(bill));
-        emit BillSwipe.BillPaid(id, bob, alice, amount, NOTE, ts);
+        emit GoodBurn.BillPaid(id, bob, alice, amount, NOTE, ts);
         bill.payBill(id, NOTE);
     }
 
     function test_PayBill_WithFee_SplitsPayment() public {
         // deploy a new instance with 100 bps (1%) fee
-        BillSwipe fBill = new BillSwipe(address(usdc), owner, 100, feeRecipient);
+        GoodBurn fBill = new GoodBurn(address(usdc), owner, 100, feeRecipient);
 
         vm.prank(alice);
         usdc.approve(address(fBill), type(uint256).max);
@@ -166,9 +166,9 @@ contract BillSwipeHappyTest is BillSwipeTestBase {
         vm.prank(bob);
         bill.contribute(id, part, "");
 
-        BillSwipe.Bill memory b = bill.getBill(id);
+        GoodBurn.Bill memory b = bill.getBill(id);
         assertEq(b.funded, part);
-        assertEq(uint8(b.status), uint8(BillSwipe.BillStatus.Open)); // still open
+        assertEq(uint8(b.status), uint8(GoodBurn.BillStatus.Open)); // still open
     }
 
     function test_Contribute_PartialEmitsContribution() public {
@@ -178,7 +178,7 @@ contract BillSwipeHappyTest is BillSwipeTestBase {
 
         vm.prank(bob);
         vm.expectEmit(true, true, false, true, address(bill));
-        emit BillSwipe.BillContribution(id, bob, part, part, total);
+        emit GoodBurn.BillContribution(id, bob, part, part, total);
         bill.contribute(id, part, "");
     }
 
@@ -189,8 +189,8 @@ contract BillSwipeHappyTest is BillSwipeTestBase {
         vm.prank(bob);
         bill.contribute(id, total, NOTE);
 
-        BillSwipe.Bill memory b = bill.getBill(id);
-        assertEq(uint8(b.status), uint8(BillSwipe.BillStatus.Paid));
+        GoodBurn.Bill memory b = bill.getBill(id);
+        assertEq(uint8(b.status), uint8(GoodBurn.BillStatus.Paid));
         assertEq(b.paidBy, bob);
         assertEq(b.txNote, NOTE);
     }
@@ -202,9 +202,9 @@ contract BillSwipeHappyTest is BillSwipeTestBase {
 
         vm.prank(bob);
         vm.expectEmit(true, true, false, true, address(bill));
-        emit BillSwipe.BillContribution(id, bob, total, total, total);
+        emit GoodBurn.BillContribution(id, bob, total, total, total);
         vm.expectEmit(true, true, true, true, address(bill));
-        emit BillSwipe.BillPaid(id, bob, alice, total, NOTE, ts);
+        emit GoodBurn.BillPaid(id, bob, alice, total, NOTE, ts);
         bill.contribute(id, total, NOTE);
     }
 
@@ -218,8 +218,8 @@ contract BillSwipeHappyTest is BillSwipeTestBase {
         vm.prank(carol);
         bill.contribute(id, 200e6, NOTE);
 
-        BillSwipe.Bill memory b = bill.getBill(id);
-        assertEq(uint8(b.status), uint8(BillSwipe.BillStatus.Paid));
+        GoodBurn.Bill memory b = bill.getBill(id);
+        assertEq(uint8(b.status), uint8(GoodBurn.BillStatus.Paid));
         assertEq(b.funded, total);
     }
 
@@ -238,7 +238,7 @@ contract BillSwipeHappyTest is BillSwipeTestBase {
 
         vm.prank(bob);
         vm.expectEmit(true, true, false, true, address(bill));
-        emit BillSwipe.BillPassed(id, bob, ts);
+        emit GoodBurn.BillPassed(id, bob, ts);
         bill.passBill(id);
     }
 
@@ -250,7 +250,7 @@ contract BillSwipeHappyTest is BillSwipeTestBase {
         uint256 ts = block.timestamp;
         vm.prank(carol);
         vm.expectEmit(true, true, false, true, address(bill));
-        emit BillSwipe.BillPassed(id, carol, ts);
+        emit GoodBurn.BillPassed(id, carol, ts);
         bill.passBill(id);  // any status is fine, bill must just exist
     }
 
@@ -262,7 +262,7 @@ contract BillSwipeHappyTest is BillSwipeTestBase {
         uint256 ts = block.timestamp;
         vm.prank(bob);
         vm.expectEmit(true, true, false, true, address(bill));
-        emit BillSwipe.BillPassed(id, bob, ts);
+        emit GoodBurn.BillPassed(id, bob, ts);
         bill.passBill(id);
     }
 
@@ -273,8 +273,8 @@ contract BillSwipeHappyTest is BillSwipeTestBase {
         vm.prank(alice);
         bill.cancelBill(id);
 
-        BillSwipe.Bill memory b = bill.getBill(id);
-        assertEq(uint8(b.status), uint8(BillSwipe.BillStatus.Cancelled));
+        GoodBurn.Bill memory b = bill.getBill(id);
+        assertEq(uint8(b.status), uint8(GoodBurn.BillStatus.Cancelled));
     }
 
     function test_CancelBill_DecrementsOpenBillCount() public {
@@ -288,7 +288,7 @@ contract BillSwipeHappyTest is BillSwipeTestBase {
         uint256 id = _aliceCreatesBill(100e6);
         vm.prank(alice);
         vm.expectEmit(true, true, false, false, address(bill));
-        emit BillSwipe.BillCancelled(id, alice);
+        emit GoodBurn.BillCancelled(id, alice);
         bill.cancelBill(id);
     }
 
@@ -296,17 +296,17 @@ contract BillSwipeHappyTest is BillSwipeTestBase {
 
     function test_MarkExpired_SetsStatusExpired() public {
         uint256 id = _aliceCreatesBill(100e6);
-        BillSwipe.Bill memory b = bill.getBill(id);
+        GoodBurn.Bill memory b = bill.getBill(id);
         vm.warp(b.deadline + 1);
 
         bill.markExpired(id);
-        BillSwipe.Bill memory after_ = bill.getBill(id);
-        assertEq(uint8(after_.status), uint8(BillSwipe.BillStatus.Expired));
+        GoodBurn.Bill memory after_ = bill.getBill(id);
+        assertEq(uint8(after_.status), uint8(GoodBurn.BillStatus.Expired));
     }
 
     function test_MarkExpired_DecrementsOpenBillCount() public {
         uint256 id = _aliceCreatesBill(100e6);
-        BillSwipe.Bill memory b = bill.getBill(id);
+        GoodBurn.Bill memory b = bill.getBill(id);
         vm.warp(b.deadline + 1);
 
         bill.markExpired(id);
@@ -315,11 +315,11 @@ contract BillSwipeHappyTest is BillSwipeTestBase {
 
     function test_MarkExpired_EmitsBillExpired() public {
         uint256 id = _aliceCreatesBill(100e6);
-        BillSwipe.Bill memory b = bill.getBill(id);
+        GoodBurn.Bill memory b = bill.getBill(id);
         vm.warp(b.deadline + 1);
 
         vm.expectEmit(true, false, false, false, address(bill));
-        emit BillSwipe.BillExpired(id);
+        emit GoodBurn.BillExpired(id);
         bill.markExpired(id);
     }
 
@@ -344,7 +344,7 @@ contract BillSwipeHappyTest is BillSwipeTestBase {
     function test_SetFee_EmitsFeeUpdated() public {
         vm.prank(owner);
         vm.expectEmit(false, false, false, true, address(bill));
-        emit BillSwipe.FeeUpdated(100, feeRecipient);
+        emit GoodBurn.FeeUpdated(100, feeRecipient);
         bill.setFee(100, feeRecipient);
     }
 

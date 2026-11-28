@@ -3,7 +3,7 @@ pragma solidity 0.8.28;
 
 import {Script, console2} from "forge-std/Script.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import {BillSwipe} from "../BillSwipe.sol";
+import {GoodBurn} from "../GoodBurn.sol";
 import {GoodBurnVerifier} from "../GoodBurnVerifier.sol";
 import {GoodBurnEscrow} from "../GoodBurnEscrow.sol";
 import {GoodBurnAgent} from "../GoodBurnAgent.sol";
@@ -22,20 +22,23 @@ contract DeployGoodBurnSuite is Script {
 
         vm.startBroadcast(deployerKey);
 
-        BillSwipe billSwipe = new BillSwipe(usdcAddr, owner);
-        billSwipe.setFee(500, owner); // 5% direct settlement fee
-        billSwipe.setManualFee(1000, owner); // 10% external-link manual fee
+        GoodBurn goodBurn = new GoodBurn(usdcAddr, owner, 500, owner); // 5% direct settlement fee
+        goodBurn.setManualFee(1000, owner); // 10% external-link manual fee
 
         GoodBurnVerifier verifier = new GoodBurnVerifier(owner);
-        GoodBurnEscrow escrow = new GoodBurnEscrow(owner, IERC20(usdcAddr), owner, owner);
-        GoodBurnAgent agent = new GoodBurnAgent(owner, billSwipe, verifier);
+        GoodBurnEscrow escrow = new GoodBurnEscrow(owner, goodBurn, owner, owner);
+        GoodBurnAgent agent = new GoodBurnAgent(owner, goodBurn, verifier);
         GoodBurnBadges badges = new GoodBurnBadges(owner);
-        GoodBurnPaymaster paymaster = new GoodBurnPaymaster(owner, billSwipe);
+        GoodBurnPaymaster paymaster = new GoodBurnPaymaster(owner, goodBurn);
+
+        goodBurn.setTrustedAgent(address(agent), true);
+        goodBurn.setTrustedPaymaster(address(paymaster), true);
+        goodBurn.setTrustedEscrow(address(escrow), true);
 
         vm.stopBroadcast();
 
         console2.log("Owner / Treasury:", owner);
-        console2.log("BillSwipe:       ", address(billSwipe));
+        console2.log("GoodBurn:        ", address(goodBurn));
         console2.log("GoodBurnVerifier:", address(verifier));
         console2.log("GoodBurnEscrow:  ", address(escrow));
         console2.log("GoodBurnAgent:   ", address(agent));

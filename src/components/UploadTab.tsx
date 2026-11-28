@@ -260,6 +260,20 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
     if (!file) return
     try {
       const compressed = await compressImageFile(file)
+      try {
+        const res = await fetch('/api/media/upload', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dataUrl: compressed, uploader: connectedAddress ?? '' }),
+        })
+        if (res.ok) {
+          const uploaded = (await res.json()) as { url?: string }
+          if (uploaded.url) {
+            setImageUrl(uploaded.url)
+            return
+          }
+        }
+      } catch { /* fallback to compressed dataUrl if backend offline */ }
       setImageUrl(compressed)
     } catch { /* ignore */ }
   }
@@ -276,12 +290,39 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
           : (payoutAddress.trim() || '0x0000000000000000000000000000000000000000')
       ) as `0x${string}`
 
-      if (isDevBypass) {
+      // Persist full request (including private contactEmail/fundsUse) to backend DB (R2/D1 ready)
+      try {
+        await fetch('/api/requests', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            requesterAddress: connectedAddress ?? '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266',
+            payoutAddress: payout === '0x0000000000000000000000000000000000000000'
+              ? (connectedAddress ?? '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266')
+              : payout,
+            payoutMode,
+            externalUrl: payoutMode === 'external' ? externalUrl.trim() : undefined,
+            title: title.trim(),
+            pitch: pitch.trim(),
+            category,
+            amountUsdc: amount,
+            deadline: deadlineTs,
+            imageUrl: imageUrl || undefined,
+            applicantType,
+            organization: organization.trim() || undefined,
+            contactEmail: contactEmail.trim() || undefined,
+            fundsUse: fundsUse.trim() || undefined,
+            urgent,
+          }),
+        })
+      } catch { /* non-blocking if backend offline */ }
+
+      if (!isConnected || isDevBypass) {
         const devBill: Bill = {
           id: BigInt(Date.now()),
-          requester: connectedAddress ?? '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266',
+          requester: connectedAddress ?? 'external-requester',
           payoutAddress: payout === '0x0000000000000000000000000000000000000000'
-            ? (connectedAddress ?? '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266')
+            ? (connectedAddress ?? '0x0000000000000000000000000000000000000000')
             : payout,
           amount: parseUnits(amount, USDC_DECIMALS),
           funded: 0n,
@@ -295,6 +336,11 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
           pitch: pitch.trim(),
           category,
           imageUrl: imageUrl || undefined,
+          payoutMode,
+          externalUrl: payoutMode === 'external' ? externalUrl.trim() : undefined,
+          verificationStatus: 'pending_review',
+          fulfillmentStatus: 'awaiting_donor',
+          isOffchain: !isConnected,
         }
         setDevSuccess(true)
         onUploaded(devBill)
@@ -309,8 +355,6 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
         externalUrl: payoutMode === 'external' ? externalUrl.trim() : undefined,
         applicantType,
         organization: organization.trim() || undefined,
-        contactEmail: contactEmail.trim() || undefined,
-        fundsUse: fundsUse.trim() || undefined,
         urgent,
       })
       await createBill(
@@ -386,12 +430,9 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
     </div>
   )
 
-  if (!isConnected) return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '80px 20px', gap: 24, textAlign: 'center' }}>
-      <p style={{ font: '600 20px var(--serif)' }}>Connect your wallet to upload a bill</p>
-      <ConnectWalletButton />
-    </div>
-  )
+  if (!isConnected && payoutMode === 'direct') {
+    // Allow switching to external link without a wallet, or connecting a wallet for direct payout
+  }
 
   if (view === 'mybills') {
     return (
