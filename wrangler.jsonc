@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "goodburn-api",
+  "name": "goodburn",
   "main": "workers/api.ts",
   "compatibility_date": "2026-11-28",
   "observability": {
@@ -20,7 +20,7 @@
     {
       "binding": "DB",
       "database_name": "goodburn-db",
-      "database_id": "00000000-0000-0000-0000-000000000000"
+      "database_id": "53c1e94f-2fc1-4c14-bd42-3152a84aa98d"
     }
   ],
   // 2. Create R2 Bucket (10 GB Free + Zero Egress):
