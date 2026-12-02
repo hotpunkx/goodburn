@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import './goodburn-discover.css'
+import { DiscoverCrowd } from './ui/DiscoverCrowd'
 import {
   ArrowLeftRight,
   Bot,
@@ -32,6 +33,8 @@ interface DesktopShellProps {
   activeChainId: number
   onSwitchChain: (chainId: number) => void
   accountMenu: ReactNode
+  discoverCelebrations: number
+  discoverCelebrationPaused: boolean
   children: ReactNode
 }
 
@@ -53,6 +56,8 @@ export function DesktopShell({
   activeChainId,
   onSwitchChain,
   accountMenu,
+  discoverCelebrations,
+  discoverCelebrationPaused,
   children,
 }: DesktopShellProps) {
   const { display: usdcDisplay } = useUSDCBalance(address)
@@ -384,6 +389,9 @@ export function DesktopShell({
         <div
           className={currentTab === 'swipe' && role === 'donor' ? 'gb-discover-main flex-1 flex flex-col' : 'flex-1 flex flex-col'}
         >
+          {currentTab === 'swipe' && role === 'donor' && (
+            <DiscoverCrowd celebrations={discoverCelebrations} paused={discoverCelebrationPaused} />
+          )}
           <main
             style={{
               width: 'min(100%, 1240px)',

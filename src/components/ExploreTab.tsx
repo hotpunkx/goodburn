@@ -121,7 +121,7 @@ export function ExploreTab({ bills, onSelectCategory, onNavigate }: ExploreTabPr
         }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
             <div>
-              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--gold2)' }}>Arc L1 Direct</div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--gold2)' }}>Arc Blockchain Direct</div>
               <div style={{ font: '700 24px/1.15 var(--sans)', color: '#ffffff', letterSpacing: '-0.02em', marginTop: 2 }}>
                 Philanthropic Deck
               </div>

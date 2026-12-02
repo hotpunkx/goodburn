@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS requests (
   contact_email TEXT,
   funds_use TEXT,
   urgent INTEGER NOT NULL DEFAULT 0,
-  status TEXT NOT NULL DEFAULT 'open',
+  status TEXT NOT NULL DEFAULT 'Open',
   fulfillment_status TEXT NOT NULL DEFAULT 'awaiting_donor',
   verification_status TEXT NOT NULL DEFAULT 'pending_review',
   paid_by TEXT,
@@ -45,6 +45,7 @@ CREATE INDEX IF NOT EXISTS idx_requests_fulfillment ON requests(chain_id, fulfil
 CREATE INDEX IF NOT EXISTS idx_requests_requester ON requests(requester_address);
 CREATE INDEX IF NOT EXISTS idx_requests_onchain_id ON requests(chain_id, onchain_bill_id);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_requests_contract_bill_unique ON requests(chain_id, onchain_contract_address, onchain_bill_id) WHERE onchain_contract_address IS NOT NULL AND onchain_bill_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_requests_donor_tx ON requests(donor_tx_hash);
 
 CREATE TABLE IF NOT EXISTS media_objects (
   key TEXT PRIMARY KEY,

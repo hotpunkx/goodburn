@@ -153,12 +153,29 @@ export function AgentTab({ bills }: { bills: Bill[] }) {
         <div style={{ height: 3, background: 'linear-gradient(90deg,var(--rose),var(--gold))' }} />
         <div style={{ padding: '16px 16px 20px' }}>
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-            <div style={{ flex: '1 1 200px' }}>
-              <h2 style={{ font: '700 20px var(--serif)', color: 'var(--ink)', marginBottom: 4 }}>Billionaire Agent</h2>
-              <p style={{ fontSize: 13, color: 'var(--mute)' }}>
-                Autonomous wallet that scores pitches and pays bills within your rules.
-                Backed by Circle Developer-Controlled Wallets — no browser interaction needed.
-              </p>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: '1 1 240px' }}>
+              <img
+                src="/richman-avatar.jpg"
+                alt="Billionaire Agent character"
+                style={{
+                  width: 52,
+                  height: 52,
+                  borderRadius: 12,
+                  border: '1.5px solid #181715',
+                  boxShadow: '2px 2px 0 #181715',
+                  objectFit: 'cover',
+                  objectPosition: 'center 20%',
+                  background: '#f7f5ee',
+                  flexShrink: 0,
+                }}
+              />
+              <div>
+                <h2 style={{ font: '700 20px var(--serif)', color: 'var(--ink)', marginBottom: 4 }}>Billionaire Agent</h2>
+                <p style={{ fontSize: 13, color: 'var(--mute)' }}>
+                  Autonomous wallet that scores pitches and pays bills within your rules.
+                  Backed by Circle Developer-Controlled Wallets — no browser interaction needed.
+                </p>
+              </div>
             </div>
             {/* Kill switch */}
             <button

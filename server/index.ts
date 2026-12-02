@@ -17,9 +17,18 @@ import crypto from 'crypto'
 import { verifyMessage } from 'viem'
 import { startIndexer, forceRefresh, getBills, getActivity, isReady } from './indexer'
 import {
+  DEFAULT_TESTNET_CONTRACT,
+  fetchTxReceipt,
+  verifyCreatedReceiptLogs,
+  verifyPaymentReceiptLogs,
+  verifyProfileSignature,
+} from './onchainVerify'
+import {
   saveMediaFile,
   getMediaFile,
   createRequestRecord,
+  findRequestRecord,
+  hasDonorTxHash,
   linkOnchainBillRecord,
   recordDonorPayment,
   adminUpdateRequestRecord,
@@ -31,13 +40,23 @@ import {
   toggleBookmarkRecord,
 } from './localStore'
 
-const app  = express()
-const PORT = 3001
+export const app = express()
+const PORT = Number(process.env.PORT || 3001)
 
 app.use(express.json({ limit: '8mb' }))
+app.use((err: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+  const e = err as { type?: string; status?: number; statusCode?: number } | null
+  if (e && (e instanceof SyntaxError || e.type === 'entity.parse.failed' || e.status === 400 || e.statusCode === 400)) {
+    res.status(400).json({ error: 'Invalid JSON body' })
+    return
+  }
+  next(err)
+})
 
 // Start the chain indexer (runs in background, polls every 12s)
-startIndexer()
+if (process.env.GOODBURN_DISABLE_INDEXER !== '1') {
+  startIndexer()
+}
 
 // ── Health / ready ────────────────────────────────────────────────────────────
 app.get('/api/health', (_req, res) => {
@@ -164,21 +183,13 @@ function isSafeHttpUrl(raw: unknown, allowRelativeMedia = false): boolean {
   }
 }
 
-async function verifyTxReceiptSucceeded(chainId: number, txHash: string): Promise<boolean> {
-  if (!/^0x[0-9a-fA-F]{64}$/.test(txHash)) return false
-  const rpcUrl = chainId === 5042 ? 'https://rpc.mainnet.arc.io' : 'https://rpc.testnet.arc.io'
-  try {
-    const res = await fetch(rpcUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_getTransactionReceipt', params: [txHash] }),
-      signal: AbortSignal.timeout(5000),
-    })
-    if (!res.ok) return false
-    const data = (await res.json()) as { result?: { status?: string } | null }
-    return data.result?.status === '0x1'
-  } catch {
-    return false
+function resolveChainVerifyConfig(chainId: number) {
+  const isMainnet = chainId === 5042
+  return {
+    rpcUrl: isMainnet ? 'https://rpc.mainnet.arc.io' : 'https://rpc.testnet.arc.io',
+    contractAddress: isMainnet
+      ? (process.env.VITE_BILLSWIPE_MAINNET_ADDRESS || '')
+      : (process.env.VITE_BILLSWIPE_ADDRESS || DEFAULT_TESTNET_CONTRACT),
   }
 }
 
@@ -300,8 +311,8 @@ app.post('/api/requests', (req, res) => {
 
     const rec = createRequestRecord({
       chainId: Number(body.chainId || 5042002),
-      onchainBillId: body.onchainBillId ? String(body.onchainBillId) : null,
-      txHash: body.txHash ? String(body.txHash) : null,
+      onchainBillId: null,
+      txHash: null,
       requesterAddress,
       payoutAddress: String(body.payoutAddress || '0x0000000000000000000000000000000000000000').toLowerCase(),
       payoutMode,
@@ -333,24 +344,59 @@ app.get('/api/requests', (req, res) => {
   res.json({ requests: listPublicRequests(chainId, category, limit, offset), limit, offset })
 })
 
-app.patch('/api/requests/:id/onchain', (req, res) => {
+app.patch('/api/requests/:id/onchain', async (req, res) => {
   const { onchainBillId, txHash } = req.body as { onchainBillId?: string; txHash?: string }
-  if (!onchainBillId) { res.status(400).json({ error: 'onchainBillId required' }); return }
+  if (!onchainBillId || !txHash) { res.status(400).json({ error: 'onchainBillId and txHash required' }); return }
+  const existing = findRequestRecord(req.params.id)
+  if (!existing) { res.status(404).json({ error: 'Request not found' }); return }
+  const { rpcUrl, contractAddress } = resolveChainVerifyConfig(existing.chainId)
+  const receipt = await fetchTxReceipt(rpcUrl, txHash)
+  const verified = verifyCreatedReceiptLogs(receipt, {
+    contractAddress,
+    expectedBillId: String(onchainBillId),
+    expectedRequester: existing.requesterAddress,
+    expectedAmountUsdc: existing.amountUsdc,
+  })
+  if (!verified.ok) { res.status(409).json({ error: verified.reason || 'Invalid BillCreated tx' }); return }
   const updated = linkOnchainBillRecord(req.params.id, String(onchainBillId), txHash)
   if (!updated) { res.status(404).json({ error: 'Request not found' }); return }
   res.json({ ok: true, request: updated })
 })
 
 app.post('/api/requests/:id/pay', async (req, res) => {
-  const { paidBy, amountUsdc, txHash, fullPay = true, chainId = 5042002 } = req.body as {
-    paidBy?: string; amountUsdc?: string; txHash?: string; fullPay?: boolean; chainId?: number
+  const { paidBy, amountUsdc, txHash, fullPay = true } = req.body as {
+    paidBy?: string; amountUsdc?: string; txHash?: string; fullPay?: boolean
   }
-  if (!paidBy || !amountUsdc || !txHash) { res.status(400).json({ error: 'paidBy, amountUsdc, and txHash required' }); return }
-  const amtNum = Number(amountUsdc)
-  if (!Number.isFinite(amtNum) || amtNum <= 0) { res.status(400).json({ error: 'Invalid positive amountUsdc' }); return }
-  const txOk = await verifyTxReceiptSucceeded(Number(chainId), txHash)
-  if (!txOk) { res.status(409).json({ error: 'On-chain transaction receipt not confirmed' }); return }
-  const updated = recordDonorPayment(req.params.id, { paidBy, amountUsdc, txHash, fullPay })
+  if (!paidBy || !txHash) { res.status(400).json({ error: 'paidBy and txHash required' }); return }
+  const existing = findRequestRecord(req.params.id)
+  if (!existing) { res.status(404).json({ error: 'Request not found' }); return }
+
+  if (existing.donorTxHash?.toLowerCase() === txHash.toLowerCase()) {
+    res.json({ ok: true, idempotent: true, request: existing }); return
+  }
+  if (hasDonorTxHash(txHash, existing.id)) {
+    res.status(409).json({ error: 'Transaction hash already applied to another bill' }); return
+  }
+
+  const { rpcUrl, contractAddress } = resolveChainVerifyConfig(existing.chainId)
+  const receipt = await fetchTxReceipt(rpcUrl, txHash)
+  const verified = verifyPaymentReceiptLogs(receipt, {
+    contractAddress,
+    expectedBillId: existing.onchainBillId,
+    expectedPayer: paidBy,
+  })
+  if (!verified.ok) { res.status(409).json({ error: verified.reason || 'On-chain payment event not verified' }); return }
+
+  const verifiedAmt = verified.amountUsdc || amountUsdc || '0'
+  const amtNum = Number(verifiedAmt)
+  if (!Number.isFinite(amtNum) || amtNum <= 0) { res.status(400).json({ error: 'Invalid payment amount' }); return }
+
+  const updated = recordDonorPayment(req.params.id, {
+    paidBy: verified.payer || paidBy,
+    amountUsdc: verifiedAmt,
+    txHash,
+    fullPay: verified.isFullPay ?? fullPay,
+  })
   if (!updated) { res.status(404).json({ error: 'Request not found' }); return }
   res.json({ ok: true, request: updated })
 })
@@ -479,14 +525,29 @@ app.post('/api/admin/requests/:id/verify', requireAdmin, (req, res) => {
 
 // ── Profiles & Bookmarks ──────────────────────────────────────────────────────
 app.get('/api/profile/:address', (req, res) => {
-  res.json(getProfileRecord(req.params.address))
+  const address = req.params.address.toLowerCase()
+  if (!/^0x[0-9a-f]{40}$/.test(address)) { res.status(400).json({ error: 'Valid wallet address required' }); return }
+  res.json(getProfileRecord(address))
 })
 
-app.put('/api/profile', (req, res) => {
-  const body = req.body as Record<string, string>
+app.put('/api/profile', async (req, res) => {
+  const body = req.body as {
+    address?: string; moniker?: string; bio?: string; avatarUrl?: string; socialHandle?: string
+    signature?: `0x${string}`; issuedAt?: number
+  }
   const address = (body.address || '').toLowerCase()
   if (!/^0x[0-9a-f]{40}$/.test(address)) { res.status(400).json({ error: 'Valid wallet address required' }); return }
   if (!isSafeHttpUrl(body.avatarUrl, true)) { res.status(400).json({ error: 'Invalid avatarUrl scheme' }); return }
+
+  const requireSig = process.env.REQUIRE_PROFILE_SIGNATURE === 'true'
+  if (body.signature || body.issuedAt !== undefined || requireSig) {
+    if (!body.signature || typeof body.issuedAt !== 'number') {
+      res.status(401).json({ error: 'Wallet signature and issuedAt timestamp required' }); return
+    }
+    const sigOk = await verifyProfileSignature({ address, signature: body.signature, issuedAt: body.issuedAt })
+    if (!sigOk) { res.status(401).json({ error: 'Invalid or expired profile signature' }); return }
+  }
+
   const saved = upsertProfileRecord({
     address,
     moniker: (body.moniker || '').slice(0, 60),
@@ -498,29 +559,36 @@ app.put('/api/profile', (req, res) => {
 })
 
 app.get('/api/bookmarks/:address', (req, res) => {
-  res.json({ bookmarks: getBookmarksRecord(req.params.address) })
+  const address = req.params.address.toLowerCase()
+  if (!/^0x[0-9a-f]{40}$/.test(address)) { res.status(400).json({ error: 'Valid wallet address required' }); return }
+  res.json({ bookmarks: getBookmarksRecord(address) })
 })
 
 app.post('/api/bookmarks/toggle', (req, res) => {
   const { address, billId } = req.body as { address?: string; billId?: string }
-  if (!address || !billId) { res.status(400).json({ error: 'address and billId required' }); return }
-  const bookmarked = toggleBookmarkRecord(address, String(billId))
+  const norm = (address || '').toLowerCase()
+  if (!/^0x[0-9a-f]{40}$/.test(norm) || !billId) {
+    res.status(400).json({ error: 'Valid address and billId required' }); return
+  }
+  const bookmarked = toggleBookmarkRecord(norm, String(billId))
   res.json({ bookmarked, billId: String(billId) })
 })
 
-app.listen(PORT, () => {
-  console.log(`[server] BillSwipe backend on http://localhost:${PORT}`)
-  console.log(`         POST /api/media/upload  (Local disk -> R2 ready)`)
-  console.log(`         GET  /api/media/:key`)
-  console.log(`         POST /api/requests      (Local JSON -> D1 ready)`)
-  console.log(`         GET  /api/requests`)
-  console.log(`         GET  /api/profile/:address & PUT /api/profile`)
-  console.log(`         GET  /api/bookmarks/:address & POST /api/bookmarks/toggle`)
-  console.log(`         GET  /api/bills?chainId=5042002`)
-  console.log(`         GET  /api/activity?chainId=5042002`)
-  console.log(`         GET  /api/ready?chainId=5042002`)
-  console.log(`         POST /api/refresh?chainId=5042002`)
-  console.log(`         POST /api/onramp/session`)
-  console.log(`         POST /api/review`)
-  console.log(`         POST /api/webhooks/circle`)
-})
+if (process.env.GOODBURN_DISABLE_LISTEN !== '1') {
+  app.listen(PORT, () => {
+    console.log(`[server] BillSwipe backend on http://localhost:${PORT}`)
+    console.log(`         POST /api/media/upload  (Local disk -> R2 ready)`)
+    console.log(`         GET  /api/media/:key`)
+    console.log(`         POST /api/requests      (Local JSON -> D1 ready)`)
+    console.log(`         GET  /api/requests`)
+    console.log(`         GET  /api/profile/:address & PUT /api/profile`)
+    console.log(`         GET  /api/bookmarks/:address & POST /api/bookmarks/toggle`)
+    console.log(`         GET  /api/bills?chainId=5042002`)
+    console.log(`         GET  /api/activity?chainId=5042002`)
+    console.log(`         GET  /api/ready?chainId=5042002`)
+    console.log(`         POST /api/refresh?chainId=5042002`)
+    console.log(`         POST /api/onramp/session`)
+    console.log(`         POST /api/review`)
+    console.log(`         POST /api/webhooks/circle`)
+  })
+}

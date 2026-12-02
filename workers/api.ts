@@ -918,14 +918,24 @@ export default {
 
           const result = await env.DB.prepare(
             `UPDATE requests SET verification_status = ?,
-             fulfillment_status = COALESCE(?, fulfillment_status),
-             status = COALESCE(?, status),
+             fulfillment_status = CASE
+               WHEN ? IS NOT NULL THEN ?
+               WHEN fulfillment_status = 'donor_paid_pending_manual' THEN 'verified'
+               ELSE fulfillment_status
+             END,
+             status = CASE
+               WHEN ? IS NOT NULL THEN ?
+               WHEN fulfillment_status = 'donor_paid_pending_manual' THEN 'Paid'
+               ELSE status
+             END,
              fulfillment_proof = COALESCE(?, fulfillment_proof),
              admin_note = COALESCE(?, admin_note),
              verified_by = ?, verified_at = ?, updated_at = ? WHERE id = ? AND updated_at = ?`,
           ).bind(
             verification,
             fulfillment,
+            fulfillment,
+            status,
             status,
             body.fulfillmentProof?.trim() || null,
             body.adminNote?.trim() || null,

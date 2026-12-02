@@ -161,6 +161,17 @@ export function createRequestRecord(
   return rec
 }
 
+export function findRequestRecord(idOrBillId: string): StoredRequest | null {
+  const db = readDb()
+  return db.requests.find(r => r.id === idOrBillId || r.onchainBillId === idOrBillId) ?? null
+}
+
+export function hasDonorTxHash(txHash: string, excludeId?: string): boolean {
+  const db = readDb()
+  const norm = txHash.toLowerCase()
+  return db.requests.some(r => r.donorTxHash?.toLowerCase() === norm && r.id !== excludeId)
+}
+
 export function linkOnchainBillRecord(
   id: string,
   onchainBillId: string,

@@ -96,6 +96,7 @@ export default function App() {
   const [swipeCategory, setSwipeCategory] = useState<Category | 'All'>('All')
   const [theme,        setTheme]        = useState<'dark' | 'light'>('light')
   const [confetti,     setConfetti]     = useState(false)
+  const [discoverCelebrations, setDiscoverCelebrations] = useState(0)
   const [xChainBill,   setXChainBill]   = useState<Bill | null>(null)
   const [swapBill,     setSwapBill]     = useState<Bill | null>(null)
   const [forwardBill,  setForwardBill]  = useState<Bill | null>(null)
@@ -173,6 +174,7 @@ export default function App() {
   }
 
   const useDesktopShell = viewMode === 'desktop' && tab !== 'home'
+  const isHomeFullCover = tab === 'home' && viewMode !== 'mobile'
 
   const accountControl = (
     <ConnectKitButton.Custom>
@@ -259,7 +261,7 @@ export default function App() {
                         {profile.patronTier.badge} {profile.patronTier.name}
                       </span>
                       <span style={{ fontSize: 10, color: isDevBypass ? 'var(--gold)' : 'var(--ok)', fontFamily: 'var(--mono)', fontWeight: 600 }}>
-                        {isDevBypass ? 'DEV MODE' : 'Arc L1'}
+                        {isDevBypass ? 'DEV MODE' : 'Arc Blockchain'}
                       </span>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
@@ -391,6 +393,8 @@ export default function App() {
             totalPaid={String(statVal(totalPaidUSD))}
             billsCleared={billsCleared}
             billsOpen={billsOpen}
+            bills={bills}
+            activity={activity}
             isMobileFrame={viewMode === 'mobile'}
           />
         </ErrorBoundary>
@@ -405,7 +409,10 @@ export default function App() {
             focusBillId={focusBillId}
             onPaySuccess={(paidBill) => {
               triggerConfetti()
-              if (paidBill) setVerifiedMatch({ bill: paidBill })
+              if (paidBill) {
+                setVerifiedMatch({ bill: paidBill })
+                if (userRole === 'donor') setDiscoverCelebrations(count => count + 1)
+              }
             }}
             onCrossChainPay={setXChainBill}
             onSwapPay={setSwapBill}
@@ -518,6 +525,8 @@ export default function App() {
           activeChainId={activeChainId}
           onSwitchChain={(id) => switchChain({ chainId: id })}
           accountMenu={accountControl}
+          discoverCelebrations={discoverCelebrations}
+          discoverCelebrationPaused={verifiedMatch !== null}
         >
           {mainContent}
         </DesktopShell>
@@ -588,10 +597,12 @@ export default function App() {
           className={`${useDesktopShell ? 'lg:hidden ' : ''}${
             viewMode === 'mobile'
               ? 'w-full sm:max-w-[420px] mx-auto sm:border-2 sm:border-[#181715] sm:rounded-[32px] sm:shadow-[8px_8px_0_#181715] sm:bg-[var(--bg)] sm:overflow-hidden sm:flex sm:flex-col sm:h-[min(840px,calc(100dvh-72px))]'
+              : isHomeFullCover
+              ? 'w-full max-w-none p-0 m-0'
               : 'px-3 sm:px-4 pt-2.5 mx-auto max-w-[1040px]'
           }`}
           style={
-            viewMode === 'mobile'
+            viewMode === 'mobile' || isHomeFullCover
               ? undefined
               : { paddingBottom: 'calc(84px + env(safe-area-inset-bottom, 0px))' }
           }
@@ -606,12 +617,28 @@ export default function App() {
             className={
               viewMode === 'mobile'
                 ? 'flex-1 overflow-y-auto overflow-x-hidden px-3 pt-2 pb-[calc(78px+env(safe-area-inset-bottom,0px))] sm:pb-4 scrollbar-none'
+                : isHomeFullCover
+                ? 'w-full'
                 : ''
             }
           >
 
         {/* ── HEADER ─────────────────────────────────────────────────────── */}
-        <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '4px 2px 10px', marginBottom: 8, borderBottom: '1px solid var(--line-soft)', flexWrap: 'nowrap' }}>
+        <header
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+            padding: isHomeFullCover ? '12px 24px sm:px-8' : '4px 2px 10px',
+            marginBottom: isHomeFullCover ? 0 : 8,
+            borderBottom: '1px solid var(--line-soft)',
+            flexWrap: 'nowrap',
+            width: '100%',
+            maxWidth: isHomeFullCover ? 1440 : undefined,
+            margin: isHomeFullCover ? '0 auto' : undefined,
+          }}
+        >
 
           {/* logo + network pill */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flexShrink: 1 }}>
@@ -622,48 +649,49 @@ export default function App() {
             <NetworkPill chainId={activeChainId} />
           </div>
 
-          {/* controls */}
-          <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexShrink: 0 }}>
+          {/* controls — hidden on landing pages (tab === 'home') */}
+          {tab !== 'home' && (
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexShrink: 0 }}>
+              {isConnected && (
+                <div className="hidden sm:flex items-center gap-2">
+                  <button
+                    onClick={() => switchChain({ chainId: ARC_TESTNET_ID })}
+                    style={{ ...btn, ...(activeChainId === ARC_TESTNET_ID ? { borderColor: 'var(--line-gold)', color: 'var(--gold)', background: 'rgba(212,175,55,0.08)' } : {}) }}
+                  >Testnet</button>
+                  <button
+                    onClick={() => switchChain({ chainId: ARC_MAINNET_CHAIN_ID })}
+                    style={{ ...btn, ...(isMainnet ? { borderColor: 'var(--line-gold)', color: 'var(--gold)', background: 'rgba(212,175,55,0.14)' } : {}) }}
+                  >Mainnet</button>
+                </div>
+              )}
 
-            {isConnected && (
-              <div className="hidden sm:flex items-center gap-2">
-                <button
-                  onClick={() => switchChain({ chainId: ARC_TESTNET_ID })}
-                  style={{ ...btn, ...(activeChainId === ARC_TESTNET_ID ? { borderColor: 'var(--line-gold)', color: 'var(--gold)', background: 'rgba(212,175,55,0.08)' } : {}) }}
-                >Testnet</button>
-                <button
-                  onClick={() => switchChain({ chainId: ARC_MAINNET_CHAIN_ID })}
-                  style={{ ...btn, ...(isMainnet ? { borderColor: 'var(--line-gold)', color: 'var(--gold)', background: 'rgba(212,175,55,0.14)' } : {}) }}
-                >Mainnet</button>
-              </div>
-            )}
+              {wrongChain && (
+                <button onClick={() => switchChain({ chainId: ARC_TESTNET_ID })}
+                  style={{ ...btn, border: '1px solid var(--rose)', background: 'rgba(255,107,139,.12)', color: 'var(--rose)', padding: '7px 10px', fontSize: 11 }}>
+                  Switch
+                </button>
+              )}
 
-            {wrongChain && (
-              <button onClick={() => switchChain({ chainId: ARC_TESTNET_ID })}
-                style={{ ...btn, border: '1px solid var(--rose)', background: 'rgba(255,107,139,.12)', color: 'var(--rose)', padding: '7px 10px', fontSize: 11 }}>
-                Switch
+              <button
+                type="button"
+                onClick={() => setTab(tab === 'admin' ? 'swipe' : 'admin')}
+                style={{
+                  ...btn,
+                  padding: '7px 11px',
+                  fontSize: 12,
+                  ...(tab === 'admin' ? { background: '#181715', color: '#fff' } : {}),
+                }}
+              >
+                {tab === 'admin' ? '← Back' : 'Admin'}
               </button>
-            )}
 
-            <button
-              type="button"
-              onClick={() => setTab(tab === 'admin' ? 'swipe' : 'admin')}
-              style={{
-                ...btn,
-                padding: '7px 11px',
-                fontSize: 12,
-                ...(tab === 'admin' ? { background: '#181715', color: '#fff' } : {}),
-              }}
-            >
-              {tab === 'admin' ? '← Back' : 'Admin'}
-            </button>
-
-            {accountControl}
-          </div>
+              {accountControl}
+            </div>
+          )}
         </header>
 
-        {/* ── MAINNET UNCONFIGURED BANNER ───────────────────────────────── */}
-        {mainnetUnconfigured && (
+        {/* ── MAINNET UNCONFIGURED BANNER (hidden on landing pages) ──────── */}
+        {tab !== 'home' && mainnetUnconfigured && (
           <div style={{
             background: 'rgba(233,200,128,.1)', border: '1px solid rgba(233,200,128,.35)',
             borderRadius: 14, padding: '12px 14px', marginBottom: 16,
@@ -743,7 +771,10 @@ export default function App() {
           const b = paySheetBill
           setPaySheetBill(null)
           triggerConfetti()
-          if (b) setVerifiedMatch({ bill: b })
+          if (b) {
+            setVerifiedMatch({ bill: b })
+            if (userRole === 'donor' && tab === 'swipe') setDiscoverCelebrations(count => count + 1)
+          }
           void refetch()
         }}
       />

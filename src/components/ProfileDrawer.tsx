@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { useAccount, useSignMessage } from 'wagmi'
 import {
   X,
   Copy,
@@ -27,7 +28,7 @@ interface ProfileDrawerProps {
   // Profile hook data
   metadata:           ProfileMetadata
   displayMoniker:     string
-  updateProfile:      (patch: Partial<ProfileMetadata>) => void
+  updateProfile:      (patch: Partial<ProfileMetadata>, auth?: { signature?: string; issuedAt?: number }) => void
   patronTier:         PatronTier
   totalSettledUSD:    number
   billsClearedCount:  number
@@ -57,6 +58,8 @@ export function ProfileDrawer({
   totalReliefUSD,
   onPayBill,
 }: ProfileDrawerProps) {
+  const { isConnected } = useAccount()
+  const { signMessageAsync } = useSignMessage()
   const [activeTab,   setActiveTab]   = useState<'patron' | 'applicant'>('patron')
   const [isEditing,   setIsEditing]   = useState(false)
   const [copied,      setCopied]      = useState(false)
@@ -66,13 +69,24 @@ export function ProfileDrawer({
   const [editBio,     setEditBio]     = useState(metadata.bio)
   const [editSocial,  setEditSocial]  = useState(metadata.socialHandle)
 
-  function handleSaveProfile(e: React.FormEvent) {
+  async function handleSaveProfile(e: React.FormEvent) {
     e.preventDefault()
+    let auth: { signature?: string; issuedAt?: number } | undefined
+    if (isConnected && address) {
+      try {
+        const issuedAt = Date.now()
+        const message = `GoodBurn Profile Update\nAddress: ${address.toLowerCase()}\nTimestamp: ${issuedAt}`
+        const signature = await signMessageAsync({ message })
+        auth = { signature, issuedAt }
+      } catch {
+        // User rejected or wallet unavailable — local update still succeeds
+      }
+    }
     updateProfile({
       moniker: editName.trim(),
       bio: editBio.trim(),
       socialHandle: editSocial.trim(),
-    })
+    }, auth)
     setIsEditing(false)
   }
 
@@ -171,16 +185,20 @@ export function ProfileDrawer({
               >
                 <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                    {/* Generative Crest Avatar */}
+                    {/* Unified Notion Richman Patron Avatar */}
                     <div style={{
                       width: 52, height: 52, borderRadius: 14,
-                      background: 'var(--gold-dim)',
-                      border: '1px solid var(--line-gold)',
-                      display: 'grid', placeItems: 'center',
-                      color: 'var(--gold)', fontSize: 22, fontWeight: 700,
-                      boxShadow: '0 4px 16px rgba(212,175,55,0.2)',
+                      background: '#f7f5ee',
+                      border: '1.5px solid #181715',
+                      overflow: 'hidden',
+                      flexShrink: 0,
+                      boxShadow: '2px 2px 0 #181715',
                     }}>
-                      ◆
+                      <img
+                        src="/richman-avatar.jpg"
+                        alt="Patron avatar"
+                        style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 20%', display: 'block' }}
+                      />
                     </div>
                     <div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -293,7 +311,7 @@ export function ProfileDrawer({
                       type="text"
                       value={editBio}
                       onChange={e => setEditBio(e.target.value)}
-                      placeholder="e.g. Relieving medical debt on Arc L1"
+                      placeholder="e.g. Relieving medical debt on Arc Blockchain"
                       maxLength={120}
                       style={{
                         width: '100%', background: 'var(--s1)', border: '1px solid var(--line)',
