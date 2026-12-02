@@ -39,6 +39,7 @@ function safeHttpUrl(raw?: string | null, allowRelativeMedia = false): string | 
 }
 
 export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
+  const isLocalPreview = typeof window !== 'undefined' && /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname)
   const { signMessageAsync } = useSignMessage()
   const [token, setToken] = useState<string | null>(() => {
     try { return sessionStorage.getItem(ADMIN_TOKEN_KEY) } catch { return null }
@@ -211,7 +212,7 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
             </div>
           )}
 
-          <button
+          {!isLocalPreview && <button
             type="button"
             disabled={authBusy}
             onClick={() => void handleWalletLogin()}
@@ -232,11 +233,11 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
             {adminAddress
               ? `Sign In with Wallet (${formatAddress(adminAddress)})`
               : 'Connect Wallet to Sign In'}
-          </button>
+          </button>}
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '16px 0', color: '#8a8478', fontSize: 11, fontWeight: 700 }}>
             <div style={{ flex: 1, height: 1, background: '#e5dfd3' }} />
-            <span>OR ADMIN PASSKEY</span>
+            <span>{isLocalPreview ? 'LOCAL ADMIN PASSKEY' : 'OR ADMIN PASSKEY'}</span>
             <div style={{ flex: 1, height: 1, background: '#e5dfd3' }} />
           </div>
 
