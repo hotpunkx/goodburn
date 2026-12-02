@@ -30,6 +30,7 @@ import CardDeckCarousel, { type Slide, type CardDeckControls } from './ui/card-d
 import './goodburn-discover.css'
 import type { ActivityItem, Bill, Category, Tab } from '../types'
 import { CATEGORIES } from '../types'
+import { isDonorEligible } from '../donorEligibility'
 
 const CATEGORY_IMAGES: Record<string, string> = {
   Medical:   'https://images.unsplash.com/photo-1584515979956-d9f6e5d09982?q=80&w=1200&auto=format&fit=crop',
@@ -57,89 +58,6 @@ interface SwipeTabProps {
   onNavigate?:      (tab: Tab) => void
   isMobileFrame?:   boolean
 }
-
-const SHOWCASE_BILLS: Bill[] = [
-  {
-    id: 1001n,
-    requester: '0x89205A3A3b2A69De6Dbf7f01ED13B2108B2c43e7',
-    payoutAddress: '0x89205A3A3b2A69De6Dbf7f01ED13B2108B2c43e7',
-    amount: 480_000_000n,
-    funded: 0n,
-    metadataURI: '',
-    deadline: BigInt(Math.floor(Date.now() / 1000) + 86400 * 18),
-    status: 'Open',
-    paidBy: '0x0000000000000000000000000000000000000000',
-    paidAt: 0n,
-    txNote: '',
-    title: 'Emergency Asthmatic Medical Copay',
-    pitch: 'Unexpected respiratory flare-up required immediate emergency care. Copay is crushing my monthly household budget.',
-    category: 'Medical',
-  },
-  {
-    id: 1002n,
-    requester: '0x3530c112e5F313c4e0b0299f074d2847ff84D654',
-    payoutAddress: '0x3530c112e5F313c4e0b0299f074d2847ff84D654',
-    amount: 1250_000_000n,
-    funded: 300_000_000n,
-    metadataURI: '',
-    deadline: BigInt(Math.floor(Date.now() / 1000) + 86400 * 12),
-    status: 'Open',
-    paidBy: '0x0000000000000000000000000000000000000000',
-    paidAt: 0n,
-    txNote: '',
-    title: 'Studio Apartment Monthly Lease',
-    pitch: 'Landlord raised rent right after my freelance contract concluded. Need to bridge the gap before the new project starts.',
-    category: 'Rent',
-  },
-  {
-    id: 1003n,
-    requester: '0x71C7656EC7ab88b098defB751B7401B5f6d8976F',
-    payoutAddress: '0x71C7656EC7ab88b098defB751B7401B5f6d8976F',
-    amount: 340_000_000n,
-    funded: 0n,
-    metadataURI: '',
-    deadline: BigInt(Math.floor(Date.now() / 1000) + 86400 * 25),
-    status: 'Open',
-    paidBy: '0x0000000000000000000000000000000000000000',
-    paidAt: 0n,
-    txNote: '',
-    title: 'Winter Semester Textbooks & Labs',
-    pitch: 'Biochemistry laboratory access fees and required organic chemistry manuals for junior pre-med curriculum.',
-    category: 'Education',
-  },
-  {
-    id: 1004n,
-    requester: '0x2546BcD3c84621e976D8185a91A922aE77ECEc30',
-    payoutAddress: '0x2546BcD3c84621e976D8185a91A922aE77ECEc30',
-    amount: 195_000_000n,
-    funded: 60_000_000n,
-    metadataURI: '',
-    deadline: BigInt(Math.floor(Date.now() / 1000) + 86400 * 8),
-    status: 'Open',
-    paidBy: '0x0000000000000000000000000000000000000000',
-    paidAt: 0n,
-    txNote: '',
-    title: 'Sub-Zero Heating & Utility Ledger',
-    pitch: 'Unusually frigid freeze hit early this season. Keeping the heat functioning while caring for my elderly mother.',
-    category: 'Utilities',
-  },
-  {
-    id: 1005n,
-    requester: '0xbDA5747bFD65F08deb54cb465eB87D40e51B197E',
-    payoutAddress: '0xbDA5747bFD65F08deb54cb465eB87D40e51B197E',
-    amount: 620_000_000n,
-    funded: 0n,
-    metadataURI: '',
-    deadline: BigInt(Math.floor(Date.now() / 1000) + 86400 * 15),
-    status: 'Open',
-    paidBy: '0x0000000000000000000000000000000000000000',
-    paidAt: 0n,
-    txNote: '',
-    title: 'Golden Retriever Emergency Dental Surgery',
-    pitch: 'Barnaby fractured a molar chewing on an ice toy. He is the gentlest companion and deserves to eat without pain.',
-    category: 'Medical',
-  },
-]
 
 type FilterOption = 'All' | 'Starred' | Category
 
@@ -219,15 +137,17 @@ export function SwipeTab({
   }, [])
 
   useEffect(() => {
-    const openOnChain = (bills ?? []).filter(b => b && b.status === 'Open')
-    const source = openOnChain.length > 0 ? openOnChain : SHOWCASE_BILLS
+    const approvedBills = (bills ?? []).filter(isDonorEligible)
+    const approvedById = new Map(approvedBills.map(b => [b.id.toString(), b]))
 
     setQueue(prev => {
-      if (prev.length === 0) return [...source].reverse()
-      const prevIds = new Set(prev.filter(p => p && p.id != null).map(p => p.id.toString()))
-      const newItems = openOnChain.filter(s => s && s.id != null && !prevIds.has(s.id.toString()))
-      if (newItems.length > 0) return [...prev, ...newItems]
-      return prev
+      const kept = prev.flatMap(b => {
+        const current = approvedById.get(b.id.toString())
+        return current ? [current] : []
+      })
+      const knownIds = new Set(kept.map(b => b.id.toString()))
+      const newItems = approvedBills.filter(b => !knownIds.has(b.id.toString()))
+      return [...kept, ...newItems.reverse()]
     })
   }, [bills])
 
