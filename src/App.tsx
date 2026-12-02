@@ -32,6 +32,7 @@ import { ErrorBoundary }      from './components/ErrorBoundary'
 import { useBillEvents }      from './hooks/useBills'
 import { useProfile }         from './hooks/useProfile'
 import type { Tab, Bill, Category } from './types'
+import { isDonorEligible } from './donorEligibility'
 import {
   ARC_TESTNET_ID, ARC_MAINNET_ID,
   BILLSWIPE_ADDRESS_BY_CHAIN, EXPLORER_BASE_BY_CHAIN,
@@ -145,7 +146,7 @@ export default function App() {
   // ── global stats ──────────────────────────────────────────────────────────
   const totalPaidUSD = leaderboard.reduce((s, e) => s + e.totalPaid, 0n)
   const billsCleared = leaderboard.reduce((s, e) => s + e.billCount, 0)
-  const billsOpen    = bills.filter(b => b.status === 'Open').length
+  const billsOpen    = bills.filter(isDonorEligible).length
 
   const statVal = (v: bigint | number) =>
     typeof v === 'bigint'
