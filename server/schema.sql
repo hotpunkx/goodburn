@@ -1,6 +1,7 @@
 -- BillSwipe / GoodBurn Cloudflare D1 (SQLite) Schema
 -- Apply locally:  npx wrangler d1 execute goodburn-db --local --file=server/schema.sql
--- Apply remote:   npx wrangler d1 execute goodburn-db --remote --file=server/schema.sql
+-- Apply to a NEW remote database: npx wrangler d1 execute <database-name> --remote --file=server/schema.sql
+-- Existing production databases need server/migrations/0002_request_contract.sql instead.
 
 CREATE TABLE IF NOT EXISTS requests (
   id TEXT PRIMARY KEY,
@@ -67,4 +68,33 @@ CREATE TABLE IF NOT EXISTS bookmarks (
   bill_id TEXT NOT NULL,
   created_at INTEGER NOT NULL,
   PRIMARY KEY (address, bill_id)
+);
+
+CREATE TABLE IF NOT EXISTS admin_nonces (
+  nonce TEXT PRIMARY KEY,
+  expires_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS indexed_bills (
+  chain_id INTEGER NOT NULL,
+  bill_id TEXT NOT NULL,
+  payload_json TEXT NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (chain_id, bill_id)
+);
+
+CREATE TABLE IF NOT EXISTS indexed_activity (
+  chain_id INTEGER NOT NULL,
+  activity_key TEXT NOT NULL,
+  timestamp_num INTEGER NOT NULL,
+  payload_json TEXT NOT NULL,
+  PRIMARY KEY (chain_id, activity_key)
+);
+CREATE INDEX IF NOT EXISTS idx_indexed_activity_recent ON indexed_activity(chain_id, timestamp_num DESC);
+
+CREATE TABLE IF NOT EXISTS indexer_state (
+  chain_id INTEGER PRIMARY KEY,
+  last_block TEXT NOT NULL DEFAULT '0',
+  ready INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL
 );

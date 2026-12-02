@@ -28,6 +28,28 @@
     "ARC_MAINNET_RPC": "https://rpc.mainnet.arc.io",
     "BILLSWIPE_TESTNET_ADDRESS": "0x628132116771354caab1d2c4385150a1c66ce15b"
   },
+  // Cloudflare's branch previews do not inherit production resources.
+  // These bindings isolate test requests and uploads from the live D1/R2 data.
+  "previews": {
+    "vars": {
+      "ARC_TESTNET_RPC": "https://rpc.testnet.arc.io",
+      "ARC_MAINNET_RPC": "https://rpc.mainnet.arc.io",
+      "BILLSWIPE_TESTNET_ADDRESS": "0x628132116771354caab1d2c4385150a1c66ce15b"
+    },
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "goodburn-preview-db",
+        "database_id": "4f0385b5-51de-44b5-9f05-0da52b087329"
+      }
+    ],
+    "r2_buckets": [
+      {
+        "binding": "MEDIA",
+        "bucket_name": "goodburn-media-preview"
+      }
+    ]
+  },
   // 1. Create D1 Database (5 GB Free, no card needed):
   //    npx wrangler d1 create goodburn-db
   //    Then paste the database_id below.

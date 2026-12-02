@@ -13,3 +13,5 @@ This branch preserves the existing v2 testnet contract and its open bills. Exter
 7. Pay with a separate donor wallet. Confirm USDC reaches treasury on Arc, `/api/requests/{id}/pay` records the verified receipt, and the card disappears. After paying the external link manually, enter a receipt URL or reference in the admin board and select **Mark Paid & Verify**.
 
 The Worker never holds a deployer or admin private key. It fails closed when the v3 contract address or treasury is missing or mismatched. Production cannot be marked verified until steps 1–7 are observed on the live account.
+
+The `codex/backend-flow` branch Preview uses separate `goodburn-preview-db` and `goodburn-media-preview` resources. Initialize the new Preview D1 with `server/schema.sql` before testing Preview API routes; do not point its bindings at production data.
