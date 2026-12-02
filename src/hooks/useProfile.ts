@@ -74,7 +74,10 @@ export function useProfile(address: string | undefined, bills: Bill[], activity:
     return () => { cancelled = true }
   }, [normAddress])
 
-  const updateProfile = useCallback((patch: Partial<ProfileMetadata>) => {
+  const updateProfile = useCallback((
+    patch: Partial<ProfileMetadata>,
+    auth?: { signature?: string; issuedAt?: number },
+  ) => {
     if (!normAddress) return
     setMetadata(prev => {
       const updated = { ...prev, ...patch }
@@ -84,7 +87,11 @@ export function useProfile(address: string | undefined, bills: Bill[], activity:
       fetch('/api/profile', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ address: normAddress, ...updated }),
+        body: JSON.stringify({
+          address: normAddress,
+          ...updated,
+          ...(auth?.signature && auth?.issuedAt ? { signature: auth.signature, issuedAt: auth.issuedAt } : {}),
+        }),
       }).catch(() => { /* offline fallback */ })
       return updated
     })

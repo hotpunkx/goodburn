@@ -9,30 +9,65 @@
   background-size: 360px 360px;
 }
 
-.gb-discover-main::before {
-  content: '';
+.gb-discover-crowd {
   position: absolute;
   inset: auto 0 0;
-  height: clamp(110px, 14vw, 180px);
-  background-image: url('/goodburn/GOODBURN_Seafoam_Wake_4096.png');
-  background-repeat: repeat-x;
-  background-position: bottom center;
-  background-size: auto 100%;
-  opacity: 1;
+  height: clamp(220px, 30vw, 330px);
+  overflow: hidden;
+  opacity: 0.48;
+  mask-image: linear-gradient(to bottom, transparent, #000 45%);
   z-index: -1;
   pointer-events: none;
 }
 
-.gb-discover-main::after {
-  content: '';
+.gb-discover-crowd .pw {
   position: absolute;
-  bottom: 0;
   left: 0;
-  width: min(24vw, 320px);
-  aspect-ratio: 1.29;
-  background: url('/goodburn/yacht-donor-vignette.webp') no-repeat bottom left / contain;
-  z-index: -1;
-  pointer-events: none;
+}
+
+.gb-discover-crowd .pe,
+.gb-discover-crowd img {
+  width: 100%;
+  height: 100%;
+}
+
+.gb-discover-crowd .pe {
+  position: relative;
+  transform: translate(-50%, -50%);
+}
+
+.gb-discover-crowd .pw.is-leaving { z-index: 100 !important; }
+.gb-peep-laugh {
+  position: absolute;
+  top: 13%;
+  left: 64%;
+  padding: 3px 8px;
+  border: 1px solid #191611;
+  border-radius: 10px 10px 10px 2px;
+  background: #fff8ed;
+  color: #963915;
+  font: 800 13px/1.25 system-ui, sans-serif;
+}
+
+.gb-discover-crowd img {
+  display: block;
+  transition: filter 0.35s ease, transform 0.35s ease;
+}
+
+.gb-discover-crowd .pw:not(.is-leaving) img {
+  animation: discover-peep-idle 4s ease-in-out infinite;
+}
+.gb-discover-crowd .pw:nth-child(3n + 1) img { animation-delay: -1s; }
+.gb-discover-crowd .pw:nth-child(3n + 2) img { animation-delay: -2.5s; }
+
+@keyframes discover-peep-idle {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -2px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gb-discover-crowd img { transition: none; }
+  .gb-discover-crowd .pw:not(.is-leaving) img { animation: none; }
 }
 
 .gb-discover-stage {
@@ -65,17 +100,4 @@
   padding-top: 12px;
   margin-top: 12px;
   border-top: 1.5px dashed var(--gb-ink);
-}
-
-@media (max-width: 1120px) {
-  .gb-discover-main::after {
-    width: min(22vw, 230px);
-    opacity: 0.85;
-  }
-}
-
-@media (max-width: 920px) {
-  .gb-discover-main::after {
-    display: none;
-  }
 }

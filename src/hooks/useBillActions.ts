@@ -1,5 +1,6 @@
-import { useWriteContract, useWaitForTransactionReceipt, useAccount, useSwitchChain, useReadContract } from 'wagmi'
+import { useWriteContract, useWaitForTransactionReceipt, useAccount, useSwitchChain, useReadContract, usePublicClient } from 'wagmi'
 import { parseUnits, erc20Abi, maxUint256 } from 'viem'
+import { useState } from 'react'
 import {
   BILLSWIPE_ABI, getBillSwipeAddress, USDC_ADDRESS_BY_CHAIN,
   USDC_DECIMALS, ARC_TESTNET_ID, ARC_MAINNET_ID, isArcChain,
@@ -17,6 +18,7 @@ export function usePayBill() {
   const arcChainId = useArcChainId()
   const contractAddress = getBillSwipeAddress(arcChainId)
   const usdcAddress = USDC_ADDRESS_BY_CHAIN[arcChainId]
+  const publicClient = usePublicClient({ chainId: arcChainId })
 
   // Read current allowance — used to skip the approve step when pre-approved
   const { data: allowance, refetch: refetchAllowance } = useReadContract({
@@ -30,11 +32,32 @@ export function usePayBill() {
   // Separate hooks so approve hash doesn't overwrite pay hash
   const approve = useWriteContract()
   const pay     = useWriteContract()
-  const { isLoading: isConfirming, isSuccess } = useWaitForTransactionReceipt({ hash: pay.data })
+  const [isApprovalConfirming, setIsApprovalConfirming] = useState(false)
+  const { isLoading: isPaymentConfirming, data: payReceipt } = useWaitForTransactionReceipt({ hash: pay.data })
+  const isConfirming = isApprovalConfirming || isPaymentConfirming
+  const isSuccess = payReceipt?.status === 'success'
 
   const wrongChain  = !isArcChain(chainId)
   const isPending   = approve.isPending || pay.isPending
   const isApproved  = allowance !== undefined && allowance >= maxUint256 / 2n
+
+  async function approveIfNeeded(amountRaw: bigint) {
+    if (allowance && allowance >= amountRaw) return
+    if (!publicClient) throw new Error('Arc RPC is unavailable')
+    const approvalHash = await approve.writeContractAsync({
+      address: usdcAddress,
+      abi: erc20Abi,
+      functionName: 'approve',
+      args: [contractAddress, amountRaw],
+    })
+    setIsApprovalConfirming(true)
+    try {
+      const approvalReceipt = await publicClient.waitForTransactionReceipt({ hash: approvalHash })
+      if (approvalReceipt.status !== 'success') throw new Error('USDC approval transaction failed')
+    } finally {
+      setIsApprovalConfirming(false)
+    }
+  }
 
   async function payBill(billId: bigint, amountUSDC: string, txNote: string) {
     if (wrongChain) {
@@ -43,14 +66,7 @@ export function usePayBill() {
     }
     const amountRaw = parseUnits(amountUSDC, USDC_DECIMALS)
     // Only approve if current allowance is insufficient
-    if (!allowance || allowance < amountRaw) {
-      await approve.writeContractAsync({
-        address: usdcAddress,
-        abi: erc20Abi,
-        functionName: 'approve',
-        args: [contractAddress, amountRaw],
-      })
-    }
+    await approveIfNeeded(amountRaw)
     await pay.writeContractAsync({
       address: contractAddress,
       abi: BILLSWIPE_ABI,
@@ -65,14 +81,7 @@ export function usePayBill() {
       return
     }
     const amountRaw = parseUnits(amountUSDC, USDC_DECIMALS)
-    if (!allowance || allowance < amountRaw) {
-      await approve.writeContractAsync({
-        address: usdcAddress,
-        abi: erc20Abi,
-        functionName: 'approve',
-        args: [contractAddress, amountRaw],
-      })
-    }
+    await approveIfNeeded(amountRaw)
     await pay.writeContractAsync({
       address: contractAddress,
       abi: BILLSWIPE_ABI,
@@ -92,14 +101,7 @@ export function usePayBill() {
       return
     }
     const totalRaw = items.reduce((sum, item) => sum + item.remainingRaw, 0n)
-    if (!allowance || allowance < totalRaw) {
-      await approve.writeContractAsync({
-        address: usdcAddress,
-        abi: erc20Abi,
-        functionName: 'approve',
-        args: [contractAddress, totalRaw],
-      })
-    }
+    await approveIfNeeded(totalRaw)
     await pay.writeContractAsync({
       address: contractAddress,
       abi: BILLSWIPE_ABI,
@@ -136,7 +138,7 @@ export function usePayBill() {
 
   return {
     payBill, contribute, payBatch, payBatchFromVault, isPending, isConfirming, isSuccess, isApproved,
-    hash: pay.data, error: pay.error ?? approve.error, reset, wrongChain,
+    hash: pay.data, error: payReceipt?.status === 'reverted' ? new Error('Payment transaction reverted') : pay.error ?? approve.error, reset, wrongChain,
     allowance,
   }
 }
@@ -214,7 +216,8 @@ export function useCreateBill() {
   const arcChainId      = useArcChainId()
   const contractAddress = getBillSwipeAddress(arcChainId)
   const { writeContractAsync, isPending, data: hash, error, reset } = useWriteContract()
-  const { isLoading: isConfirming, isSuccess } = useWaitForTransactionReceipt({ hash })
+  const { isLoading: isConfirming, data: createReceipt } = useWaitForTransactionReceipt({ hash })
+  const isSuccess = createReceipt?.status === 'success'
 
   const wrongChain = !isArcChain(chainId)
 
@@ -230,7 +233,7 @@ export function useCreateBill() {
       return
     }
     const amountRaw = parseUnits(amountUSDC, USDC_DECIMALS)
-    await writeContractAsync({
+    return await writeContractAsync({
       address: contractAddress,
       abi: BILLSWIPE_ABI,
       functionName: 'createBill',
@@ -240,7 +243,7 @@ export function useCreateBill() {
     })
   }
 
-  return { createBill, isPending, isConfirming, isSuccess, hash, error, reset, wrongChain }
+  return { createBill, isPending, isConfirming, isSuccess, hash, error: createReceipt?.status === 'reverted' ? new Error('Bill creation transaction reverted') : error, reset, wrongChain }
 }
 
 export function usePassBill() {

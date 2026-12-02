@@ -68,80 +68,25 @@ export function WelcomeCover({ onComplete }: WelcomeCoverProps) {
         position: 'fixed',
         inset: 0,
         zIndex: 90,
-        background: '#f5edd9',
+        background: '#f5efe0',
         color: '#181715',
         overflowY: 'auto',
       }}
     >
-      {/* Desktop (sm+): Pixel-aligned 16:9 full-page stage */}
+      {/* Desktop (sm+): Full-bleed Notion B&W Richman Yacht Scene */}
       <div
         className="hidden sm:grid"
         style={{
-          position: 'absolute',
-          inset: 0,
+          position: 'relative',
+          minHeight: '100dvh',
           placeItems: 'center',
-          pointerEvents: 'none',
-        }}
-      >
-        <div
-          style={{
-            position: 'relative',
-            width: 'min(100vw, 177.78dvh)',
-            height: 'min(56.25vw, 100dvh)',
-            maxWidth: 1672,
-            maxHeight: 941,
-          }}
-        >
-          <video
-            src="/1127.mp4"
-            poster="/1128.png"
-            autoPlay
-            loop
-            muted
-            playsInline
-            preload="auto"
-            aria-label="GoodBurn animated yacht welcome scene"
-            style={{
-              position: 'absolute',
-              inset: 0,
-              width: '100%',
-              height: '100%',
-              objectFit: 'cover',
-              display: 'block',
-            }}
-          />
-          {/* Razor-sharp 1672x941 PNG overlay for the static left brand & headline */}
-          <img
-            src="/1128.png"
-            alt=""
-            aria-hidden="true"
-            style={{
-              position: 'absolute',
-              inset: 0,
-              width: '100%',
-              height: '100%',
-              objectFit: 'cover',
-              clipPath: 'inset(0 55% 0 0)',
-              display: 'block',
-            }}
-          />
-        </div>
-      </div>
-
-      {/* Mobile (< sm): Full-Screen Static Image Background */}
-      <div
-        className="block sm:hidden"
-        style={{
-          position: 'absolute',
-          inset: 0,
           overflow: 'hidden',
-          pointerEvents: 'none',
-          zIndex: 0,
         }}
       >
+        {/* Background illustration anchored on the right */}
         <img
-          src="/Goodburn_Welcome_1080x2340.png"
-          alt="GoodBurn - Feeling relaxed. Let me pay your bills."
+          src="/richman-welcome.jpg"
+          alt="Notion-style monochrome billionaire reclining on a yacht deck with his phone"
           loading="eager"
           decoding="async"
           style={{
@@ -150,82 +95,162 @@ export function WelcomeCover({ onComplete }: WelcomeCoverProps) {
             width: '100%',
             height: '100%',
             objectFit: 'cover',
-            objectPosition: 'center',
+            objectPosition: 'right center',
             display: 'block',
+            pointerEvents: 'none',
           }}
         />
-      </div>
 
-      {/* Mobile (< sm): Larger Centered Wordmark & Tickets Positioned Above the Ship */}
-      <div
-        className="block sm:hidden min-h-dvh"
-        style={{
-          position: 'relative',
-          zIndex: 2,
-        }}
-      >
-        {/* Top centered larger GOODBURN wordmark SVG in safe area */}
+        {/* Soft cream gradient fade on the left to guarantee crisp contrast */}
         <div
+          aria-hidden="true"
           style={{
             position: 'absolute',
-            top: 'calc(14px + env(safe-area-inset-top, 0px))',
-            left: 0,
-            right: 0,
+            inset: 0,
+            background:
+              'linear-gradient(90deg, #f5efe0 0%, #f5efe0 38%, rgba(245,239,224,0.82) 52%, rgba(245,239,224,0) 68%)',
+            pointerEvents: 'none',
+          }}
+        />
+
+        {/* Editorial Left Copy + Wordmark + Ticket Controls */}
+        <div
+          style={{
+            position: 'relative',
+            zIndex: 2,
+            width: '100%',
+            maxWidth: 1360,
+            height: '100%',
+            minHeight: '100dvh',
+            padding: 'clamp(28px, 4.5vh, 52px) clamp(24px, 5vw, 64px)',
             display: 'flex',
-            justifyContent: 'center',
-            padding: '0 16px',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
           }}
         >
+          <div>
+            <img
+              src="/goodburn-wordmark-primary.svg"
+              alt="GOODBURN"
+              style={{
+                height: 'clamp(36px, 4.6vh, 48px)',
+                width: 'auto',
+                display: 'block',
+              }}
+            />
+          </div>
+
+          <div style={{ maxWidth: 560, margin: 'auto 0' }}>
+            <h1
+              style={{
+                fontFamily: 'var(--serif, "Fraunces", Georgia, serif)',
+                fontSize: 'clamp(44px, 5.4vw, 76px)',
+                fontWeight: 700,
+                lineHeight: 1.02,
+                letterSpacing: '-0.03em',
+                color: '#181715',
+                margin: 0,
+              }}
+            >
+              Feeling relaxed.
+              <span
+                style={{
+                  display: 'block',
+                  color: '#ea6a32',
+                  fontStyle: 'italic',
+                  marginTop: 4,
+                }}
+              >
+                Let me pay your bills.
+              </span>
+            </h1>
+
+            <p
+              style={{
+                marginTop: 18,
+                fontSize: 'clamp(14px, 1.3vw, 17px)',
+                lineHeight: 1.55,
+                color: '#5a554c',
+                maxWidth: 440,
+              }}
+            >
+              One bored patron. Real overdue invoices. Instant USDC settlement on Arc Blockchain with zero custody.
+            </p>
+          </div>
+
+          <div style={{ maxWidth: 560, width: '100%' }}>
+            {ticketButtons}
+          </div>
+        </div>
+      </div>
+
+      {/* Mobile (< sm): Unified Notion B&W Yacht Welcome */}
+      <div
+        className="flex sm:hidden flex-col justify-between min-h-dvh"
+        style={{
+          position: 'relative',
+          padding: 'calc(18px + env(safe-area-inset-top, 0px)) 16px calc(20px + env(safe-area-inset-bottom, 0px))',
+          gap: 18,
+        }}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: 14 }}>
           <img
             src="/goodburn-wordmark-primary.svg"
             alt="GOODBURN"
             style={{
-              height: 'clamp(42px, 5.8dvh, 52px)',
+              height: 'clamp(36px, 5dvh, 44px)',
               width: 'auto',
               display: 'block',
             }}
           />
+
+          <h1
+            style={{
+              fontFamily: 'var(--serif, "Fraunces", Georgia, serif)',
+              fontSize: 'clamp(32px, 8.5vw, 42px)',
+              fontWeight: 700,
+              lineHeight: 1.05,
+              letterSpacing: '-0.03em',
+              color: '#181715',
+              margin: 0,
+            }}
+          >
+            Feeling relaxed.
+            <span style={{ display: 'block', color: '#ea6a32', fontStyle: 'italic', marginTop: 2 }}>
+              Let me pay your bills.
+            </span>
+          </h1>
         </div>
 
-        {/* Ticket Actions positioned in the open cream sky directly above the seagull & ship */}
-        <div
-          style={{
-            position: 'absolute',
-            top: '27%',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            width: 'calc(100% - 28px)',
-            maxWidth: 400,
-          }}
-        >
+        <div style={{ width: '100%', maxWidth: 400, margin: '0 auto' }}>
           {ticketButtons}
         </div>
-      </div>
 
-      {/* Desktop Bottom Role Controls */}
-      <div
-        className="hidden sm:flex"
-        style={{
-          position: 'relative',
-          zIndex: 2,
-          height: '100%',
-          flexDirection: 'column',
-          justifyContent: 'flex-end',
-          padding: '16px clamp(16px, 4vw, 48px) calc(28px + env(safe-area-inset-bottom, 0px))',
-          pointerEvents: 'none',
-        }}
-      >
         <div
           style={{
-            maxWidth: 580,
             width: '100%',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'flex-start',
-            pointerEvents: 'auto',
+            maxWidth: 400,
+            margin: '0 auto',
+            borderRadius: 16,
+            border: '2px solid #181715',
+            boxShadow: '4px 4px 0 #181715',
+            overflow: 'hidden',
+            background: '#f5efe0',
           }}
         >
-          {ticketButtons}
+          <img
+            src="/richman-welcome.jpg"
+            alt="Notion-style monochrome billionaire on yacht deck"
+            loading="eager"
+            decoding="async"
+            style={{
+              width: '100%',
+              aspectRatio: '16 / 10',
+              objectFit: 'cover',
+              objectPosition: '88% center',
+              display: 'block',
+            }}
+          />
         </div>
       </div>
     </div>

@@ -1,6 +1,7 @@
 import { Users } from 'lucide-react'
 import type { Bill, Category, Tab } from '../types'
 import { CATEGORIES } from '../types'
+import { isDonorEligible } from '../donorEligibility'
 
 const CATEGORY_CARDS: { category: Category; subtitle: string; image: string }[] = [
   {
@@ -32,11 +33,11 @@ interface ExploreTabProps {
 }
 
 export function ExploreTab({ bills, onSelectCategory, onNavigate }: ExploreTabProps) {
-  const openBills = (bills ?? []).filter(b => b && b.status === 'Open')
+  const openBills = (bills ?? []).filter(isDonorEligible)
 
   function countFor(cat: Category): number {
     const n = openBills.filter(b => b.category === cat).length
-    return n > 0 ? n : (cat === 'Medical' ? 2 : 1)
+    return n
   }
 
   return (
@@ -120,7 +121,7 @@ export function ExploreTab({ bills, onSelectCategory, onNavigate }: ExploreTabPr
         }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
             <div>
-              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--gold2)' }}>Arc L1 Direct</div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--gold2)' }}>Arc Blockchain Direct</div>
               <div style={{ font: '700 24px/1.15 var(--sans)', color: '#ffffff', letterSpacing: '-0.02em', marginTop: 2 }}>
                 Philanthropic Deck
               </div>

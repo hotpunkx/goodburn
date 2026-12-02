@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { formatUnits, parseUnits } from 'viem'
 import type { Bill } from '../types'
@@ -7,6 +7,7 @@ import { usePayBill } from '../hooks/useBillActions'
 import { usePreApprove } from '../hooks/usePreApprove'
 import { useUSDCBalance } from '../hooks/useUSDCBalance'
 import { useAccount } from 'wagmi'
+import { recordPaidRequest } from '../request-link'
 
 const spring  = { type: 'spring' as const, stiffness: 380, damping: 38 }
 const GOLD    = 'linear-gradient(140deg, #d4af37, #b88f32)'
@@ -28,30 +29,37 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
   const { payBill, contribute, isPending, isConfirming, isSuccess, hash, error, reset, isApproved } = usePayBill()
   const preApprove = usePreApprove()
   const syncedHashRef = useRef<string | null>(null)
+  const [recordState, setRecordState] = useState<'idle' | 'syncing' | 'synced' | 'error'>('idle')
+  const [recordError, setRecordError] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
 
   const remaining  = bill ? bill.amount - bill.funded : 0n
   const remDisplay = parseFloat(formatUnits(remaining, USDC_DECIMALS)).toLocaleString('en-US', { minimumFractionDigits: 2 })
   const fullAmt    = parseFloat(formatUnits(remaining, USDC_DECIMALS)).toFixed(6)
 
-  useEffect(() => {
-    if (!isSuccess || !bill || !address) return
-    const syncKey = hash || `${bill.id.toString()}-${mode}`
-    if (syncedHashRef.current === syncKey) return
-    syncedHashRef.current = syncKey
-
+  const syncPaymentRecord = useCallback(async () => {
+    if (!bill || !address || !hash) return
     const targetId = bill.requestId ?? bill.id.toString()
     const paidAmount = mode === 'full' ? fullAmt : (partialAmt || fullAmt)
-    fetch(`/api/requests/${encodeURIComponent(targetId)}/pay`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        paidBy: address,
-        amountUsdc: paidAmount,
-        txHash: hash,
-        fullPay: mode === 'full',
-      }),
-    }).catch(() => { /* non-blocking */ })
-  }, [isSuccess, bill, address, hash, mode, fullAmt, partialAmt])
+    setRecordState('syncing')
+    setRecordError(null)
+    try {
+      await recordPaidRequest({
+        requestId: targetId, paidBy: address, amountUsdc: paidAmount,
+        txHash: hash, fullPay: mode === 'full',
+      })
+      setRecordState('synced')
+    } catch (caught) {
+      setRecordError(caught instanceof Error ? caught.message : 'Payment record could not be synced')
+      setRecordState('error')
+    }
+  }, [bill, address, hash, mode, fullAmt, partialAmt])
+
+  useEffect(() => {
+    if (!isSuccess || !hash || syncedHashRef.current === hash) return
+    syncedHashRef.current = hash
+    void syncPaymentRecord()
+  }, [isSuccess, hash, syncPaymentRecord])
   const partialAmountBigInt = (() => {
     if (!partialAmt) return 0n
     try { return parseUnits(partialAmt, USDC_DECIMALS) } catch { return 0n }
@@ -68,6 +76,7 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
 
   async function handlePay() {
     if (!bill) return
+    setActionError(null)
     try {
       if (mode === 'full') {
         await payBill(bill.id, fullAmt, txNote)
@@ -75,10 +84,13 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
         if (!partialAmt || parseFloat(partialAmt) <= 0) return
         await contribute(bill.id, partialAmt, txNote)
       }
-    } catch { /* errors shown via hook */ }
+    } catch (caught) {
+      setActionError(caught instanceof Error ? caught.message : 'Payment could not be submitted')
+    }
   }
 
   function handleClose() {
+    if (recordState === 'syncing') return
     if (isSuccess) onSuccess()
     reset()
     setTxNote(''); setPartialAmt(''); setMode('full')
@@ -136,7 +148,17 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
                   {hash && (
                     <a href={txUrl(hash)} target="_blank" rel="noreferrer" style={{ color: 'var(--gold)', fontSize: 13, fontWeight: 600 }}>View on explorer ↗</a>
                   )}
+                  {recordState === 'syncing' && <p style={{ color: 'var(--mute)', fontSize: 13 }}>Syncing payment record…</p>}
+                  {recordState === 'error' && (
+                    <div role="alert" style={{ color: 'var(--danger)', fontSize: 13 }}>
+                      <p>Payment confirmed on Arc, but its app record did not sync: {recordError}</p>
+                      <button type="button" onClick={() => { void syncPaymentRecord() }} style={{ marginTop: 8, textDecoration: 'underline', color: 'inherit' }}>
+                        Retry record sync (no wallet payment)
+                      </button>
+                    </div>
+                  )}
                   <button onClick={handleClose}
+                    disabled={recordState === 'syncing'}
                     style={{ marginTop: 8, width: '100%', background: GOLD, color: '#17130e', border: 0, borderRadius: 16, padding: '15px 0', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>
                     Done
                   </button>
@@ -211,6 +233,7 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
                       {error.message.includes('User rejected') ? 'Transaction cancelled.' : 'Transaction failed. Please try again.'}
                     </p>
                   )}
+                  {actionError && <p role="alert" style={{ fontSize: 13, textAlign: 'center', color: 'var(--danger)', marginBottom: 12 }}>{actionError}</p>}
 
                   {/* Payout destination */}
                   {bill.payoutAddress && bill.payoutAddress !== '0x0000000000000000000000000000000000000000' && (

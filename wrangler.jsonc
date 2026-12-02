@@ -1,6 +1,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "goodburn",
+  "workers_dev": true,
+  "preview_urls": false,
   "main": "workers/api.ts",
   "compatibility_date": "2026-11-28",
   "observability": {
@@ -9,9 +11,22 @@
       "enabled": true
     }
   },
+  // Serve the built React + Vite SPA from ./dist with Workers Static Assets,
+  // routing /api/* through workers/api.ts first.
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  // Keep D1 on-chain bill/activity cache synchronized in production.
+  "triggers": {
+    "crons": ["*/2 * * * *"]
+  },
   "vars": {
     "ARC_TESTNET_RPC": "https://rpc.testnet.arc.io",
-    "ARC_MAINNET_RPC": "https://rpc.mainnet.arc.io"
+    "ARC_MAINNET_RPC": "https://rpc.mainnet.arc.io",
+    "BILLSWIPE_TESTNET_ADDRESS": "0x628132116771354caab1d2c4385150a1c66ce15b"
   },
   // 1. Create D1 Database (5 GB Free, no card needed):
   //    npx wrangler d1 create goodburn-db

@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS requests (
   contact_email TEXT,
   funds_use TEXT,
   urgent INTEGER NOT NULL DEFAULT 0,
-  status TEXT NOT NULL DEFAULT 'open',
+  status TEXT NOT NULL DEFAULT 'Open',
   fulfillment_status TEXT NOT NULL DEFAULT 'awaiting_donor',
   verification_status TEXT NOT NULL DEFAULT 'pending_review',
   paid_by TEXT,
@@ -42,6 +42,7 @@ CREATE INDEX IF NOT EXISTS idx_requests_chain_status ON requests(chain_id, statu
 CREATE INDEX IF NOT EXISTS idx_requests_fulfillment ON requests(chain_id, fulfillment_status, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_requests_requester ON requests(requester_address);
 CREATE INDEX IF NOT EXISTS idx_requests_onchain_id ON requests(chain_id, onchain_bill_id);
+CREATE INDEX IF NOT EXISTS idx_requests_donor_tx ON requests(donor_tx_hash);
 
 CREATE TABLE IF NOT EXISTS media_objects (
   key TEXT PRIMARY KEY,
@@ -65,4 +66,34 @@ CREATE TABLE IF NOT EXISTS bookmarks (
   bill_id TEXT NOT NULL,
   created_at INTEGER NOT NULL,
   PRIMARY KEY (address, bill_id)
+);
+
+CREATE TABLE IF NOT EXISTS admin_nonces (
+  nonce TEXT PRIMARY KEY,
+  expires_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS indexed_bills (
+  chain_id INTEGER NOT NULL,
+  bill_id TEXT NOT NULL,
+  payload_json TEXT NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (chain_id, bill_id)
+);
+
+CREATE TABLE IF NOT EXISTS indexed_activity (
+  chain_id INTEGER NOT NULL,
+  activity_key TEXT NOT NULL,
+  timestamp_num INTEGER NOT NULL,
+  payload_json TEXT NOT NULL,
+  PRIMARY KEY (chain_id, activity_key)
+);
+
+CREATE INDEX IF NOT EXISTS idx_indexed_activity_chain_ts ON indexed_activity(chain_id, timestamp_num DESC);
+
+CREATE TABLE IF NOT EXISTS indexer_state (
+  chain_id INTEGER PRIMARY KEY,
+  last_block TEXT NOT NULL,
+  ready INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL
 );

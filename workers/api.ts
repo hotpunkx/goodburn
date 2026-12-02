@@ -1,14 +1,124 @@
 /**
  * GoodBurn / BillSwipe — Production Cloudflare Worker API
- * Uses Cloudflare D1 (SQLite, 5 GB Free) + Cloudflare R2 (10 GB Free, Zero Egress)
+ * Uses Cloudflare D1 (SQLite), Cloudflare R2 (Media), Workers Static Assets (SPA),
+ * and Cron Triggers for on-chain indexing.
  * Types are generated in worker-configuration.d.ts via `npx wrangler types`.
  */
+
+import { createPublicClient, formatUnits, http, parseAbi, parseAbiItem, parseUnits, verifyMessage } from 'viem'
+import {
+  DEFAULT_TESTNET_CONTRACT,
+  fetchTxReceipt,
+  verifyCreatedReceiptLogs,
+  verifyPaymentReceiptLogs,
+  verifyProfileSignature,
+} from '../server/onchainVerify'
 
 type WorkerEnv = Env & {
   MEDIA_PUBLIC_BASE_URL?: string
   ADMIN_SECRET?: string
   ADMIN_JWT_SECRET?: string
   ADMIN_WALLETS?: string
+  ALLOWED_ORIGIN?: string
+  BILLSWIPE_MAINNET_ADDRESS?: string
+  VITE_BILLSWIPE_MAINNET_ADDRESS?: string
+  CIRCLE_API_KEY?: string
+  VITE_ONRAMP_WIDGET_BASE_URL?: string
+  RESEND_API_KEY?: string
+  CIRCLE_WEBHOOK_SECRET?: string
+  ALLOW_UNSIGNED_PROFILE?: string
+}
+
+const ARC_TESTNET_ID = 5042002
+const ARC_MAINNET_ID = 5042
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024 // 5 MB
+const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif'])
+
+const CONTRACT_READ_ABI = parseAbi([
+  'function billCount() view returns (uint256)',
+  'function getBill(uint256 id) view returns ((uint256 id, address requester, address payoutAddress, uint256 amount, uint256 funded, string metadataURI, uint256 deadline, uint8 status, address paidBy, uint256 paidAt, string txNote))',
+])
+const PAID_EVENT_ABI = parseAbiItem(
+  'event BillPaid(uint256 indexed id, address indexed payer, address indexed requester, uint256 amount, string txNote, uint256 timestamp)',
+)
+const STATUS_MAP = ['Open', 'Paid', 'Cancelled', 'Expired'] as const
+
+interface RequestRow {
+  id: string
+  chain_id: number
+  onchain_bill_id: string | null
+  tx_hash: string | null
+  requester_address: string
+  payout_address: string
+  payout_mode: 'direct' | 'external'
+  external_url: string | null
+  title: string
+  pitch: string
+  category: string
+  amount_usdc: string
+  funded_usdc: string
+  deadline: number
+  image_key: string | null
+  image_url: string | null
+  applicant_type: string | null
+  organization: string | null
+  contact_email?: string | null
+  funds_use: string | null
+  urgent: number
+  status: string
+  fulfillment_status: string
+  verification_status: string
+  paid_by: string | null
+  donor_tx_hash: string | null
+  paid_at: number | null
+  fulfillment_proof: string | null
+  admin_note?: string | null
+  verified_by?: string | null
+  verified_at?: number | null
+  created_at: number
+  updated_at?: number
+}
+
+function mapRequestRow(r: RequestRow, includeAdminFields = false) {
+  const base = {
+    id: r.id,
+    chainId: r.chain_id,
+    onchainBillId: r.onchain_bill_id,
+    txHash: r.tx_hash,
+    requesterAddress: r.requester_address,
+    payoutAddress: r.payout_address,
+    payoutMode: r.payout_mode,
+    externalUrl: r.external_url,
+    title: r.title,
+    pitch: r.pitch,
+    category: r.category,
+    amountUsdc: r.amount_usdc,
+    fundedUsdc: r.funded_usdc,
+    deadline: r.deadline,
+    imageKey: r.image_key,
+    imageUrl: r.image_url,
+    applicantType: r.applicant_type || 'Individual',
+    organization: r.organization,
+    fundsUse: r.funds_use,
+    urgent: Boolean(r.urgent),
+    status: r.status,
+    fulfillmentStatus: r.fulfillment_status,
+    verificationStatus: r.verification_status,
+    paidBy: r.paid_by,
+    donorTxHash: r.donor_tx_hash,
+    paidAt: r.paid_at,
+    fulfillmentProof: r.fulfillment_proof,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at ?? r.created_at,
+  }
+  if (!includeAdminFields) return base
+  return {
+    ...base,
+    contactEmail: r.contact_email ?? null,
+    adminNote: r.admin_note ?? null,
+    verifiedBy: r.verified_by ?? null,
+    verifiedAt: r.verified_at ?? null,
+  }
 }
 
 async function hmacSha256Base64Url(secret: string, data: string): Promise<string> {
@@ -46,9 +156,6 @@ async function verifyWorkerAdminToken(secret: string, token: string): Promise<st
   }
 }
 
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024 // 5 MB
-const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif'])
-
 function isSafeHttpUrl(raw: unknown, allowRelativeMedia = false): boolean {
   if (raw == null || raw === '') return true
   const s = String(raw).trim()
@@ -61,6 +168,10 @@ function isSafeHttpUrl(raw: unknown, allowRelativeMedia = false): boolean {
   } catch {
     return false
   }
+}
+
+function escapeHtml(s: string): string {
+  return s.replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]!))
 }
 
 async function timingSafeEqualStr(a: string, b: string): Promise<boolean> {
@@ -76,33 +187,74 @@ async function timingSafeEqualStr(a: string, b: string): Promise<boolean> {
   return diff === 0
 }
 
-async function verifyTxReceiptSucceeded(rpcUrl: string, txHash: string): Promise<boolean> {
-  if (!/^0x[0-9a-fA-F]{64}$/.test(txHash)) return false
-  try {
-    const res = await fetch(rpcUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_getTransactionReceipt', params: [txHash] }),
-    })
-    if (!res.ok) return false
-    const data = (await res.json()) as { result?: { status?: string } | null }
-    return data.result?.status === '0x1'
-  } catch {
-    return false
+function resolveCorsHeaders(request: Request, env: WorkerEnv, isAdminRoute: boolean): Record<string, string> {
+  const reqOrigin = request.headers.get('Origin') || ''
+  const allowedList = (env.ALLOWED_ORIGIN || '')
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean)
+
+  if (isAdminRoute) {
+    const reqUrl = new URL(request.url)
+    const sameOrigin = reqOrigin && reqOrigin === reqUrl.origin
+    const explicitlyAllowed = reqOrigin && allowedList.includes(reqOrigin)
+    if (!sameOrigin && !explicitlyAllowed) {
+      return {
+        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+        'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+        Vary: 'Origin',
+      }
+    }
+    return {
+      'Access-Control-Allow-Origin': reqOrigin,
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+      Vary: 'Origin',
+    }
+  }
+
+  const originHeader =
+    allowedList.length > 0
+      ? (allowedList.includes(reqOrigin) ? reqOrigin : allowedList[0])
+      : '*'
+
+  return {
+    'Access-Control-Allow-Origin': originHeader,
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    ...(allowedList.length > 0 ? { Vary: 'Origin' } : {}),
   }
 }
 
-const CORS_HEADERS: Record<string, string> = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-}
-
-function json(data: unknown, status = 200): Response {
+function jsonResponse(
+  data: unknown,
+  status: number,
+  corsHeaders: Record<string, string>,
+): Response {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { 'Content-Type': 'application/json', ...CORS_HEADERS },
+    headers: { 'Content-Type': 'application/json', ...corsHeaders },
   })
+}
+
+async function readJsonBody<T>(request: Request): Promise<{ ok: true; data: T } | { ok: false }> {
+  try {
+    const data = (await request.json()) as T
+    return { ok: true, data }
+  } catch {
+    return { ok: false }
+  }
+}
+
+function resolveChainConfig(env: WorkerEnv, chainId: number) {
+  const isMainnet = chainId === ARC_MAINNET_ID
+  const rpcUrl = isMainnet
+    ? (env.ARC_MAINNET_RPC || 'https://rpc.mainnet.arc.io')
+    : (env.ARC_TESTNET_RPC || 'https://rpc.testnet.arc.io')
+  const contractAddress = isMainnet
+    ? (env.BILLSWIPE_MAINNET_ADDRESS || env.VITE_BILLSWIPE_MAINNET_ADDRESS || '')
+    : (env.BILLSWIPE_TESTNET_ADDRESS || env.VITE_BILLSWIPE_ADDRESS || DEFAULT_TESTNET_CONTRACT)
+  return { rpcUrl, contractAddress }
 }
 
 function scorePitch(pitch: string): { score: number; verdict: string; tips: string[] } {
@@ -120,23 +272,186 @@ function scorePitch(pitch: string): { score: number; verdict: string; tips: stri
   return { score, verdict, tips }
 }
 
-export default {
-  async fetch(request: Request, env: WorkerEnv): Promise<Response> {
-    if (request.method === 'OPTIONS') {
-      return new Response(null, { status: 204, headers: CORS_HEADERS })
+async function fetchMetadataSafe(uri: string): Promise<{ title?: string; pitch?: string; category?: string; imageUrl?: string }> {
+  if (!uri || uri.startsWith('\x00')) return {}
+  try {
+    const resolved = uri.startsWith('ipfs://') ? `https://ipfs.io/ipfs/${uri.slice(7)}` : uri
+    if (!isSafeHttpUrl(resolved, true)) return {}
+    const res = await fetch(resolved, { signal: AbortSignal.timeout(3500) })
+    if (!res.ok) return {}
+    const j = (await res.json()) as { title?: string; pitch?: string; category?: string; imageUrl?: string }
+    return {
+      title: j.title,
+      pitch: j.pitch,
+      category: j.category,
+      imageUrl: isSafeHttpUrl(j.imageUrl, true) ? j.imageUrl : undefined,
     }
+  } catch {
+    return {}
+  }
+}
 
+async function syncChainToD1(env: WorkerEnv, chainId: number): Promise<void> {
+  const { rpcUrl, contractAddress } = resolveChainConfig(env, chainId)
+  if (!contractAddress || !/^0x[0-9a-fA-F]{40}$/.test(contractAddress)) {
+    await env.DB.prepare(
+      `INSERT INTO indexer_state (chain_id, last_block, ready, updated_at) VALUES (?, '0', 1, ?)
+       ON CONFLICT(chain_id) DO UPDATE SET ready = 1, updated_at = excluded.updated_at`,
+    ).bind(chainId, Date.now()).run()
+    return
+  }
+
+  const client = createPublicClient({ transport: http(rpcUrl) })
+  const countBig = await client.readContract({
+    address: contractAddress as `0x${string}`,
+    abi: CONTRACT_READ_ABI,
+    functionName: 'billCount',
+  })
+  const count = Number(countBig)
+  const startId = Math.max(1, count - 49)
+
+  for (let id = count; id >= startId; id--) {
+    try {
+      const r = await client.readContract({
+        address: contractAddress as `0x${string}`,
+        abi: CONTRACT_READ_ABI,
+        functionName: 'getBill',
+        args: [BigInt(id)],
+      })
+      const meta = await fetchMetadataSafe(r.metadataURI)
+      const payload = {
+        id: r.id.toString(),
+        requester: r.requester.toLowerCase(),
+        payoutAddress: (r.payoutAddress || r.requester).toLowerCase(),
+        amount: r.amount.toString(),
+        funded: r.funded.toString(),
+        metadataURI: r.metadataURI,
+        deadline: r.deadline.toString(),
+        status: STATUS_MAP[r.status] ?? 'Open',
+        paidBy: r.paidBy.toLowerCase(),
+        paidAt: r.paidAt.toString(),
+        txNote: r.txNote,
+        title: meta.title,
+        pitch: meta.pitch,
+        category: meta.category,
+        imageUrl: meta.imageUrl,
+        chainId,
+      }
+      await env.DB.prepare(
+        `INSERT INTO indexed_bills (chain_id, bill_id, payload_json, updated_at) VALUES (?, ?, ?, ?)
+         ON CONFLICT(chain_id, bill_id) DO UPDATE SET payload_json = excluded.payload_json, updated_at = excluded.updated_at`,
+      ).bind(chainId, payload.id, JSON.stringify(payload), Date.now()).run()
+    } catch {
+      // skip individual failing bill read
+    }
+  }
+
+  try {
+    const head = await client.getBlockNumber()
+    const fromBlock = head > 15_000n ? head - 15_000n : 0n
+    const logs = await client.getLogs({
+      address: contractAddress as `0x${string}`,
+      event: PAID_EVENT_ABI,
+      fromBlock,
+      toBlock: head,
+    })
+    for (const log of logs) {
+      const key = `${log.transactionHash ?? ''}:${log.logIndex ?? 0}`
+      const payload = {
+        billId: log.args.id?.toString() ?? '0',
+        payer: log.args.payer?.toLowerCase() ?? '',
+        requester: log.args.requester?.toLowerCase() ?? '',
+        amount: log.args.amount?.toString() ?? '0',
+        txNote: log.args.txNote ?? '',
+        timestamp: log.args.timestamp?.toString() ?? '0',
+        txHash: log.transactionHash ?? '',
+        chainId,
+      }
+      const tsNum = Number(log.args.timestamp ?? 0n)
+      await env.DB.prepare(
+        `INSERT INTO indexed_activity (chain_id, activity_key, timestamp_num, payload_json) VALUES (?, ?, ?, ?)
+         ON CONFLICT(chain_id, activity_key) DO NOTHING`,
+      ).bind(chainId, key, tsNum, JSON.stringify(payload)).run()
+    }
+    await env.DB.prepare(
+      `INSERT INTO indexer_state (chain_id, last_block, ready, updated_at) VALUES (?, ?, 1, ?)
+       ON CONFLICT(chain_id) DO UPDATE SET last_block = excluded.last_block, ready = 1, updated_at = excluded.updated_at`,
+    ).bind(chainId, head.toString(), Date.now()).run()
+  } catch {
+    await env.DB.prepare(
+      `INSERT INTO indexer_state (chain_id, last_block, ready, updated_at) VALUES (?, '0', 1, ?)
+       ON CONFLICT(chain_id) DO UPDATE SET ready = 1, updated_at = excluded.updated_at`,
+    ).bind(chainId, Date.now()).run()
+  }
+}
+
+export default {
+  async fetch(request: Request, env: WorkerEnv, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url)
     const path = url.pathname
+    const isAdminRoute = path.startsWith('/api/admin/')
+    const cors = resolveCorsHeaders(request, env, isAdminRoute)
+    const json = (data: unknown, status = 200) => jsonResponse(data, status, cors)
+
+    if (request.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: cors })
+    }
+
+    // Delegate non-API traffic directly to Workers Static Assets if bound
+    if (!path.startsWith('/api/')) {
+      if (env.ASSETS) return env.ASSETS.fetch(request)
+      return json({ error: 'Not found' }, 404)
+    }
 
     try {
-      // Health
+      // Health & Readiness
       if (path === '/api/health' && request.method === 'GET') {
         return json({ ok: true, runtime: 'cloudflare-worker', ts: Date.now() })
       }
 
+      if (path === '/api/ready' && request.method === 'GET') {
+        const chainId = Number(url.searchParams.get('chainId') || ARC_TESTNET_ID)
+        const state = await env.DB.prepare('SELECT ready FROM indexer_state WHERE chain_id = ?')
+          .bind(chainId).first<{ ready: number }>()
+        return json({ ready: Boolean(state?.ready), chainId })
+      }
+
+      // Indexed Bills & Activity (cached in D1, synced via Cron or on-demand)
+      if (path === '/api/bills' && request.method === 'GET') {
+        const chainId = Number(url.searchParams.get('chainId') || ARC_TESTNET_ID)
+        const state = await env.DB.prepare('SELECT updated_at FROM indexer_state WHERE chain_id = ?')
+          .bind(chainId).first<{ updated_at: number }>()
+        if (!state) {
+          await syncChainToD1(env, chainId).catch(() => {})
+        } else if (Date.now() - state.updated_at > 60_000) {
+          ctx.waitUntil(syncChainToD1(env, chainId).catch(() => {}))
+        }
+        const rows = await env.DB.prepare(
+          'SELECT payload_json FROM indexed_bills WHERE chain_id = ? ORDER BY CAST(bill_id AS INTEGER) DESC LIMIT 100',
+        ).bind(chainId).all<{ payload_json: string }>()
+        return json(rows.results.map(r => JSON.parse(r.payload_json)))
+      }
+
+      if (path === '/api/activity' && request.method === 'GET') {
+        const chainId = Number(url.searchParams.get('chainId') || ARC_TESTNET_ID)
+        const rows = await env.DB.prepare(
+          'SELECT payload_json FROM indexed_activity WHERE chain_id = ? ORDER BY timestamp_num DESC LIMIT 100',
+        ).bind(chainId).all<{ payload_json: string }>()
+        return json(rows.results.map(r => JSON.parse(r.payload_json)))
+      }
+
+      if (path === '/api/refresh' && request.method === 'POST') {
+        const chainId = Number(url.searchParams.get('chainId') || ARC_TESTNET_ID)
+        await syncChainToD1(env, chainId)
+        return json({ ok: true, chainId })
+      }
+
       // Media Upload -> R2
       if (path === '/api/media/upload' && request.method === 'POST') {
+        const contentLen = Number(request.headers.get('Content-Length') || 0)
+        if (contentLen > MAX_IMAGE_BYTES * 1.4) {
+          return json({ error: 'Payload exceeds 5 MB upload limit' }, 413)
+        }
         const contentType = request.headers.get('Content-Type') || ''
         let bytes: ArrayBuffer
         let mime = 'image/webp'
@@ -150,9 +465,10 @@ export default {
           mime = file.type || 'image/webp'
           bytes = await file.arrayBuffer()
         } else {
-          const body = await request.json() as { dataUrl?: string; uploader?: string }
-          uploader = (body.uploader || '').toLowerCase()
-          const match = body.dataUrl?.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/)
+          const parsed = await readJsonBody<{ dataUrl?: string; uploader?: string }>(request)
+          if (!parsed.ok) return json({ error: 'Invalid JSON body' }, 400)
+          uploader = (parsed.data.uploader || '').toLowerCase()
+          const match = parsed.data.dataUrl?.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/)
           if (!match) return json({ error: 'Invalid image dataUrl' }, 400)
           mime = match[1]
           const bin = atob(match[2])
@@ -173,7 +489,7 @@ export default {
 
         await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: mime } })
         await env.DB.prepare(
-          'INSERT INTO media_objects (key, content_type, size_bytes, uploader_address, created_at) VALUES (?, ?, ?, ?, ?)'
+          'INSERT INTO media_objects (key, content_type, size_bytes, uploader_address, created_at) VALUES (?, ?, ?, ?, ?)',
         ).bind(key, mime, bytes.byteLength, uploader, Date.now()).run()
 
         const publicUrl = env.MEDIA_PUBLIC_BASE_URL
@@ -186,7 +502,9 @@ export default {
       // Media Serve <- R2
       if (path.startsWith('/api/media/') && request.method === 'GET') {
         const key = path.slice('/api/media/'.length)
-        if (!key || key.includes('..')) return json({ error: 'Invalid key' }, 400)
+        if (!key || key.includes('..') || key.includes('/') || key.includes('\\')) {
+          return json({ error: 'Invalid key' }, 400)
+        }
         const obj = await env.MEDIA.get(key)
         if (!obj) return json({ error: 'Not found' }, 404)
         return new Response(obj.body, {
@@ -195,14 +513,16 @@ export default {
             'X-Content-Type-Options': 'nosniff',
             'Content-Security-Policy': "default-src 'none'; sandbox",
             'Cache-Control': 'public, max-age=31536000, immutable',
-            ...CORS_HEADERS,
+            ...cors,
           },
         })
       }
 
       // Create Request -> D1
       if (path === '/api/requests' && request.method === 'POST') {
-        const body = await request.json() as Record<string, unknown>
+        const parsed = await readJsonBody<Record<string, unknown>>(request)
+        if (!parsed.ok) return json({ error: 'Invalid JSON body' }, 400)
+        const body = parsed.data
         const title = String(body.title || '').trim()
         const pitch = String(body.pitch || '').trim()
         const category = String(body.category || 'Other').trim()
@@ -221,7 +541,7 @@ export default {
         }
         if (!isSafeHttpUrl(body.externalUrl)) return json({ error: 'Invalid externalUrl scheme (http/https only)' }, 400)
         if (!isSafeHttpUrl(body.imageUrl, true)) return json({ error: 'Invalid imageUrl scheme' }, 400)
-        const chainIdNum = Number(body.chainId || 5042002)
+        const chainIdNum = Number(body.chainId || ARC_TESTNET_ID)
         const deadlineNum = Number(body.deadline || Math.floor(Date.now() / 1000) + 30 * 86400)
         if (!Number.isFinite(chainIdNum) || !Number.isFinite(deadlineNum)) return json({ error: 'Invalid chainId or deadline' }, 400)
 
@@ -233,12 +553,12 @@ export default {
             payout_mode, external_url, title, pitch, category, amount_usdc, funded_usdc, deadline,
             image_key, image_url, applicant_type, organization, contact_email, funds_use,
             urgent, status, fulfillment_status, verification_status, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '0', ?, ?, ?, ?, ?, ?, ?, ?, 'Open', 'awaiting_donor', 'pending_review', ?, ?)`
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '0', ?, ?, ?, ?, ?, ?, ?, ?, 'Open', 'awaiting_donor', 'pending_review', ?, ?)`,
         ).bind(
           id,
-          Number(body.chainId || 5042002),
-          body.onchainBillId ? String(body.onchainBillId) : null,
-          body.txHash ? String(body.txHash) : null,
+          chainIdNum,
+          null,
+          null,
           requesterAddress,
           payoutAddress,
           payoutMode,
@@ -247,7 +567,7 @@ export default {
           pitch,
           category,
           amountUsdc,
-          Number(body.deadline || Math.floor(now / 1000) + 30 * 86400),
+          deadlineNum,
           body.imageKey ? String(body.imageKey) : null,
           body.imageUrl ? String(body.imageUrl) : null,
           String(body.applicantType || 'Individual'),
@@ -259,57 +579,110 @@ export default {
           now,
         ).run()
 
-        return json({ id, status: 'Open' }, 201)
+        const created = await env.DB.prepare('SELECT * FROM requests WHERE id = ?').bind(id).first<RequestRow>()
+        return json({ id, status: 'Open', request: created ? mapRequestRow(created) : undefined }, 201)
       }
 
-      // Link onchainBillId
+      // Link onchainBillId (verifies BillCreated log if txHash provided)
       if (path.startsWith('/api/requests/') && path.endsWith('/onchain') && request.method === 'PATCH') {
-        const id = path.slice('/api/requests/'.length, -'/onchain'.length)
-        const body = await request.json() as { onchainBillId?: string; txHash?: string }
-        if (!body.onchainBillId) return json({ error: 'onchainBillId required' }, 400)
-        await env.DB.prepare(
-          'UPDATE requests SET onchain_bill_id = ?, tx_hash = COALESCE(?, tx_hash), updated_at = ? WHERE id = ?'
-        ).bind(String(body.onchainBillId), body.txHash ?? null, Date.now(), id).run()
-        return json({ ok: true })
-      }
+        const id = decodeURIComponent(path.slice('/api/requests/'.length, -'/onchain'.length))
+        const parsed = await readJsonBody<{ onchainBillId?: string; txHash?: string }>(request)
+        if (!parsed.ok) return json({ error: 'Invalid JSON body' }, 400)
+        const body = parsed.data
+        if (!body.onchainBillId || !body.txHash) return json({ error: 'onchainBillId and txHash required' }, 400)
 
-      // Record Donor Payment (verifies on-chain tx receipt; never downgrades verification_status)
-      if (path.startsWith('/api/requests/') && path.endsWith('/pay') && request.method === 'POST') {
-        const id = path.slice('/api/requests/'.length, -'/pay'.length)
-        const body = await request.json() as { paidBy?: string; amountUsdc?: string; txHash?: string; fullPay?: boolean }
-        if (!body.paidBy || !body.amountUsdc || !body.txHash) {
-          return json({ error: 'paidBy, amountUsdc, and txHash are required' }, 400)
-        }
-        const added = Number(body.amountUsdc)
-        if (!Number.isFinite(added) || added <= 0) return json({ error: 'Invalid positive amountUsdc' }, 400)
-        const row = await env.DB.prepare('SELECT id, chain_id, payout_mode, amount_usdc, funded_usdc, verification_status FROM requests WHERE id = ? OR onchain_bill_id = ?')
-          .bind(id, id).first<{ id: string; chain_id: number; payout_mode: string; amount_usdc: string; funded_usdc: string; verification_status: string }>()
+        const row = await env.DB.prepare('SELECT id, chain_id, requester_address, amount_usdc FROM requests WHERE id = ?')
+          .bind(id).first<{ id: string; chain_id: number; requester_address: string; amount_usdc: string }>()
         if (!row) return json({ error: 'Request not found' }, 404)
 
-        const rpcUrl = row.chain_id === 5042
-          ? (env.ARC_MAINNET_RPC || 'https://rpc.mainnet.arc.io')
-          : (env.ARC_TESTNET_RPC || 'https://rpc.testnet.arc.io')
-        const txOk = await verifyTxReceiptSucceeded(rpcUrl, body.txHash)
-        if (!txOk) return json({ error: 'On-chain transaction receipt not confirmed' }, 409)
+        const { rpcUrl, contractAddress } = resolveChainConfig(env, row.chain_id)
+        const receipt = await fetchTxReceipt(rpcUrl, body.txHash)
+        const verified = verifyCreatedReceiptLogs(receipt, {
+          contractAddress,
+          expectedBillId: String(body.onchainBillId),
+          expectedRequester: row.requester_address,
+          expectedAmountUsdc: row.amount_usdc,
+        })
+        if (!verified.ok) return json({ error: verified.reason || 'Invalid BillCreated tx' }, 409)
+
+        await env.DB.prepare(
+          'UPDATE requests SET onchain_bill_id = ?, tx_hash = COALESCE(?, tx_hash), updated_at = ? WHERE id = ?',
+        ).bind(String(body.onchainBillId), body.txHash ?? null, Date.now(), id).run()
+        const updated = await env.DB.prepare('SELECT * FROM requests WHERE id = ?').bind(id).first<RequestRow>()
+        return json({ ok: true, request: updated ? mapRequestRow(updated) : undefined })
+      }
+
+      // Record Donor Payment (verifies BillPaid / BillContribution log + prevents txHash replay)
+      if (path.startsWith('/api/requests/') && path.endsWith('/pay') && request.method === 'POST') {
+        const id = decodeURIComponent(path.slice('/api/requests/'.length, -'/pay'.length))
+        const parsed = await readJsonBody<{ paidBy?: string; amountUsdc?: string; txHash?: string; fullPay?: boolean }>(request)
+        if (!parsed.ok) return json({ error: 'Invalid JSON body' }, 400)
+        const body = parsed.data
+        if (!body.paidBy || !body.txHash) {
+          return json({ error: 'paidBy and txHash are required' }, 400)
+        }
+        const row = await env.DB.prepare(
+          'SELECT id, chain_id, onchain_bill_id, payout_mode, amount_usdc, funded_usdc, donor_tx_hash, verification_status FROM requests WHERE id = ? OR onchain_bill_id = ?',
+        ).bind(id, id).first<RequestRow>()
+        if (!row) return json({ error: 'Request not found' }, 404)
+
+        // Prevent duplicate txHash replay
+        const txHashNorm = body.txHash.toLowerCase()
+        if (row.donor_tx_hash?.toLowerCase() === txHashNorm) {
+          return json({ ok: true, idempotent: true, request: mapRequestRow(row) })
+        }
+        const usedElsewhere = await env.DB.prepare('SELECT id FROM requests WHERE LOWER(donor_tx_hash) = ? AND id != ?')
+          .bind(txHashNorm, row.id).first()
+        if (usedElsewhere) return json({ error: 'Transaction hash already applied to another bill' }, 409)
+
+        const { rpcUrl, contractAddress } = resolveChainConfig(env, row.chain_id)
+        const receipt = await fetchTxReceipt(rpcUrl, body.txHash)
+        const verified = verifyPaymentReceiptLogs(receipt, {
+          contractAddress,
+          expectedBillId: row.onchain_bill_id,
+          expectedPayer: body.paidBy,
+        })
+        if (!verified.ok) {
+          return json({ error: verified.reason || 'On-chain payment event not verified' }, 409)
+        }
 
         const now = Date.now()
-        const total = parseFloat(row.amount_usdc || '0') || 0
-        const prev = parseFloat(row.funded_usdc || '0') || 0
-        const isFull = body.fullPay !== false || (total > 0 && prev + added >= total)
-        const nextFunded = String(body.fullPay !== false ? Math.max(total, prev + added) : prev + added)
+        const total = parseUnits(row.amount_usdc || '0', 6)
+        const prev = parseUnits(row.funded_usdc || '0', 6)
+        const chainFunded = verified.isFullPay
+          ? total
+          : parseUnits(verified.fundedUsdc || '0', 6)
+        if (total <= 0n || chainFunded <= prev || chainFunded > total) {
+          return json({ error: 'Payment does not advance this bill on-chain' }, 409)
+        }
+        const isFull = chainFunded >= total
+        const nextFunded = formatUnits(chainFunded, 6)
         const nextFulfillment = isFull ? (row.payout_mode === 'external' ? 'donor_paid_pending_manual' : 'verified') : 'awaiting_donor'
+        const nextVerification = isFull && row.payout_mode !== 'external' ? 'verified' : row.verification_status
         const nextStatus = isFull && row.payout_mode !== 'external' ? 'Paid' : 'Open'
 
         await env.DB.prepare(
-          `UPDATE requests SET funded_usdc = ?, paid_by = ?, donor_tx_hash = COALESCE(?, donor_tx_hash),
-           paid_at = ?, fulfillment_status = ?, status = ?, updated_at = ? WHERE id = ?`
-        ).bind(nextFunded, body.paidBy.toLowerCase(), body.txHash, Math.floor(now / 1000), nextFulfillment, nextStatus, now, row.id).run()
-        return json({ ok: true })
+          `UPDATE requests SET funded_usdc = ?, paid_by = ?, donor_tx_hash = ?,
+           paid_at = ?, fulfillment_status = ?, verification_status = ?, status = ?, updated_at = ? WHERE id = ?`,
+        ).bind(
+          nextFunded,
+          (verified.payer || body.paidBy).toLowerCase(),
+          body.txHash,
+          Math.floor(now / 1000),
+          nextFulfillment,
+          nextVerification,
+          nextStatus,
+          now,
+          row.id,
+        ).run()
+
+        const updated = await env.DB.prepare('SELECT * FROM requests WHERE id = ?').bind(row.id).first<RequestRow>()
+        return json({ ok: true, request: updated ? mapRequestRow(updated) : undefined })
       }
 
-      // List Public Requests (omits private contact_email)
+      // List Public Requests (omits private contact_email & admin_note; returns camelCase StoredRequest)
       if (path === '/api/requests' && request.method === 'GET') {
-        const chainId = Number(url.searchParams.get('chainId') || 5042002)
+        const chainId = Number(url.searchParams.get('chainId') || ARC_TESTNET_ID)
         const category = url.searchParams.get('category')
         const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit') || 50)))
         const offset = Math.max(0, Number(url.searchParams.get('offset') || 0))
@@ -318,7 +691,7 @@ export default {
                           payout_mode, external_url, title, pitch, category, amount_usdc, funded_usdc, deadline,
                           image_key, image_url, applicant_type, organization, funds_use, urgent,
                           status, fulfillment_status, verification_status, paid_by, donor_tx_hash, paid_at,
-                          fulfillment_proof, created_at
+                          fulfillment_proof, created_at, updated_at
                    FROM requests WHERE chain_id = ? AND verification_status = 'verified'`
         const binds: unknown[] = [chainId]
         if (category && category !== 'All') {
@@ -328,23 +701,70 @@ export default {
         sql += ' ORDER BY created_at DESC LIMIT ? OFFSET ?'
         binds.push(limit, offset)
 
-        const res = await env.DB.prepare(sql).bind(...binds).all()
-        return json({ requests: res.results, limit, offset })
+        const res = await env.DB.prepare(sql).bind(...binds).all<RequestRow>()
+        return json({ requests: res.results.map(r => mapRequestRow(r)), limit, offset })
       }
 
-      // Admin Auth (Login + Protected Admin Endpoints)
+      // Admin Nonce (stateless D1-backed challenge for SIWE wallet login)
+      if (path === '/api/admin/nonce' && request.method === 'GET') {
+        const now = Date.now()
+        await env.DB.prepare('DELETE FROM admin_nonces WHERE expires_at < ?').bind(now).run()
+        const nonceBytes = new Uint8Array(16)
+        crypto.getRandomValues(nonceBytes)
+        const nonce = Array.from(nonceBytes, b => b.toString(16).padStart(2, '0')).join('')
+        await env.DB.prepare('INSERT INTO admin_nonces (nonce, expires_at) VALUES (?, ?)').bind(nonce, now + 5 * 60_000).run()
+        const message = `GoodBurn Admin Sign-In\nNonce: ${nonce}`
+        return json({ nonce, message })
+      }
+
+      // Admin Login (Supports ADMIN_SECRET OR SIWE wallet signature)
       if (path === '/api/admin/login' && request.method === 'POST') {
-        const body = await request.json() as { secret?: string }
-        const expectedSecret = env.ADMIN_SECRET
-        if (!expectedSecret) return json({ error: 'ADMIN_SECRET not configured on Worker' }, 503)
-        if (!body.secret || !(await timingSafeEqualStr(body.secret, expectedSecret))) {
-          return json({ error: 'Invalid admin secret' }, 403)
+        const parsed = await readJsonBody<{ address?: string; signature?: `0x${string}`; nonce?: string; secret?: string }>(request)
+        if (!parsed.ok) return json({ error: 'Invalid JSON body' }, 400)
+        const body = parsed.data
+
+        const jwtSecret = env.ADMIN_JWT_SECRET || env.ADMIN_SECRET
+        if (!jwtSecret) return json({ error: 'ADMIN_JWT_SECRET or ADMIN_SECRET not configured on Worker' }, 503)
+
+        if (body.secret) {
+          if (!env.ADMIN_SECRET) return json({ error: 'ADMIN_SECRET not configured on Worker' }, 503)
+          if (!(await timingSafeEqualStr(body.secret, env.ADMIN_SECRET))) {
+            return json({ error: 'Invalid admin secret' }, 403)
+          }
+          const token = await signWorkerAdminToken(jwtSecret, 'admin-secret')
+          return json({ token, adminId: 'admin-secret' })
         }
-        const jwtSecret = env.ADMIN_JWT_SECRET || expectedSecret
-        const token = await signWorkerAdminToken(jwtSecret, 'admin-secret')
-        return json({ token, adminId: 'admin-secret' })
+
+        if (!body.address || !body.signature || !body.nonce) {
+          return json({ error: 'address, signature, and nonce are required' }, 400)
+        }
+        const nonceRow = await env.DB.prepare('SELECT expires_at FROM admin_nonces WHERE nonce = ?')
+          .bind(body.nonce).first<{ expires_at: number }>()
+        if (!nonceRow || nonceRow.expires_at < Date.now()) {
+          return json({ error: 'Nonce expired or invalid' }, 401)
+        }
+        await env.DB.prepare('DELETE FROM admin_nonces WHERE nonce = ?').bind(body.nonce).run()
+
+        const norm = body.address.toLowerCase()
+        const allowlist = new Set((env.ADMIN_WALLETS || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean))
+        if (allowlist.size === 0) return json({ error: 'ADMIN_WALLETS is not configured' }, 503)
+        if (!allowlist.has(norm)) {
+          return json({ error: 'Wallet is not in ADMIN_WALLETS allowlist' }, 403)
+        }
+
+        const message = `GoodBurn Admin Sign-In\nNonce: ${body.nonce}`
+        const sigOk = await verifyMessage({
+          address: body.address as `0x${string}`,
+          message,
+          signature: body.signature,
+        }).catch(() => false)
+        if (!sigOk) return json({ error: 'Invalid wallet signature' }, 401)
+
+        const token = await signWorkerAdminToken(jwtSecret, norm)
+        return json({ token, adminId: norm })
       }
 
+      // Protected Admin Endpoints
       if (path.startsWith('/api/admin/')) {
         const jwtSecret = env.ADMIN_JWT_SECRET || env.ADMIN_SECRET
         const auth = request.headers.get('Authorization') || ''
@@ -358,14 +778,16 @@ export default {
             ? 'SELECT * FROM requests WHERE chain_id = ? ORDER BY created_at DESC'
             : 'SELECT * FROM requests ORDER BY created_at DESC'
           const res = chainId
-            ? await env.DB.prepare(sql).bind(Number(chainId)).all()
-            : await env.DB.prepare(sql).all()
-          return json({ requests: res.results })
+            ? await env.DB.prepare(sql).bind(Number(chainId)).all<RequestRow>()
+            : await env.DB.prepare(sql).all<RequestRow>()
+          return json({ requests: res.results.map(r => mapRequestRow(r, true)) })
         }
 
         if (path.startsWith('/api/admin/requests/') && path.endsWith('/verify') && request.method === 'POST') {
-          const id = path.slice('/api/admin/requests/'.length, -'/verify'.length)
-          const body = await request.json() as { action?: string; fulfillmentProof?: string; adminNote?: string }
+          const id = decodeURIComponent(path.slice('/api/admin/requests/'.length, -'/verify'.length))
+          const parsed = await readJsonBody<{ action?: string; fulfillmentProof?: string; adminNote?: string }>(request)
+          if (!parsed.ok) return json({ error: 'Invalid JSON body' }, 400)
+          const body = parsed.data
           if (!body.action || !['verify', 'mark_manual_paid', 'reject'].includes(body.action)) {
             return json({ error: 'Valid action required' }, 400)
           }
@@ -373,20 +795,30 @@ export default {
           const isReject = body.action === 'reject'
           const isManualPaid = body.action === 'mark_manual_paid'
           const verification = isReject ? 'rejected' : 'verified'
-          const fulfillment = isReject ? 'rejected' : isManualPaid ? 'verified' : undefined
-          const status = isReject ? 'Cancelled' : isManualPaid ? 'Paid' : undefined
+          const fulfillment = isReject ? 'rejected' : isManualPaid ? 'verified' : null
+          const status = isReject ? 'Cancelled' : isManualPaid ? 'Paid' : null
 
           await env.DB.prepare(
             `UPDATE requests SET verification_status = ?,
-             fulfillment_status = COALESCE(?, fulfillment_status),
-             status = COALESCE(?, status),
+             fulfillment_status = CASE
+               WHEN ? IS NOT NULL THEN ?
+               WHEN fulfillment_status = 'donor_paid_pending_manual' THEN 'verified'
+               ELSE fulfillment_status
+             END,
+             status = CASE
+               WHEN ? IS NOT NULL THEN ?
+               WHEN fulfillment_status = 'donor_paid_pending_manual' THEN 'Paid'
+               ELSE status
+             END,
              fulfillment_proof = COALESCE(?, fulfillment_proof),
              admin_note = COALESCE(?, admin_note),
-             verified_by = ?, verified_at = ?, updated_at = ? WHERE id = ?`
+             verified_by = ?, verified_at = ?, updated_at = ? WHERE id = ?`,
           ).bind(
             verification,
-            fulfillment ?? null,
-            status ?? null,
+            fulfillment,
+            fulfillment,
+            status,
+            status,
             body.fulfillmentProof?.trim() || null,
             body.adminNote?.trim() || null,
             adminSub,
@@ -394,23 +826,45 @@ export default {
             now,
             id,
           ).run()
-          return json({ ok: true })
+          const updated = await env.DB.prepare('SELECT * FROM requests WHERE id = ?').bind(id).first<RequestRow>()
+          return json({ ok: true, request: updated ? mapRequestRow(updated, true) : undefined })
         }
       }
 
-      // Profile GET / PUT
+      // Profile GET / PUT (with wallet signature verification)
       if (path.startsWith('/api/profile/') && request.method === 'GET') {
         const address = path.slice('/api/profile/'.length).toLowerCase()
-        const row = await env.DB.prepare('SELECT address, moniker, bio, avatar_url, social_handle, updated_at FROM profiles WHERE address = ?')
-          .bind(address).first()
+        if (!/^0x[0-9a-f]{40}$/.test(address)) return json({ error: 'Valid wallet address required' }, 400)
+        const row = await env.DB.prepare(
+          'SELECT address, moniker, bio, avatar_url, social_handle, updated_at FROM profiles WHERE address = ?',
+        ).bind(address).first()
         return json(row ?? { address, moniker: '', bio: 'Private Philanthropist on Arc Network', avatar_url: '', social_handle: '' })
       }
 
       if (path === '/api/profile' && request.method === 'PUT') {
-        const body = await request.json() as Record<string, string>
+        const parsed = await readJsonBody<{
+          address?: string; moniker?: string; bio?: string; avatarUrl?: string; socialHandle?: string
+          signature?: `0x${string}`; issuedAt?: number
+        }>(request)
+        if (!parsed.ok) return json({ error: 'Invalid JSON body' }, 400)
+        const body = parsed.data
         const address = (body.address || '').toLowerCase()
         if (!/^0x[0-9a-f]{40}$/.test(address)) return json({ error: 'Valid wallet address required' }, 400)
         if (!isSafeHttpUrl(body.avatarUrl, true)) return json({ error: 'Invalid avatarUrl scheme' }, 400)
+
+        const requireSig = env.ALLOW_UNSIGNED_PROFILE !== 'true'
+        if (body.signature || body.issuedAt !== undefined || requireSig) {
+          if (!body.signature || typeof body.issuedAt !== 'number') {
+            return json({ error: 'Wallet signature and issuedAt timestamp required to update profile' }, 401)
+          }
+          const sigOk = await verifyProfileSignature({
+            address,
+            signature: body.signature,
+            issuedAt: body.issuedAt,
+          })
+          if (!sigOk) return json({ error: 'Invalid or expired profile signature' }, 401)
+        }
+
         const now = Date.now()
         await env.DB.prepare(
           `INSERT INTO profiles (address, moniker, bio, avatar_url, social_handle, updated_at)
@@ -420,7 +874,7 @@ export default {
              bio = excluded.bio,
              avatar_url = excluded.avatar_url,
              social_handle = excluded.social_handle,
-             updated_at = excluded.updated_at`
+             updated_at = excluded.updated_at`,
         ).bind(
           address,
           (body.moniker || '').slice(0, 60),
@@ -435,18 +889,23 @@ export default {
       // Bookmarks
       if (path.startsWith('/api/bookmarks/') && request.method === 'GET') {
         const address = path.slice('/api/bookmarks/'.length).toLowerCase()
+        if (!/^0x[0-9a-f]{40}$/.test(address)) return json({ error: 'Valid wallet address required' }, 400)
         const rows = await env.DB.prepare('SELECT bill_id FROM bookmarks WHERE address = ? ORDER BY created_at DESC')
           .bind(address).all<{ bill_id: string }>()
         return json({ bookmarks: rows.results.map(r => r.bill_id) })
       }
 
       if (path === '/api/bookmarks/toggle' && request.method === 'POST') {
-        const body = await request.json() as { address?: string; billId?: string }
-        const address = (body.address || '').toLowerCase()
-        const billId = String(body.billId || '')
-        if (!address || !billId) return json({ error: 'address and billId required' }, 400)
+        const parsed = await readJsonBody<{ address?: string; billId?: string }>(request)
+        if (!parsed.ok) return json({ error: 'Invalid JSON body' }, 400)
+        const address = (parsed.data.address || '').toLowerCase()
+        const billId = String(parsed.data.billId || '')
+        if (!/^0x[0-9a-f]{40}$/.test(address) || !billId) {
+          return json({ error: 'Valid address and billId required' }, 400)
+        }
 
-        const existing = await env.DB.prepare('SELECT 1 FROM bookmarks WHERE address = ? AND bill_id = ?').bind(address, billId).first()
+        const existing = await env.DB.prepare('SELECT 1 FROM bookmarks WHERE address = ? AND bill_id = ?')
+          .bind(address, billId).first()
         if (existing) {
           await env.DB.prepare('DELETE FROM bookmarks WHERE address = ? AND bill_id = ?').bind(address, billId).run()
           return json({ bookmarked: false, billId })
@@ -456,17 +915,90 @@ export default {
         }
       }
 
-      // Free Pitch Review
+      // Pitch Review
       if (path === '/api/review' && request.method === 'POST') {
-        const body = await request.json() as { pitch?: string }
-        const pitch = (body.pitch || '').trim()
+        const parsed = await readJsonBody<{ pitch?: string }>(request)
+        if (!parsed.ok) return json({ error: 'Invalid JSON body' }, 400)
+        const pitch = (parsed.data.pitch || '').trim()
         if (pitch.length < 5) return json({ error: 'pitch is required (min 5 chars)' }, 400)
         return json({ pitch, ...scorePitch(pitch), poweredBy: 'GoodBurn Pitch Intelligence • Free' })
+      }
+
+      // Circle Onramp Session
+      if (path === '/api/onramp/session' && request.method === 'POST') {
+        if (!env.CIRCLE_API_KEY) return json({ error: 'CIRCLE_API_KEY not configured' }, 503)
+        const parsed = await readJsonBody<{ appUserId?: string; destinationAddress?: string }>(request)
+        if (!parsed.ok) return json({ error: 'Invalid JSON body' }, 400)
+        const { appUserId, destinationAddress } = parsed.data
+        if (!appUserId || !destinationAddress) {
+          return json({ error: 'appUserId and destinationAddress are required' }, 400)
+        }
+        const widgetBaseUrl = env.VITE_ONRAMP_WIDGET_BASE_URL || 'https://onramp-sandbox.arc.io'
+        const baseUrl = widgetBaseUrl.includes('sandbox') ? 'https://api-test.circle.com' : 'https://api.circle.com'
+        const sessionRes = await fetch(`${baseUrl}/v1/w3s/onramp/sessions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env.CIRCLE_API_KEY}` },
+          body: JSON.stringify({ appUserId, destinationAddress }),
+        })
+        if (!sessionRes.ok) {
+          return json({ error: await sessionRes.text() }, sessionRes.status)
+        }
+        const data = (await sessionRes.json()) as { data?: { userToken?: string } }
+        return json({ sessionToken: data.data?.userToken ?? '', widgetBaseUrl })
+      }
+
+      // Circle SCP Event Webhook
+      if (path === '/api/webhooks/circle' && request.method === 'POST') {
+        const parsed = await readJsonBody<{
+          notificationType?: string
+          notification?: { txHash?: string; eventName?: string; topics?: string[] }
+        }>(request)
+        if (!parsed.ok) return json({ error: 'Invalid JSON body' }, 400)
+        const body = parsed.data
+        if (body.notificationType === 'contracts.eventLog') {
+          const ev = body.notification?.eventName ?? ''
+          if (ev.startsWith('BillPaid(') || ev.startsWith('BillCreated(')) {
+            ctx.waitUntil(
+              Promise.all([
+                syncChainToD1(env, ARC_TESTNET_ID).catch(() => {}),
+                syncChainToD1(env, ARC_MAINNET_ID).catch(() => {}),
+              ]),
+            )
+            if (ev.startsWith('BillPaid(') && env.RESEND_API_KEY) {
+              const { txHash = '', topics = [] } = body.notification ?? {}
+              const safeBill = escapeHtml(topics[1] ? BigInt(topics[1]).toString() : 'unknown')
+              const safePayer = escapeHtml(topics[2] ? `0x${topics[2].slice(-40)}` : 'unknown')
+              const safeTx = /^0x[0-9a-fA-F]{64}$/.test(txHash) ? txHash : ''
+              ctx.waitUntil(
+                fetch('https://api.resend.com/emails', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env.RESEND_API_KEY}` },
+                  body: JSON.stringify({
+                    from: 'GoodBurn <noreply@goodburn.app>',
+                    to: ['ops@goodburn.app'],
+                    subject: `Bill #${safeBill} paid on-chain`,
+                    html: `<p>Bill <b>#${safeBill}</b> settled by <code>${safePayer}</code>.</p>${safeTx ? `<p>Tx: ${safeTx}</p>` : ''}`,
+                  }),
+                }).catch(() => {}),
+              )
+            }
+          }
+        }
+        return json({ received: true })
       }
 
       return json({ error: 'Not found' }, 404)
     } catch (err) {
       return json({ error: err instanceof Error ? err.message : 'Internal server error' }, 500)
     }
+  },
+
+  async scheduled(_controller: ScheduledController, env: WorkerEnv, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(
+      Promise.all([
+        syncChainToD1(env, ARC_TESTNET_ID).catch(() => {}),
+        syncChainToD1(env, ARC_MAINNET_ID).catch(() => {}),
+      ]),
+    )
   },
 }

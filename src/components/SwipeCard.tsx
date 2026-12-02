@@ -276,7 +276,7 @@ export function SwipeCard({ bill, onSwipeRight, onSwipeLeft, zIndex, isTop, offs
             {daysLeft(bill.deadline)}
           </span>
           <span style={{ fontSize: 11, fontWeight: 500, background: 'var(--s1)', border: '1px solid var(--line)', padding: '3px 8px', borderRadius: 6, color: 'var(--gold)' }}>
-            Arc L1 USDC
+            Arc Blockchain USDC
           </span>
         </div>
 
