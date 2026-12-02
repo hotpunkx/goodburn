@@ -4,10 +4,12 @@ import { useEffectiveAccount } from '../hooks/useDevAccount'
 import { ConnectWalletButton } from './ConnectWalletButton'
 import { MyBillsTab } from './MyBillsTab'
 import { useCreateBill } from '../hooks/useBillActions'
+import { usePublicClient } from 'wagmi'
+import { linkCreatedRequest, type CreatedReceipt } from '../request-link'
 import type { Bill } from '../types'
 import { CATEGORIES } from '../types'
 import { parseUnits } from 'viem'
-import { txUrl, USDC_DECIMALS } from '../contract'
+import { ARC_TESTNET_ID, getBillSwipeAddress, isArcChain, txUrl, USDC_DECIMALS } from '../contract'
 
 const today = new Date().toISOString().slice(0, 10)
 const AMOUNT_PRESETS = ['25', '50', '100', '250', '500']
@@ -102,7 +104,8 @@ interface UploadTabProps {
 
 export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false, initialView = 'submit', isMobileFrame = false }: UploadTabProps) {
   const { isConnected, address: connectedAddress, isDevBypass } = useEffectiveAccount()
-  const { createBill, isPending, isConfirming, isSuccess, hash, error, reset, wrongChain } = useCreateBill()
+  const { createBill, isPending, isConfirming, hash, error, reset, wrongChain } = useCreateBill()
+  const publicClient = usePublicClient()
 
   const [view,          setView]          = useState<'submit' | 'mybills'>(initialView)
   const [devSuccess,    setDevSuccess]    = useState(false)
@@ -127,7 +130,13 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
     const d = new Date(); d.setDate(d.getDate() + 30); return d.toISOString().slice(0, 10)
   })
   const [uploading, setUploading] = useState(false)
+  const [submitError, setSubmitError] = useState<string | null>(null)
+  const [linkedRequestId, setLinkedRequestId] = useState<string | null>(null)
   const calledRef = useRef(false)
+  const requestDraftRef = useRef<{ key: string; id: string } | null>(null)
+  const pendingLinkRef = useRef<{
+    key: string; requestId: string; txHash: `0x${string}`; receipt: CreatedReceipt; chainId: number
+  } | null>(null)
 
   useEffect(() => {
     try {
@@ -210,7 +219,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
     setView(initialView)
   }, [initialView])
 
-  const effectiveSuccess = isSuccess || devSuccess
+  const effectiveSuccess = linkedRequestId !== null || devSuccess
 
   useEffect(() => {
     if (effectiveSuccess && !calledRef.current) {
@@ -282,6 +291,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
     e.preventDefault()
     if (!canSubmit) return
     setUploading(true)
+    setSubmitError(null)
     try {
       const deadlineTs = Math.floor(new Date(deadline).getTime() / 1000)
       const payout = (
@@ -290,32 +300,45 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
           : (payoutAddress.trim() || '0x0000000000000000000000000000000000000000')
       ) as `0x${string}`
 
-      // Persist full request (including private contactEmail/fundsUse) to backend DB (R2/D1 ready)
-      try {
-        await fetch('/api/requests', {
+      const requestBody = {
+        chainId: isArcChain(publicClient?.chain.id) ? publicClient.chain.id : ARC_TESTNET_ID,
+        requesterAddress: connectedAddress ?? '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266',
+        payoutAddress: payout === '0x0000000000000000000000000000000000000000'
+          ? (connectedAddress ?? '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266')
+          : payout,
+        payoutMode,
+        externalUrl: payoutMode === 'external' ? externalUrl.trim() : undefined,
+        title: title.trim(),
+        pitch: pitch.trim(),
+        category,
+        amountUsdc: amount,
+        deadline: deadlineTs,
+        imageUrl: imageUrl || undefined,
+        applicantType,
+        organization: organization.trim() || undefined,
+        contactEmail: contactEmail.trim() || undefined,
+        fundsUse: fundsUse.trim() || undefined,
+        urgent,
+      }
+      const requestKey = JSON.stringify(requestBody)
+
+      // Reuse the same draft (and confirmed transaction) when a wallet or API retry is needed.
+      let requestId = requestDraftRef.current?.key === requestKey ? requestDraftRef.current.id : ''
+      if (!requestId) {
+        const response = await fetch('/api/requests', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            requesterAddress: connectedAddress ?? '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266',
-            payoutAddress: payout === '0x0000000000000000000000000000000000000000'
-              ? (connectedAddress ?? '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266')
-              : payout,
-            payoutMode,
-            externalUrl: payoutMode === 'external' ? externalUrl.trim() : undefined,
-            title: title.trim(),
-            pitch: pitch.trim(),
-            category,
-            amountUsdc: amount,
-            deadline: deadlineTs,
-            imageUrl: imageUrl || undefined,
-            applicantType,
-            organization: organization.trim() || undefined,
-            contactEmail: contactEmail.trim() || undefined,
-            fundsUse: fundsUse.trim() || undefined,
-            urgent,
-          }),
+          body: requestKey,
         })
-      } catch { /* non-blocking if backend offline */ }
+        if (!response.ok) {
+          const payload = await response.json().catch(() => null) as { error?: string } | null
+          throw new Error(payload?.error || `Could not save request (HTTP ${response.status})`)
+        }
+        const payload = await response.json() as { id?: string }
+        if (!payload.id) throw new Error('Request API did not return a draft ID')
+        requestId = payload.id
+        requestDraftRef.current = { key: requestKey, id: requestId }
+      }
 
       if (!isConnected || isDevBypass) {
         const devBill: Bill = {
@@ -347,6 +370,18 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
         return
       }
 
+      if (pendingLinkRef.current?.key === requestKey) {
+        const pending = pendingLinkRef.current
+        await linkCreatedRequest({
+          requestId: pending.requestId, txHash: pending.txHash,
+          receipt: pending.receipt, requester: connectedAddress!,
+          contractAddress: getBillSwipeAddress(pending.chainId),
+        })
+        pendingLinkRef.current = null
+        setLinkedRequestId(requestId)
+        return
+      }
+
       const uri = await uploadMetadata({
         title,
         pitch,
@@ -357,14 +392,26 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
         organization: organization.trim() || undefined,
         urgent,
       })
-      await createBill(
+      const createdTxHash = await createBill(
         amount,
         uri,
         deadlineTs,
         payout,
         payoutMode === 'external',
       )
-    } catch { /* errors shown via hook */ }
+      if (!createdTxHash) return // wallet is switching to Arc; keep the draft for retry
+      if (!publicClient || !connectedAddress) throw new Error('Arc wallet connection is unavailable')
+      const receipt = await publicClient.waitForTransactionReceipt({ hash: createdTxHash })
+      pendingLinkRef.current = { key: requestKey, requestId, txHash: createdTxHash, receipt, chainId: publicClient.chain.id }
+      await linkCreatedRequest({
+        requestId, txHash: createdTxHash, receipt, requester: connectedAddress,
+        contractAddress: getBillSwipeAddress(publicClient.chain.id),
+      })
+      pendingLinkRef.current = null
+      setLinkedRequestId(requestId)
+    } catch (caught) {
+      setSubmitError(caught instanceof Error ? caught.message : 'Could not publish request')
+    }
     finally { setUploading(false) }
   }
 
@@ -459,7 +506,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
       )}
       <button
         type="button"
-        onClick={() => { reset(); setDevSuccess(false); calledRef.current = false; setTitle(''); setPitch(''); setAmount(''); setExternalUrl('') }}
+        onClick={() => { reset(); setDevSuccess(false); setLinkedRequestId(null); setSubmitError(null); requestDraftRef.current = null; pendingLinkRef.current = null; calledRef.current = false; setTitle(''); setPitch(''); setAmount(''); setExternalUrl('') }}
         style={{ background: '#ea6a32', color: '#181715', border: '1.5px solid #181715', boxShadow: '3px 3px 0 #181715', borderRadius: 8, padding: '12px 28px', fontSize: 14, fontWeight: 700, cursor: 'pointer', marginTop: 8 }}
       >
         Submit another
@@ -482,7 +529,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
               Applications
             </h1>
             <p style={{ fontSize: 13.5, color: 'var(--mute)', marginTop: 4 }}>
-              Submit a bill or cause for direct USDC settlement on Arc L1.
+              Submit a bill or cause for direct USDC settlement on Arc Blockchain.
             </p>
           </div>
           <div className="flex items-center gap-2.5">
@@ -534,14 +581,99 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
         }}>
           <div style={{ height: 4, background: '#ea6a32', borderBottom: '1.5px solid #181715' }} />
 
-          <div className="p-4 sm:p-6 flex flex-col gap-4">
+          <div className="p-4 sm:p-6 flex flex-col gap-5">
             <div>
               <h2 style={{ font: '700 22px var(--serif)', letterSpacing: '-0.02em', color: 'var(--ink)' }}>
                 Request support
               </h2>
-              <p className={isMobileFrame ? 'block' : 'lg:hidden'} style={{ fontSize: 13, color: 'var(--mute)', marginTop: 2 }}>
-                Direct wallet settlement (5% fee) or external donation link (10% manual fee).
+              <p style={{ fontSize: 13, color: 'var(--mute)', marginTop: 2 }}>
+                Publish your bill for direct USDC settlement by bored patrons on Arc Blockchain.
               </p>
+            </div>
+
+            {/* ── Settlement Pathway Selection (Step 01 & Step 02) ── */}
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink)' }}>Choose Settlement Pathway</span>
+                <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--mute)' }}>Select how funds should be disbursed</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {/* Pathway 1: Direct Wallet */}
+                <button
+                  type="button"
+                  onClick={() => setPayoutMode('direct')}
+                  style={{
+                    textAlign: 'left',
+                    background: payoutMode === 'direct' ? 'rgba(234, 106, 50, 0.08)' : 'var(--bg)',
+                    border: payoutMode === 'direct' ? '2px solid #ea6a32' : '1.5px solid #181715',
+                    borderRadius: 10,
+                    padding: '12px 14px',
+                    boxShadow: payoutMode === 'direct' ? '3px 3px 0 #181715' : '2px 2px 0 #181715',
+                    cursor: 'pointer',
+                    transition: 'all 0.15s ease',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 4 }}>
+                    <span style={{
+                      font: '700 10.5px var(--mono)',
+                      background: payoutMode === 'direct' ? '#ea6a32' : 'rgba(24, 23, 21, 0.08)',
+                      color: payoutMode === 'direct' ? '#181715' : 'var(--ink)',
+                      padding: '2px 7px',
+                      borderRadius: 99,
+                      border: '1px solid #181715',
+                    }}>
+                      STEP 01 · DIRECT WALLET
+                    </span>
+                    <span style={{ font: '700 11px var(--mono)', color: '#2b7a4b' }}>
+                      5% platform fee
+                    </span>
+                  </div>
+                  <div style={{ fontFamily: 'var(--serif)', fontWeight: 700, fontSize: 15, color: 'var(--ink)', marginTop: 4 }}>
+                    Direct Wallet Settlement
+                  </div>
+                  <p style={{ fontSize: 11.5, color: 'var(--mute)', marginTop: 4, lineHeight: 1.45 }}>
+                    USDC goes straight to your payout address on Arc Blockchain with zero custodial delay.
+                  </p>
+                </button>
+
+                {/* Pathway 2: External Bill Link */}
+                <button
+                  type="button"
+                  onClick={() => setPayoutMode('external')}
+                  style={{
+                    textAlign: 'left',
+                    background: payoutMode === 'external' ? 'rgba(234, 106, 50, 0.08)' : 'var(--bg)',
+                    border: payoutMode === 'external' ? '2px solid #ea6a32' : '1.5px solid #181715',
+                    borderRadius: 10,
+                    padding: '12px 14px',
+                    boxShadow: payoutMode === 'external' ? '3px 3px 0 #181715' : '2px 2px 0 #181715',
+                    cursor: 'pointer',
+                    transition: 'all 0.15s ease',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 4 }}>
+                    <span style={{
+                      font: '700 10.5px var(--mono)',
+                      background: payoutMode === 'external' ? '#ea6a32' : 'rgba(24, 23, 21, 0.08)',
+                      color: payoutMode === 'external' ? '#181715' : 'var(--ink)',
+                      padding: '2px 7px',
+                      borderRadius: 99,
+                      border: '1px solid #181715',
+                    }}>
+                      STEP 02 · EXTERNAL LINK
+                    </span>
+                    <span style={{ font: '700 11px var(--mono)', color: 'var(--mute)' }}>
+                      10% manual fee
+                    </span>
+                  </div>
+                  <div style={{ fontFamily: 'var(--serif)', fontWeight: 700, fontSize: 15, color: 'var(--ink)', marginTop: 4 }}>
+                    External Bill Link
+                  </div>
+                  <p style={{ fontSize: 11.5, color: 'var(--mute)', marginTop: 4, lineHeight: 1.45 }}>
+                    No crypto wallet? Paste a utility portal, vet clinic, or GoFundMe link and our team verifies and settles it directly.
+                  </p>
+                </button>
+              </div>
             </div>
 
             {/* Row 1: Applicant type | Applicant or organization */}
@@ -669,36 +801,14 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                   <label htmlFor="bill-pitch" style={{ ...lbl, marginBottom: 0 }}>What is the request?</label>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <button
-                      type="button"
-                      disabled={!pitch.trim() || reviewing}
-                      onClick={() => { void handleScorePitch() }}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 4,
-                        background: '#c7dec9',
-                        border: '1px solid #181715',
-                        borderRadius: 99,
-                        padding: '2px 9px',
-                        fontSize: 11,
-                        fontWeight: 700,
-                        color: '#181715',
-                        cursor: pitch.trim() ? 'pointer' : 'not-allowed',
-                      }}
-                    >
-                      <Sparkles size={11} />
-                      <span>{reviewing ? 'Scoring…' : 'Score pitch'}</span>
-                    </button>
-                    <span style={{
-                      fontSize: 11,
-                      fontVariantNumeric: 'tabular-nums',
-                      color: pitch.length > 260 ? 'var(--danger)' : 'var(--mute)',
-                    }}>
-                      {pitch.length}/280
-                    </span>
-                  </div>
+                  <span style={{
+                    fontSize: 11,
+                    fontVariantNumeric: 'tabular-nums',
+                    color: pitch.length > 260 ? 'var(--danger)' : 'var(--mute)',
+                    fontWeight: 700,
+                  }}>
+                    {pitch.length}/280
+                  </span>
                 </div>
                 <textarea
                   id="bill-pitch"
@@ -707,23 +817,111 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
                   placeholder="Make it honest or entertaining (max 280 chars)."
                   maxLength={280}
                   rows={3}
-                  style={{ ...inp, resize: 'vertical', minHeight: 84 }}
+                  style={{ ...inp, resize: 'vertical', minHeight: 88 }}
                   required
                 />
-                {pitchReview && (
-                  <div style={{
-                    marginTop: 8,
-                    padding: '8px 12px',
-                    borderRadius: 8,
-                    background: '#edd89d',
-                    border: '1.5px solid #181715',
-                    fontSize: 12,
-                    color: '#181715',
-                  }}>
-                    <b>Pitch Score: {pitchReview.score}/10</b> — {pitchReview.verdict}
-                    {pitchReview.tips[0] && <div style={{ fontSize: 11, marginTop: 2 }}>Tip: {pitchReview.tips[0]}</div>}
+
+                {/* ── STEP 03 · AI Pitch Coach Widget ── */}
+                <div style={{
+                  marginTop: 10,
+                  padding: '12px 14px',
+                  borderRadius: 10,
+                  background: 'var(--bg)',
+                  border: '1.5px solid #181715',
+                  boxShadow: '2px 2px 0 #181715',
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 5 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <span style={{
+                        font: '700 10px var(--mono)',
+                        color: 'var(--gold)',
+                        background: 'rgba(234, 106, 50, 0.12)',
+                        padding: '2px 7px',
+                        borderRadius: 99,
+                        border: '1px solid rgba(234, 106, 50, 0.3)',
+                      }}>
+                        STEP 03 · AI COACH
+                      </span>
+                      <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--ink)' }}>
+                        Instant Pitch Feedback
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={!pitch.trim() || reviewing}
+                      onClick={() => { void handleScorePitch() }}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 4,
+                        background: pitch.trim() ? '#ea6a32' : '#ffffff',
+                        border: '1px solid #181715',
+                        borderRadius: 6,
+                        padding: '3px 8px',
+                        fontSize: 11,
+                        fontWeight: 700,
+                        color: '#181715',
+                        cursor: pitch.trim() ? 'pointer' : 'not-allowed',
+                        boxShadow: '1px 1px 0 #181715',
+                      }}
+                    >
+                      <Sparkles size={11} />
+                      <span>{reviewing ? 'Evaluating…' : 'Deep Analysis'}</span>
+                    </button>
                   </div>
-                )}
+
+                  <p style={{ fontSize: 11.5, color: 'var(--mute)', lineHeight: 1.4, margin: '2px 0 6px' }}>
+                    Score your 280-char story before publishing so bored billionaires stop scrolling and tap Pay.
+                  </p>
+
+                  {/* Real-time live pitch heuristics */}
+                  {pitch.trim().length > 0 ? (
+                    <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px dashed var(--line-soft)' }}>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                        <span style={{
+                          fontSize: 10.5,
+                          fontFamily: 'var(--mono)',
+                          padding: '2px 6px',
+                          borderRadius: 4,
+                          background: pitch.length >= 70 ? 'rgba(43, 122, 75, 0.12)' : 'rgba(24, 23, 21, 0.06)',
+                          color: pitch.length >= 70 ? '#2b7a4b' : 'var(--mute)',
+                          border: pitch.length >= 70 ? '1px solid rgba(43, 122, 75, 0.3)' : '1px solid rgba(24, 23, 21, 0.1)',
+                          fontWeight: 700,
+                        }}>
+                          {pitch.length >= 70 ? '✓ Story Length OK' : '• Keep typing (70+ chars)'}
+                        </span>
+                        <span style={{
+                          fontSize: 10.5,
+                          fontFamily: 'var(--mono)',
+                          padding: '2px 6px',
+                          borderRadius: 4,
+                          background: /\$|\d+|due|today|tonight|urgent|rent|surgery|bill/i.test(pitch) ? 'rgba(43, 122, 75, 0.12)' : 'rgba(24, 23, 21, 0.06)',
+                          color: /\$|\d+|due|today|tonight|urgent|rent|surgery|bill/i.test(pitch) ? '#2b7a4b' : 'var(--mute)',
+                          border: /\$|\d+|due|today|tonight|urgent|rent|surgery|bill/i.test(pitch) ? '1px solid rgba(43, 122, 75, 0.3)' : '1px solid rgba(24, 23, 21, 0.1)',
+                          fontWeight: 700,
+                        }}>
+                          {/\$|\d+|due|today|tonight|urgent|rent|surgery|bill/i.test(pitch) ? '✓ Urgency & Specifics' : '• Add specific urgency/amount'}
+                        </span>
+                      </div>
+
+                      {pitchReview && (
+                        <div style={{
+                          marginTop: 8,
+                          padding: '8px 10px',
+                          borderRadius: 6,
+                          background: '#edd89d',
+                          border: '1px solid #181715',
+                          fontSize: 11.5,
+                          color: '#181715',
+                        }}>
+                          <b>AI Pitch Score: {pitchReview.score}/10</b> — {pitchReview.verdict}
+                          {pitchReview.tips[0] && <div style={{ fontSize: 11, marginTop: 2, color: '#181715' }}>💡 Tip: {pitchReview.tips[0]}</div>}
+                        </div>
+                      )}
+                    </div>
+                  ) : null}
+                </div>
               </div>
 
               <div>
@@ -735,62 +933,77 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
                   placeholder="Optional breakdown: invoice items, vendor, timeline…"
                   maxLength={400}
                   rows={3}
-                  style={{ ...inp, resize: 'vertical', minHeight: 84 }}
+                  style={{ ...inp, resize: 'vertical', minHeight: 88 }}
                 />
               </div>
             </div>
 
-            {/* Row 5: Payout method | Arc wallet address or External URL */}
+            {/* Row 5: Payout Destination Details (Connected to Selected Pathway) */}
             <div className={twoCol}>
-              <div>
-                <label htmlFor="bill-payout-mode" style={lbl}>Payout method</label>
-                <select
-                  id="bill-payout-mode"
-                  value={payoutMode}
-                  onChange={e => setPayoutMode(e.target.value as 'direct' | 'external')}
-                  style={inp}
-                >
-                  <option value="direct">Arc wallet (5% protocol fee)</option>
-                  <option value="external">External campaign link (10% manual fee)</option>
-                </select>
-              </div>
-
               {payoutMode === 'direct' ? (
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <label htmlFor="bill-payout" style={lbl}>Arc wallet address</label>
-                    {payoutAddress === '' && connectedAddress && (
-                      <button
-                        type="button"
-                        onClick={() => setPayoutAddress(connectedAddress)}
-                        style={{ background: 'none', border: 0, color: '#ea6a32', fontSize: 11, fontWeight: 700, cursor: 'pointer', padding: 0, marginBottom: 6 }}
-                      >
-                        Fill my wallet
-                      </button>
-                    )}
+                <>
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <label htmlFor="bill-payout" style={lbl}>Arc wallet address (Payout destination)</label>
+                      {payoutAddress === '' && connectedAddress && (
+                        <button
+                          type="button"
+                          onClick={() => setPayoutAddress(connectedAddress)}
+                          style={{ background: 'none', border: 0, color: '#ea6a32', fontSize: 11, fontWeight: 700, cursor: 'pointer', padding: 0, marginBottom: 6 }}
+                        >
+                          Fill my wallet
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      id="bill-payout"
+                      type="text"
+                      value={payoutAddress}
+                      onChange={e => setPayoutAddress(e.target.value)}
+                      placeholder={connectedAddress ? `0x… (defaults to ${connectedAddress.slice(0, 6)}…${connectedAddress.slice(-4)})` : '0x…'}
+                      style={{ ...inp, fontFamily: 'var(--mono)', fontSize: 13, borderColor: payoutAddress && !payoutIsValid ? 'var(--danger)' : '#181715' }}
+                    />
+                    <p style={{ fontSize: 11.5, color: 'var(--mute)', marginTop: 4 }}>
+                      Direct settlement: 5% protocol fee deducted upon right-swipe payout.
+                    </p>
                   </div>
-                  <input
-                    id="bill-payout"
-                    type="text"
-                    value={payoutAddress}
-                    onChange={e => setPayoutAddress(e.target.value)}
-                    placeholder={connectedAddress ? `0x… (defaults to ${connectedAddress.slice(0, 6)}…${connectedAddress.slice(-4)})` : '0x…'}
-                    style={{ ...inp, fontFamily: 'var(--mono)', fontSize: 13, borderColor: payoutAddress && !payoutIsValid ? 'var(--danger)' : '#181715' }}
-                  />
-                </div>
+                  <div>
+                    <label style={lbl}>Payout timeline</label>
+                    <div style={{ ...inp, display: 'flex', alignItems: 'center', background: 'rgba(43, 122, 75, 0.08)', borderColor: '#181715', fontSize: 13, color: '#2b7a4b', fontWeight: 600 }}>
+                      ⚡ Instant on-chain USDC transfer upon donor swipe
+                    </div>
+                    <p style={{ fontSize: 11.5, color: 'var(--mute)', marginTop: 4 }}>
+                      Settles with zero custodial delays on Arc Blockchain.
+                    </p>
+                  </div>
+                </>
               ) : (
-                <div>
-                  <label htmlFor="bill-ext-url" style={lbl}>Campaign or payment page</label>
-                  <input
-                    id="bill-ext-url"
-                    type="url"
-                    value={externalUrl}
-                    onChange={e => setExternalUrl(e.target.value)}
-                    placeholder="https://gofundme.com/f/..."
-                    style={inp}
-                    required
-                  />
-                </div>
+                <>
+                  <div>
+                    <label htmlFor="bill-ext-url" style={lbl}>External bill, portal, or campaign link</label>
+                    <input
+                      id="bill-ext-url"
+                      type="url"
+                      value={externalUrl}
+                      onChange={e => setExternalUrl(e.target.value)}
+                      placeholder="https://hospital-portal.com/pay/... or GoFundMe"
+                      style={inp}
+                      required
+                    />
+                    <p style={{ fontSize: 11.5, color: 'var(--mute)', marginTop: 4 }}>
+                      10% manual verification fee. Donor desk pays invoice link directly.
+                    </p>
+                  </div>
+                  <div>
+                    <label style={lbl}>Verification & fulfillment</label>
+                    <div style={{ ...inp, display: 'flex', alignItems: 'center', background: 'rgba(234, 106, 50, 0.08)', borderColor: '#181715', fontSize: 13, color: 'var(--ink)', fontWeight: 600 }}>
+                      🔗 Verified manual invoice settlement
+                    </div>
+                    <p style={{ fontSize: 11.5, color: 'var(--mute)', marginTop: 4 }}>
+                      Receipt uploaded to on-chain proof feed once settled.
+                    </p>
+                  </div>
+                </>
               )}
             </div>
 
@@ -864,12 +1077,13 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
                   onChange={e => setConsent(e.target.checked)}
                   style={{ width: 15, height: 15, accentColor: '#ea6a32', cursor: 'pointer' }}
                 />
-                <span>I consent to publishing the reviewed bill details on Arc L1.</span>
+                <span>I consent to publishing the reviewed bill details on Arc Blockchain.</span>
               </label>
             </div>
 
             {!isDevBypass && wrongChain && <p style={{ fontSize: 13, color: 'var(--rose)', fontWeight: 600 }}>Switch to Arc Testnet in your wallet.</p>}
             {error && <p style={{ fontSize: 13, color: 'var(--danger)' }}>{error.message.includes('User rejected') ? 'Transaction cancelled.' : 'Transaction failed. Please try again.'}</p>}
+            {submitError && <p role="alert" style={{ fontSize: 13, color: 'var(--danger)' }}>{submitError}{pendingLinkRef.current && ' Your transaction is confirmed; retry to link this bill without another wallet payment.'}</p>}
 
             {/* Bottom Actions: Save draft + Submit */}
             <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 10, paddingTop: 6, flexWrap: 'wrap' }}>
@@ -913,7 +1127,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
               >
                 {isBusy && <Loader2 size={15} className="animate-spin" />}
                 <span>
-                  {uploading ? 'Uploading metadata…' : isConfirming ? 'Confirming on-chain…' : isPending ? 'Confirm in wallet…' : 'Publish to Arc L1 ↗'}
+                  {uploading ? 'Publishing & linking…' : isConfirming ? 'Confirming on-chain…' : isPending ? 'Confirm in wallet…' : 'Publish to Arc Blockchain ↗'}
                 </span>
               </button>
             </div>
