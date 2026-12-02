@@ -41,6 +41,8 @@ export interface VerifiedCreatedResult {
   reason?: string
   billId?: string
   requester?: string
+  payoutAddress?: string
+  metadataURI?: string
 }
 
 export async function fetchTxReceipt(rpcUrl: string, txHash: string): Promise<RpcReceipt | null> {
@@ -152,6 +154,8 @@ export function verifyCreatedReceiptLogs(
     expectedBillId?: string | null
     expectedRequester?: string | null
     expectedAmountUsdc?: string | null
+    expectedPayoutAddress?: string | null
+    expectedMetadataURI?: string | null
   },
 ): VerifiedCreatedResult {
   if (!receipt || receipt.status !== '0x1') {
@@ -168,6 +172,10 @@ export function verifyCreatedReceiptLogs(
   const expectedRequester = opts.expectedRequester?.trim().toLowerCase()
   if (!expectedRequester || !/^0x[0-9a-f]{40}$/.test(expectedRequester)) {
     return { ok: false, reason: 'Request owner is not configured' }
+  }
+  const expectedPayout = opts.expectedPayoutAddress?.trim().toLowerCase()
+  if (opts.expectedPayoutAddress && (!expectedPayout || !/^0x[0-9a-f]{40}$/.test(expectedPayout))) {
+    return { ok: false, reason: 'Bill payout address is invalid' }
   }
   let expectedAmount: bigint
   try {
@@ -190,10 +198,14 @@ export function verifyCreatedReceiptLogs(
         if (opts.expectedBillId && billId !== opts.expectedBillId) continue
         if (decoded.args.requester.toLowerCase() !== expectedRequester) continue
         if (decoded.args.amount !== expectedAmount) continue
+        if (expectedPayout && decoded.args.payoutAddress.toLowerCase() !== expectedPayout) continue
+        if (opts.expectedMetadataURI && decoded.args.metadataURI !== opts.expectedMetadataURI) continue
         return {
           ok: true,
           billId,
           requester: decoded.args.requester.toLowerCase(),
+          payoutAddress: decoded.args.payoutAddress.toLowerCase(),
+          metadataURI: decoded.args.metadataURI,
         }
       }
     } catch {

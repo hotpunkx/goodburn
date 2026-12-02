@@ -61,6 +61,8 @@ interface SwipeTabProps {
 
 type FilterOption = 'All' | 'Starred' | Category
 
+const billKey = (bill: Bill) => bill.requestId ?? `${bill.contractAddress ?? 'legacy'}:${bill.id.toString()}`
+
 function formatDeadlineDays(deadline: bigint | undefined): string {
   if (!deadline || deadline === 0n) return 'Open'
   const diffDays = Math.max(0, Math.ceil((Number(deadline) - Date.now() / 1000) / 86400))
@@ -138,15 +140,15 @@ export function SwipeTab({
 
   useEffect(() => {
     const approvedBills = (bills ?? []).filter(isDonorEligible)
-    const approvedById = new Map(approvedBills.map(b => [b.id.toString(), b]))
+    const approvedById = new Map(approvedBills.map(b => [billKey(b), b]))
 
     setQueue(prev => {
       const kept = prev.flatMap(b => {
-        const current = approvedById.get(b.id.toString())
+        const current = approvedById.get(billKey(b))
         return current ? [current] : []
       })
-      const knownIds = new Set(kept.map(b => b.id.toString()))
-      const newItems = approvedBills.filter(b => !knownIds.has(b.id.toString()))
+      const knownIds = new Set(kept.map(billKey))
+      const newItems = approvedBills.filter(b => !knownIds.has(billKey(b)))
       return [...kept, ...newItems.reverse()]
     })
   }, [bills])
@@ -155,7 +157,7 @@ export function SwipeTab({
   const deck = queue
     .filter(b => {
       if (!b || b.id == null) return false
-      const idStr = b.id.toString()
+      const idStr = billKey(b)
       if (filter === 'Starred') {
         if (!bookmarks.has(idStr)) return false
       } else if (filter !== 'All') {
@@ -173,8 +175,8 @@ export function SwipeTab({
     })
     .sort((a, b) => {
       if (!focusBillId) return 0
-      if (a.id.toString() === focusBillId) return -1
-      if (b.id.toString() === focusBillId) return 1
+      if (billKey(a) === focusBillId || a.id.toString() === focusBillId) return -1
+      if (billKey(b) === focusBillId || b.id.toString() === focusBillId) return 1
       return 0
     })
 
@@ -189,9 +191,9 @@ export function SwipeTab({
       seed: Number((b.id ?? 1n) % 100n) + 1,
       category: b.category,
       amountUSD: amtUSD,
-      billId: b.id?.toString(),
+      billId: b.id.toString(),
       requester: b.requester,
-      isBookmarked: b.id != null ? bookmarks.has(b.id.toString()) : false,
+      isBookmarked: bookmarks.has(billKey(b)),
       fundedUSD: b.funded != null ? Number(b.funded) / 1e6 : 0,
       deadlineText: formatDeadlineDays(b.deadline),
       rawBill: b,
@@ -204,8 +206,8 @@ export function SwipeTab({
   function handlePaySuccess() {
     const settled = payBill ?? undefined
     if (payBill && payBill.id != null) {
-      const idStr = payBill.id.toString()
-      setQueue(prev => prev.filter(item => item && item.id != null && item.id.toString() !== idStr))
+      const idStr = billKey(payBill)
+      setQueue(prev => prev.filter(item => billKey(item) !== idStr))
       setPayBill(null)
       setExpandedDetail(false)
     }
@@ -400,7 +402,7 @@ export function SwipeTab({
   const renderActions = (currSlide: Slide | null, controls: CardDeckControls) => {
     if (!currSlide || !currSlide.rawBill) return null
     const currentBill = currSlide.rawBill as Bill
-    const isBookmarked = currSlide.billId ? bookmarks.has(currSlide.billId) : false
+    const isBookmarked = bookmarks.has(billKey(currentBill))
 
     const actionCircle = (size: number, bg = '#ffffff'): React.CSSProperties => ({
       width: size,
@@ -459,7 +461,7 @@ export function SwipeTab({
           type="button"
           className="deck-action-btn"
           onClick={() => {
-            if (currSlide.billId) toggleBookmark(currSlide.billId)
+            toggleBookmark(billKey(currentBill))
           }}
           style={{
             ...actionCircle(46, isBookmarked ? '#edd89d' : '#f7f5ee'),
@@ -582,7 +584,7 @@ export function SwipeTab({
             <h4 style={{ font: '700 15px var(--sans)', color: 'var(--ink)' }}>About this bill</h4>
             <button
               type="button"
-              onClick={() => { if (currentSlide.billId) toggleBookmark(currentSlide.billId) }}
+              onClick={() => { if (currentCarouselBill) toggleBookmark(billKey(currentCarouselBill)) }}
               style={{ background: 'none', border: 0, color: currentSlide.isBookmarked ? 'var(--gold)' : 'var(--mute)', cursor: 'pointer', padding: 2 }}
               aria-label="Bookmark bill"
             >

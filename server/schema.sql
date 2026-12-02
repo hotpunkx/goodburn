@@ -1,11 +1,13 @@
 -- BillSwipe / GoodBurn Cloudflare D1 (SQLite) Schema
 -- Apply locally:  npx wrangler d1 execute goodburn-db --local --file=server/schema.sql
--- Apply remote:   npx wrangler d1 execute goodburn-db --remote --file=server/schema.sql
+-- Apply to a NEW remote database: npx wrangler d1 execute <database-name> --remote --file=server/schema.sql
+-- Existing production databases need server/migrations/0002_request_contract.sql instead.
 
 CREATE TABLE IF NOT EXISTS requests (
   id TEXT PRIMARY KEY,
   chain_id INTEGER NOT NULL DEFAULT 5042002,
   onchain_bill_id TEXT,
+  onchain_contract_address TEXT,
   tx_hash TEXT,
   requester_address TEXT NOT NULL,
   payout_address TEXT NOT NULL,
@@ -42,6 +44,7 @@ CREATE INDEX IF NOT EXISTS idx_requests_chain_status ON requests(chain_id, statu
 CREATE INDEX IF NOT EXISTS idx_requests_fulfillment ON requests(chain_id, fulfillment_status, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_requests_requester ON requests(requester_address);
 CREATE INDEX IF NOT EXISTS idx_requests_onchain_id ON requests(chain_id, onchain_bill_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_requests_contract_bill_unique ON requests(chain_id, onchain_contract_address, onchain_bill_id) WHERE onchain_contract_address IS NOT NULL AND onchain_bill_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_requests_donor_tx ON requests(donor_tx_hash);
 
 CREATE TABLE IF NOT EXISTS media_objects (
@@ -88,12 +91,11 @@ CREATE TABLE IF NOT EXISTS indexed_activity (
   payload_json TEXT NOT NULL,
   PRIMARY KEY (chain_id, activity_key)
 );
-
-CREATE INDEX IF NOT EXISTS idx_indexed_activity_chain_ts ON indexed_activity(chain_id, timestamp_num DESC);
+CREATE INDEX IF NOT EXISTS idx_indexed_activity_recent ON indexed_activity(chain_id, timestamp_num DESC);
 
 CREATE TABLE IF NOT EXISTS indexer_state (
   chain_id INTEGER PRIMARY KEY,
-  last_block TEXT NOT NULL,
+  last_block TEXT NOT NULL DEFAULT '0',
   ready INTEGER NOT NULL DEFAULT 0,
   updated_at INTEGER NOT NULL
 );

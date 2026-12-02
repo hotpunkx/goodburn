@@ -18,6 +18,7 @@ export interface StoredRequest {
   id: string
   chainId: number
   onchainBillId: string | null
+  onchainContractAddress?: string | null
   txHash: string | null
   requesterAddress: string
   payoutAddress: string
