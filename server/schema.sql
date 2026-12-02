@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS requests (
   id TEXT PRIMARY KEY,
   chain_id INTEGER NOT NULL DEFAULT 5042002,
   onchain_bill_id TEXT,
+  onchain_contract_address TEXT,
   tx_hash TEXT,
   requester_address TEXT NOT NULL,
   payout_address TEXT NOT NULL,
@@ -42,6 +43,7 @@ CREATE INDEX IF NOT EXISTS idx_requests_chain_status ON requests(chain_id, statu
 CREATE INDEX IF NOT EXISTS idx_requests_fulfillment ON requests(chain_id, fulfillment_status, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_requests_requester ON requests(requester_address);
 CREATE INDEX IF NOT EXISTS idx_requests_onchain_id ON requests(chain_id, onchain_bill_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_requests_contract_bill_unique ON requests(chain_id, onchain_contract_address, onchain_bill_id) WHERE onchain_contract_address IS NOT NULL AND onchain_bill_id IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS media_objects (
   key TEXT PRIMARY KEY,

@@ -6,6 +6,7 @@ import { MyBillsTab } from './MyBillsTab'
 import { useCreateBill } from '../hooks/useBillActions'
 import { usePublicClient } from 'wagmi'
 import { linkCreatedRequest, type CreatedReceipt } from '../request-link'
+import { resolveSubmissionPolicy } from '../request-submission-policy'
 import type { Bill } from '../types'
 import { CATEGORIES } from '../types'
 import { parseUnits } from 'viem'
@@ -108,7 +109,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
   const publicClient = usePublicClient()
 
   const [view,          setView]          = useState<'submit' | 'mybills'>(initialView)
-  const [devSuccess,    setDevSuccess]    = useState(false)
+  const [submissionSuccess, setSubmissionSuccess] = useState<'local' | 'pending_review' | null>(null)
   const [applicantType, setApplicantType] = useState<typeof APPLICANT_TYPES[number]>('Individual')
   const [organization,  setOrganization]  = useState('')
   const [contactEmail,  setContactEmail]  = useState('')
@@ -212,25 +213,26 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
     ? /^https?:\/\/.+/.test(externalUrl.trim())
     : (payoutAddress === '' || /^0x[0-9a-fA-F]{40}$/.test(payoutAddress))
 
-  const canSubmit = Boolean(title.trim() && pitch.trim().length <= 280 && amountValid && deadline && payoutIsValid && consent)
+  const submissionPolicy = resolveSubmissionPolicy({ payoutMode, isConnected, isDevBypass })
+  const canSubmit = Boolean(title.trim() && pitch.trim().length <= 280 && amountValid && deadline && payoutIsValid && consent && submissionPolicy.canSubmit)
   const isBusy = uploading || isPending || isConfirming
 
   useEffect(() => {
     setView(initialView)
   }, [initialView])
 
-  const effectiveSuccess = linkedRequestId !== null || devSuccess
+  const effectiveSuccess = linkedRequestId !== null || submissionSuccess !== null
 
   useEffect(() => {
-    if (effectiveSuccess && !calledRef.current) {
+    if (effectiveSuccess && submissionSuccess !== 'pending_review' && !calledRef.current) {
       calledRef.current = true
       const t = setTimeout(() => {
-        if (!isDevBypass) onUploaded()
+        if (linkedRequestId !== null) onUploaded()
         setView('mybills')
       }, 1600)
       return () => clearTimeout(t)
     }
-  }, [effectiveSuccess, isDevBypass, onUploaded])
+  }, [effectiveSuccess, linkedRequestId, submissionSuccess, onUploaded])
 
   const myBillsCount = bills.filter(
     b => b.requester && connectedAddress && b.requester.toLowerCase() === connectedAddress.toLowerCase(),
@@ -302,9 +304,9 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
 
       const requestBody = {
         chainId: isArcChain(publicClient?.chain.id) ? publicClient.chain.id : ARC_TESTNET_ID,
-        requesterAddress: connectedAddress ?? '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266',
+        requesterAddress: connectedAddress ?? (payoutMode === 'external' ? 'external-requester' : ''),
         payoutAddress: payout === '0x0000000000000000000000000000000000000000'
-          ? (connectedAddress ?? '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266')
+          ? (payoutMode === 'external' ? payout : connectedAddress ?? payout)
           : payout,
         payoutMode,
         externalUrl: payoutMode === 'external' ? externalUrl.trim() : undefined,
@@ -340,7 +342,12 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
         requestDraftRef.current = { key: requestKey, id: requestId }
       }
 
-      if (!isConnected || isDevBypass) {
+      if (submissionPolicy.success === 'pending_review') {
+        setSubmissionSuccess('pending_review')
+        return
+      }
+
+      if (submissionPolicy.success === 'local') {
         const devBill: Bill = {
           id: BigInt(Date.now()),
           requester: connectedAddress ?? 'external-requester',
@@ -365,7 +372,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
           fulfillmentStatus: 'awaiting_donor',
           isOffchain: !isConnected,
         }
-        setDevSuccess(true)
+        setSubmissionSuccess('local')
         onUploaded(devBill)
         return
       }
@@ -497,7 +504,11 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
       </div>
       <h2 style={{ font: '700 28px var(--serif)', letterSpacing: '-0.02em' }}>Bill submitted</h2>
       <p style={{ color: 'var(--mute)', fontSize: 14 }}>
-        {isDevBypass ? 'Published to your local dev queue.' : 'Your bill is live on GoodBurn.'}
+        {submissionSuccess === 'local'
+          ? 'Published to your local dev queue.'
+          : submissionSuccess === 'pending_review'
+            ? 'Saved for admin review. This bill is not yet on-chain or visible to donors.'
+            : 'On-chain bill created. It will appear to donors after admin approval.'}
       </p>
       {hash && (
         <a href={txUrl(hash)} target="_blank" rel="noreferrer" style={{ color: '#ea6a32', fontSize: 13, fontWeight: 700, textDecoration: 'underline' }}>
@@ -506,7 +517,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
       )}
       <button
         type="button"
-        onClick={() => { reset(); setDevSuccess(false); setLinkedRequestId(null); setSubmitError(null); requestDraftRef.current = null; pendingLinkRef.current = null; calledRef.current = false; setTitle(''); setPitch(''); setAmount(''); setExternalUrl('') }}
+        onClick={() => { reset(); setSubmissionSuccess(null); setLinkedRequestId(null); setSubmitError(null); requestDraftRef.current = null; pendingLinkRef.current = null; calledRef.current = false; setTitle(''); setPitch(''); setAmount(''); setExternalUrl('') }}
         style={{ background: '#ea6a32', color: '#181715', border: '1.5px solid #181715', boxShadow: '3px 3px 0 #181715', borderRadius: 8, padding: '12px 28px', fontSize: 14, fontWeight: 700, cursor: 'pointer', marginTop: 8 }}
       >
         Submit another
@@ -1082,6 +1093,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
             </div>
 
             {!isDevBypass && wrongChain && <p style={{ fontSize: 13, color: 'var(--rose)', fontWeight: 600 }}>Switch to Arc Testnet in your wallet.</p>}
+            {!submissionPolicy.canSubmit && payoutMode === 'direct' && <p role="alert" style={{ fontSize: 13, color: 'var(--rose)', fontWeight: 600 }}>Connect your wallet to publish a Direct Wallet bill.</p>}
             {error && <p style={{ fontSize: 13, color: 'var(--danger)' }}>{error.message.includes('User rejected') ? 'Transaction cancelled.' : 'Transaction failed. Please try again.'}</p>}
             {submitError && <p role="alert" style={{ fontSize: 13, color: 'var(--danger)' }}>{submitError}{pendingLinkRef.current && ' Your transaction is confirmed; retry to link this bill without another wallet payment.'}</p>}
 

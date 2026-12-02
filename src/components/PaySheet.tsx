@@ -26,7 +26,7 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
   const [mode,       setMode]       = useState<'full' | 'partial'>('full')
   const [partialAmt, setPartialAmt] = useState('')
   const { raw: balance, display: balDisplay } = useUSDCBalance(address)
-  const { payBill, contribute, isPending, isConfirming, isSuccess, hash, error, reset, isApproved } = usePayBill()
+  const { payBill, contribute, isPending, isConfirming, isSuccess, hash, error, reset, isApproved } = usePayBill(bill?.contractAddress)
   const preApprove = usePreApprove()
   const syncedHashRef = useRef<string | null>(null)
   const [recordState, setRecordState] = useState<'idle' | 'syncing' | 'synced' | 'error'>('idle')
@@ -90,7 +90,7 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
   }
 
   function handleClose() {
-    if (recordState === 'syncing') return
+    if (recordState === 'syncing' || recordState === 'error') return
     if (isSuccess) onSuccess()
     reset()
     setTxNote(''); setPartialAmt(''); setMode('full')
@@ -158,7 +158,7 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
                     </div>
                   )}
                   <button onClick={handleClose}
-                    disabled={recordState === 'syncing'}
+                    disabled={recordState === 'syncing' || recordState === 'error'}
                     style={{ marginTop: 8, width: '100%', background: GOLD, color: '#17130e', border: 0, borderRadius: 16, padding: '15px 0', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>
                     Done
                   </button>
@@ -244,7 +244,7 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
                   )}
 
                   {/* Pre-approve banner — shown when not yet pre-approved */}
-                  {!isApproved && !preApprove.isApproved && (
+                  {!bill.contractAddress && !isApproved && !preApprove.isApproved && (
                     <div style={{ background: 'rgba(233,200,128,.07)', border: '1px solid rgba(233,200,128,.2)', borderRadius: 14, padding: '12px 14px', marginBottom: 4 }}>
                       <p style={{ fontSize: 12, color: 'var(--gold)', fontWeight: 600, marginBottom: 6 }}>
                         ⚡ Enable instant payments

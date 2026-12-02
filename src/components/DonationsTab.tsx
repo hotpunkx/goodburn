@@ -87,6 +87,7 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
 
   const { payBatch, payBatchFromVault, isPending } = usePayBill()
   const { vaultRaw, deposit, withdraw, isPending: vaultPending } = useDonorVault()
+  const billKey = (bill: Bill) => bill.requestId ?? bill.id.toString()
   const vaultUSD = parseFloat(formatUnits(vaultRaw, USDC_DECIMALS))
 
   const [manualRecords, setManualRecords] = useState<ManualDonationRecord[]>(() => {
@@ -122,7 +123,7 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
   }
 
   function handleMarkPaidManually(bill: Bill) {
-    const idStr = bill.id?.toString() ?? String(Date.now())
+    const idStr = billKey(bill)
     if (manualRecords.some(r => r.id === idStr)) return
     const next: ManualDonationRecord = {
       id: idStr,
@@ -176,7 +177,7 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
 
     for (const act of activity ?? []) {
       const idStr = act.billId.toString()
-      const matchedBill = (bills ?? []).find(b => b.id?.toString() === idStr)
+      const matchedBill = (bills ?? []).find(b => !b.contractAddress && b.id?.toString() === idStr)
       const status: DonationStatus = act.txHash ? 'onchain_verified' : 'paid'
       list.push({
         key: `act-${idStr}-${act.timestamp.toString()}`,
@@ -192,8 +193,8 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
 
     for (const b of bills ?? []) {
       if (!b || b.id == null) continue
-      const idStr = b.id.toString()
-      if (b.status === 'Paid' && !list.some(i => i.rawBill?.id?.toString() === idStr)) {
+      const idStr = billKey(b)
+      if (b.status === 'Paid' && !list.some(i => i.rawBill && billKey(i.rawBill) === idStr)) {
         list.push({
           key: `paid-${idStr}`,
           billId: idStr,
@@ -235,7 +236,7 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
   const filtered = filter === 'all' ? items : items.filter(i => i.status === filter)
 
   const selectedBills = useMemo(
-    () => payLaterItems.filter(i => i.billId && selectedIds.has(i.billId)),
+    () => payLaterItems.filter(i => i.billId && selectedIds.has(i.billId) && !i.rawBill?.contractAddress),
     [payLaterItems, selectedIds],
   )
   const selectedTotalUSD = useMemo(
@@ -255,10 +256,11 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
 
   function toggleSelectAll() {
     setBatchError(null)
-    if (selectedBills.length === payLaterItems.length && payLaterItems.length > 0) {
+    const batchable = payLaterItems.filter(i => !i.rawBill?.contractAddress)
+    if (selectedBills.length === batchable.length && batchable.length > 0) {
       setSelectedIds(new Set())
     } else {
-      setSelectedIds(new Set(payLaterItems.map(i => i.billId!).filter(Boolean)))
+      setSelectedIds(new Set(batchable.map(i => i.billId!).filter(Boolean)))
     }
   }
 
@@ -670,7 +672,7 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {filtered.map(item => {
             const meta = STATUS_META[item.status]
-            const isSelectable = item.status === 'pay_later' && Boolean(item.billId)
+            const isSelectable = item.status === 'pay_later' && Boolean(item.billId) && !item.rawBill?.contractAddress
             const isChecked = isSelectable && selectedIds.has(item.billId!)
             return (
               <div
@@ -747,7 +749,7 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
                   </span>
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    {item.rawBill?.id != null && <TeamProofPill billId={item.rawBill.id} />}
+                    {item.rawBill?.id != null && !item.rawBill.contractAddress && <TeamProofPill billId={item.rawBill.id} />}
                     {item.status === 'onchain_verified' && item.rawBill && onOpenVerified && (
                       <button
                         type="button"

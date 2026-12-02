@@ -184,6 +184,8 @@ function fromDbRequest(r: StoredRequest, idx: number): Bill {
     category:           r.category,
     imageUrl:           r.imageUrl ?? undefined,
     requestId:          r.id,
+    contractAddress:    r.onchainContractAddress && /^0x[0-9a-fA-F]{40}$/.test(r.onchainContractAddress)
+      ? r.onchainContractAddress as `0x${string}` : undefined,
     payoutMode:         r.payoutMode,
     externalUrl:        r.externalUrl ?? undefined,
     verificationStatus: r.verificationStatus,
@@ -199,7 +201,11 @@ function mergeChainAndDbBills(chainBills: Bill[], dbRequests: StoredRequest[]): 
   const offchainOnly: Bill[] = []
 
   dbRequests.forEach((r, idx) => {
-    if (r.onchainBillId) {
+    // The indexer reads the legacy v2 contract. External v3 IDs start again at 1,
+    // so they must never be joined to v2 rows by numeric ID alone.
+    if (r.onchainBillId && r.payoutMode === 'external') {
+      if (r.verificationStatus !== 'rejected') offchainOnly.push(fromDbRequest(r, idx))
+    } else if (r.onchainBillId) {
       byOnchainId.set(r.onchainBillId, r)
     } else if (r.verificationStatus !== 'rejected') {
       offchainOnly.push(fromDbRequest(r, idx))
@@ -215,6 +221,8 @@ function mergeChainAndDbBills(chainBills: Bill[], dbRequests: StoredRequest[]): 
         ...b,
         imageUrl:           b.imageUrl || match.imageUrl || undefined,
         requestId:          match.id,
+        contractAddress:    match.onchainContractAddress && /^0x[0-9a-fA-F]{40}$/.test(match.onchainContractAddress)
+          ? match.onchainContractAddress as `0x${string}` : undefined,
         payoutMode:         match.payoutMode,
         externalUrl:        match.externalUrl ?? undefined,
         verificationStatus: match.verificationStatus,

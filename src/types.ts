@@ -18,6 +18,7 @@ export interface Bill {
   category?: string
   imageUrl?: string
   requestId?: string
+  contractAddress?: `0x${string}`
   payoutMode?: 'direct' | 'external'
   externalUrl?: string
   verificationStatus?: 'pending_review' | 'unverified' | 'verified' | 'rejected'

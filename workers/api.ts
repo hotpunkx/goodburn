@@ -13,6 +13,9 @@ import {
   verifyPaymentReceiptLogs,
   verifyProfileSignature,
 } from '../server/onchainVerify'
+import { validateAdminTransition } from '../server/adminTransitions'
+import { resolveBillContract } from '../server/contractRouting'
+import { EXTERNAL_TREASURY, externalMetadataURI, validExternalContract } from '../server/externalPublish'
 
 type WorkerEnv = Env & {
   MEDIA_PUBLIC_BASE_URL?: string
@@ -27,6 +30,7 @@ type WorkerEnv = Env & {
   RESEND_API_KEY?: string
   CIRCLE_WEBHOOK_SECRET?: string
   ALLOW_UNSIGNED_PROFILE?: string
+  GOODBURN_EXTERNAL_TESTNET_ADDRESS?: string
 }
 
 const ARC_TESTNET_ID = 5042002
@@ -37,6 +41,8 @@ const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'i
 const CONTRACT_READ_ABI = parseAbi([
   'function billCount() view returns (uint256)',
   'function getBill(uint256 id) view returns ((uint256 id, address requester, address payoutAddress, uint256 amount, uint256 funded, string metadataURI, uint256 deadline, uint8 status, address paidBy, uint256 paidAt, string txNote))',
+  'function manualTreasury() view returns (address)',
+  'function isExternalBill(uint256 id) view returns (bool)',
 ])
 const PAID_EVENT_ABI = parseAbiItem(
   'event BillPaid(uint256 indexed id, address indexed payer, address indexed requester, uint256 amount, string txNote, uint256 timestamp)',
@@ -47,6 +53,7 @@ interface RequestRow {
   id: string
   chain_id: number
   onchain_bill_id: string | null
+  onchain_contract_address?: string | null
   tx_hash: string | null
   requester_address: string
   payout_address: string
@@ -84,6 +91,7 @@ function mapRequestRow(r: RequestRow, includeAdminFields = false) {
     id: r.id,
     chainId: r.chain_id,
     onchainBillId: r.onchain_bill_id,
+    onchainContractAddress: r.onchain_contract_address ?? null,
     txHash: r.tx_hash,
     requesterAddress: r.requester_address,
     payoutAddress: r.payout_address,
@@ -591,9 +599,14 @@ export default {
         const body = parsed.data
         if (!body.onchainBillId || !body.txHash) return json({ error: 'onchainBillId and txHash required' }, 400)
 
-        const row = await env.DB.prepare('SELECT id, chain_id, requester_address, amount_usdc FROM requests WHERE id = ?')
-          .bind(id).first<{ id: string; chain_id: number; requester_address: string; amount_usdc: string }>()
+        const row = await env.DB.prepare('SELECT id, chain_id, payout_mode, requester_address, amount_usdc, onchain_bill_id, tx_hash FROM requests WHERE id = ?')
+          .bind(id).first<{ id: string; chain_id: number; payout_mode: 'direct' | 'external'; requester_address: string; amount_usdc: string; onchain_bill_id: string | null; tx_hash: string | null }>()
         if (!row) return json({ error: 'Request not found' }, 404)
+        if (row.payout_mode !== 'direct') return json({ error: 'External bills require admin publication' }, 409)
+        if (row.onchain_bill_id) {
+          if (row.onchain_bill_id === body.onchainBillId && row.tx_hash?.toLowerCase() === body.txHash.toLowerCase()) return json({ ok: true, idempotent: true })
+          return json({ error: 'Request is already linked to another bill' }, 409)
+        }
 
         const { rpcUrl, contractAddress } = resolveChainConfig(env, row.chain_id)
         const receipt = await fetchTxReceipt(rpcUrl, body.txHash)
@@ -605,9 +618,14 @@ export default {
         })
         if (!verified.ok) return json({ error: verified.reason || 'Invalid BillCreated tx' }, 409)
 
-        await env.DB.prepare(
-          'UPDATE requests SET onchain_bill_id = ?, tx_hash = COALESCE(?, tx_hash), updated_at = ? WHERE id = ?',
-        ).bind(String(body.onchainBillId), body.txHash ?? null, Date.now(), id).run()
+        const duplicate = await env.DB.prepare('SELECT id FROM requests WHERE chain_id = ? AND LOWER(onchain_contract_address) = ? AND onchain_bill_id = ? AND id != ?')
+          .bind(row.chain_id, contractAddress.toLowerCase(), body.onchainBillId, id).first()
+        if (duplicate) return json({ error: 'On-chain bill is already linked to another request' }, 409)
+
+        const linked = await env.DB.prepare(
+          'UPDATE requests SET onchain_bill_id = ?, onchain_contract_address = ?, tx_hash = ?, updated_at = ? WHERE id = ? AND onchain_bill_id IS NULL',
+        ).bind(String(body.onchainBillId), contractAddress, body.txHash, Date.now(), id).run()
+        if (!linked.meta.changes) return json({ error: 'Request changed during bill link; refresh and try again' }, 409)
         const updated = await env.DB.prepare('SELECT * FROM requests WHERE id = ?').bind(id).first<RequestRow>()
         return json({ ok: true, request: updated ? mapRequestRow(updated) : undefined })
       }
@@ -622,8 +640,8 @@ export default {
           return json({ error: 'paidBy and txHash are required' }, 400)
         }
         const row = await env.DB.prepare(
-          'SELECT id, chain_id, onchain_bill_id, payout_mode, amount_usdc, funded_usdc, donor_tx_hash, verification_status FROM requests WHERE id = ? OR onchain_bill_id = ?',
-        ).bind(id, id).first<RequestRow>()
+          'SELECT id, chain_id, onchain_bill_id, onchain_contract_address, payout_mode, amount_usdc, funded_usdc, donor_tx_hash, verification_status FROM requests WHERE id = ?',
+        ).bind(id).first<RequestRow>()
         if (!row) return json({ error: 'Request not found' }, 404)
 
         // Prevent duplicate txHash replay
@@ -635,7 +653,13 @@ export default {
           .bind(txHashNorm, row.id).first()
         if (usedElsewhere) return json({ error: 'Transaction hash already applied to another bill' }, 409)
 
-        const { rpcUrl, contractAddress } = resolveChainConfig(env, row.chain_id)
+        const { rpcUrl, contractAddress: legacyContract } = resolveChainConfig(env, row.chain_id)
+        let contractAddress: string
+        try {
+          contractAddress = resolveBillContract({ payoutMode: row.payout_mode, onchainContractAddress: row.onchain_contract_address ?? null }, legacyContract)
+        } catch {
+          return json({ error: 'Bill contract is not configured' }, 409)
+        }
         const receipt = await fetchTxReceipt(rpcUrl, body.txHash)
         const verified = verifyPaymentReceiptLogs(receipt, {
           contractAddress,
@@ -659,11 +683,13 @@ export default {
         const nextFunded = formatUnits(chainFunded, 6)
         const nextFulfillment = isFull ? (row.payout_mode === 'external' ? 'donor_paid_pending_manual' : 'verified') : 'awaiting_donor'
         const nextVerification = isFull && row.payout_mode !== 'external' ? 'verified' : row.verification_status
-        const nextStatus = isFull && row.payout_mode !== 'external' ? 'Paid' : 'Open'
+        // A funded external bill has already settled on-chain to treasury.
+        // Keep manual fulfillment pending, but remove it from the donor deck now.
+        const nextStatus = isFull ? 'Paid' : 'Open'
 
-        await env.DB.prepare(
+        const paymentUpdate = await env.DB.prepare(
           `UPDATE requests SET funded_usdc = ?, paid_by = ?, donor_tx_hash = ?,
-           paid_at = ?, fulfillment_status = ?, verification_status = ?, status = ?, updated_at = ? WHERE id = ?`,
+           paid_at = ?, fulfillment_status = ?, verification_status = ?, status = ?, updated_at = ? WHERE id = ? AND funded_usdc = ?`,
         ).bind(
           nextFunded,
           (verified.payer || body.paidBy).toLowerCase(),
@@ -674,7 +700,9 @@ export default {
           nextStatus,
           now,
           row.id,
+          row.funded_usdc,
         ).run()
+        if (!paymentUpdate.meta.changes) return json({ error: 'Payment record changed; refresh and retry sync' }, 409)
 
         const updated = await env.DB.prepare('SELECT * FROM requests WHERE id = ?').bind(row.id).first<RequestRow>()
         return json({ ok: true, request: updated ? mapRequestRow(updated) : undefined })
@@ -687,7 +715,7 @@ export default {
         const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit') || 50)))
         const offset = Math.max(0, Number(url.searchParams.get('offset') || 0))
 
-        let sql = `SELECT id, chain_id, onchain_bill_id, tx_hash, requester_address, payout_address,
+        let sql = `SELECT id, chain_id, onchain_bill_id, onchain_contract_address, tx_hash, requester_address, payout_address,
                           payout_mode, external_url, title, pitch, category, amount_usdc, funded_usdc, deadline,
                           image_key, image_url, applicant_type, organization, funds_use, urgent,
                           status, fulfillment_status, verification_status, paid_by, donor_tx_hash, paid_at,
@@ -783,6 +811,84 @@ export default {
           return json({ requests: res.results.map(r => mapRequestRow(r, true)) })
         }
 
+        // Prepare and confirm a wallet-signed v3 bill for a no-wallet requester.
+        if (path.startsWith('/api/admin/requests/') && path.endsWith('/publish-intent') && request.method === 'GET') {
+          const id = decodeURIComponent(path.slice('/api/admin/requests/'.length, -'/publish-intent'.length))
+          const row = await env.DB.prepare('SELECT * FROM requests WHERE id = ?').bind(id).first<RequestRow>()
+          if (!row) return json({ error: 'Request not found' }, 404)
+          if (row.payout_mode !== 'external' || row.verification_status !== 'pending_review' || row.onchain_bill_id) {
+            return json({ error: 'Request is not awaiting external publication' }, 409)
+          }
+          const contractAddress = env.GOODBURN_EXTERNAL_TESTNET_ADDRESS
+          if (row.chain_id !== ARC_TESTNET_ID || !validExternalContract(contractAddress)) {
+            return json({ error: 'External testnet contract is not configured' }, 503)
+          }
+          const { rpcUrl } = resolveChainConfig(env, row.chain_id)
+          const client = createPublicClient({ transport: http(rpcUrl) })
+          const treasury = await client.readContract({ address: contractAddress, abi: CONTRACT_READ_ABI, functionName: 'manualTreasury' })
+          if (treasury.toLowerCase() !== EXTERNAL_TREASURY.toLowerCase()) {
+            return json({ error: 'External contract treasury does not match configured treasury' }, 409)
+          }
+          return json({
+            contractAddress,
+            treasury,
+            amountUsdc: row.amount_usdc,
+            metadataURI: externalMetadataURI(row),
+            deadline: row.deadline,
+            chainId: row.chain_id,
+          })
+        }
+
+        if (path.startsWith('/api/admin/requests/') && path.endsWith('/publish') && request.method === 'POST') {
+          const id = decodeURIComponent(path.slice('/api/admin/requests/'.length, -'/publish'.length))
+          const parsed = await readJsonBody<{ txHash?: string; onchainBillId?: string; publisher?: string }>(request)
+          if (!parsed.ok) return json({ error: 'Invalid JSON body' }, 400)
+          const { txHash, onchainBillId, publisher } = parsed.data
+          if (!txHash || !/^0x[0-9a-fA-F]{64}$/.test(txHash) || !onchainBillId || !/^\d+$/.test(onchainBillId) || !publisher || !/^0x[0-9a-fA-F]{40}$/.test(publisher)) {
+            return json({ error: 'Valid txHash, onchainBillId, and publisher required' }, 400)
+          }
+          const row = await env.DB.prepare('SELECT * FROM requests WHERE id = ?').bind(id).first<RequestRow>()
+          if (!row) return json({ error: 'Request not found' }, 404)
+          if (row.payout_mode !== 'external' || row.verification_status !== 'pending_review' || row.onchain_bill_id) {
+            return json({ error: 'Request is not awaiting external publication' }, 409)
+          }
+          const contractAddress = env.GOODBURN_EXTERNAL_TESTNET_ADDRESS
+          if (row.chain_id !== ARC_TESTNET_ID || !validExternalContract(contractAddress)) {
+            return json({ error: 'External testnet contract is not configured' }, 503)
+          }
+          const { rpcUrl } = resolveChainConfig(env, row.chain_id)
+          const client = createPublicClient({ transport: http(rpcUrl) })
+          const treasury = await client.readContract({ address: contractAddress, abi: CONTRACT_READ_ABI, functionName: 'manualTreasury' })
+          if (treasury.toLowerCase() !== EXTERNAL_TREASURY.toLowerCase()) {
+            return json({ error: 'External contract treasury does not match configured treasury' }, 409)
+          }
+          const receipt = await fetchTxReceipt(rpcUrl, txHash)
+          const verified = verifyCreatedReceiptLogs(receipt, {
+            contractAddress,
+            expectedBillId: onchainBillId,
+            expectedRequester: publisher,
+            expectedPayoutAddress: treasury,
+            expectedAmountUsdc: row.amount_usdc,
+            expectedMetadataURI: externalMetadataURI(row),
+          })
+          if (!verified.ok) return json({ error: verified.reason || 'BillCreated event not verified' }, 409)
+          const [bill, externalFlag] = await Promise.all([
+            client.readContract({ address: contractAddress, abi: CONTRACT_READ_ABI, functionName: 'getBill', args: [BigInt(onchainBillId)] }),
+            client.readContract({ address: contractAddress, abi: CONTRACT_READ_ABI, functionName: 'isExternalBill', args: [BigInt(onchainBillId)] }),
+          ])
+          if (!externalFlag || bill.status !== 0 || bill.funded !== 0n || bill.deadline !== BigInt(row.deadline) || bill.payoutAddress.toLowerCase() !== treasury.toLowerCase()) {
+            return json({ error: 'Published bill state does not match request' }, 409)
+          }
+          const result = await env.DB.prepare(
+            `UPDATE requests SET onchain_bill_id = ?, onchain_contract_address = ?, tx_hash = ?,
+             requester_address = ?, payout_address = ?, updated_at = ?
+             WHERE id = ? AND onchain_bill_id IS NULL AND verification_status = 'pending_review' AND updated_at = ?`,
+          ).bind(onchainBillId, contractAddress, txHash, publisher.toLowerCase(), treasury.toLowerCase(), Date.now(), id, row.updated_at ?? row.created_at).run()
+          if (!result.meta.changes) return json({ error: 'Request changed during publication; refresh and try again' }, 409)
+          const updated = await env.DB.prepare('SELECT * FROM requests WHERE id = ?').bind(id).first<RequestRow>()
+          return json({ ok: true, request: updated ? mapRequestRow(updated, true) : undefined })
+        }
+
         if (path.startsWith('/api/admin/requests/') && path.endsWith('/verify') && request.method === 'POST') {
           const id = decodeURIComponent(path.slice('/api/admin/requests/'.length, -'/verify'.length))
           const parsed = await readJsonBody<{ action?: string; fulfillmentProof?: string; adminNote?: string }>(request)
@@ -791,6 +897,18 @@ export default {
           if (!body.action || !['verify', 'mark_manual_paid', 'reject'].includes(body.action)) {
             return json({ error: 'Valid action required' }, 400)
           }
+          const existing = await env.DB.prepare('SELECT * FROM requests WHERE id = ?').bind(id).first<RequestRow>()
+          if (!existing) return json({ error: 'Request not found' }, 404)
+          const transitionError = validateAdminTransition(body.action as 'verify' | 'mark_manual_paid' | 'reject', {
+            payoutMode: existing.payout_mode,
+            onchainBillId: existing.onchain_bill_id,
+            txHash: existing.tx_hash,
+            fulfillmentStatus: existing.fulfillment_status,
+            donorTxHash: existing.donor_tx_hash,
+            fundedUsdc: existing.funded_usdc,
+            verificationStatus: existing.verification_status,
+          }, body.fulfillmentProof)
+          if (transitionError) return json({ error: transitionError }, 409)
           const now = Date.now()
           const isReject = body.action === 'reject'
           const isManualPaid = body.action === 'mark_manual_paid'
@@ -798,26 +916,16 @@ export default {
           const fulfillment = isReject ? 'rejected' : isManualPaid ? 'verified' : null
           const status = isReject ? 'Cancelled' : isManualPaid ? 'Paid' : null
 
-          await env.DB.prepare(
+          const result = await env.DB.prepare(
             `UPDATE requests SET verification_status = ?,
-             fulfillment_status = CASE
-               WHEN ? IS NOT NULL THEN ?
-               WHEN fulfillment_status = 'donor_paid_pending_manual' THEN 'verified'
-               ELSE fulfillment_status
-             END,
-             status = CASE
-               WHEN ? IS NOT NULL THEN ?
-               WHEN fulfillment_status = 'donor_paid_pending_manual' THEN 'Paid'
-               ELSE status
-             END,
+             fulfillment_status = COALESCE(?, fulfillment_status),
+             status = COALESCE(?, status),
              fulfillment_proof = COALESCE(?, fulfillment_proof),
              admin_note = COALESCE(?, admin_note),
-             verified_by = ?, verified_at = ?, updated_at = ? WHERE id = ?`,
+             verified_by = ?, verified_at = ?, updated_at = ? WHERE id = ? AND updated_at = ?`,
           ).bind(
             verification,
             fulfillment,
-            fulfillment,
-            status,
             status,
             body.fulfillmentProof?.trim() || null,
             body.adminNote?.trim() || null,
@@ -825,7 +933,9 @@ export default {
             now,
             now,
             id,
+            existing.updated_at ?? existing.created_at,
           ).run()
+          if (!result.meta.changes) return json({ error: 'Request changed during review; refresh and try again' }, 409)
           const updated = await env.DB.prepare('SELECT * FROM requests WHERE id = ?').bind(id).first<RequestRow>()
           return json({ ok: true, request: updated ? mapRequestRow(updated, true) : undefined })
         }

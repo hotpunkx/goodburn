@@ -12,11 +12,11 @@ function useArcChainId() {
   return isArcChain(chainId) ? chainId : ARC_TESTNET_ID
 }
 
-export function usePayBill() {
+export function usePayBill(targetContractAddress?: `0x${string}`) {
   const { chainId, address } = useAccount()
   const { switchChain } = useSwitchChain()
   const arcChainId = useArcChainId()
-  const contractAddress = getBillSwipeAddress(arcChainId)
+  const contractAddress = targetContractAddress ?? getBillSwipeAddress(arcChainId)
   const usdcAddress = USDC_ADDRESS_BY_CHAIN[arcChainId]
   const publicClient = usePublicClient({ chainId: arcChainId })
 

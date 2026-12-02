@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
-import { useSignMessage } from 'wagmi'
+import { useAccount, usePublicClient, useSignMessage, useSwitchChain, useWriteContract } from 'wagmi'
+import { decodeEventLog, parseUnits } from 'viem'
 import {
   CheckCircle2,
   ExternalLink,
@@ -13,7 +14,8 @@ import {
   KeyRound,
 } from 'lucide-react'
 import type { StoredRequest } from '../../server/localStore'
-import { txUrl, formatAddress } from '../contract'
+import { BILLSWIPE_ABI, ARC_TESTNET_ID, txUrl, formatAddress } from '../contract'
+import { GOODBURN_EVENT_ABI } from '../../server/onchainVerify'
 
 interface AdminTabProps {
   adminAddress?: string
@@ -41,6 +43,10 @@ function safeHttpUrl(raw?: string | null, allowRelativeMedia = false): string | 
 export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
   const isLocalPreview = typeof window !== 'undefined' && /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname)
   const { signMessageAsync } = useSignMessage()
+  const { address: publisher, chainId: walletChainId } = useAccount()
+  const { switchChainAsync } = useSwitchChain()
+  const { writeContractAsync } = useWriteContract()
+  const publicClient = usePublicClient({ chainId: ARC_TESTNET_ID })
   const [token, setToken] = useState<string | null>(() => {
     try { return sessionStorage.getItem(ADMIN_TOKEN_KEY) } catch { return null }
   })
@@ -53,6 +59,7 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
   const [filter, setFilter] = useState<AdminFilter>('needs_manual')
   const [proofMap, setProofMap] = useState<Record<string, string>>({})
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [publishRetry, setPublishRetry] = useState<Record<string, { txHash: string; onchainBillId: string; publisher: string }>>({})
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
   const saveToken = (t: string | null) => {
@@ -171,11 +178,79 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
         saveToken(null)
         throw new Error('Session expired')
       }
-      if (!res.ok) throw new Error('Update failed')
+      if (!res.ok) {
+        const payload = await res.json().catch(() => null) as { error?: string } | null
+        throw new Error(payload?.error || 'Update failed')
+      }
       await loadRequests()
       onSynced?.()
     } catch (e) {
       setErrorMsg(e instanceof Error ? e.message : 'Action failed')
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  async function publishExternal(id: string) {
+    if (!token) return
+    setBusyId(id)
+    setErrorMsg(null)
+    try {
+      let linked = publishRetry[id]
+      if (!linked) {
+        try {
+          const saved = sessionStorage.getItem(`goodburn_publish_${id}`)
+          if (saved) linked = JSON.parse(saved) as { txHash: string; onchainBillId: string; publisher: string }
+        } catch { /* retry normally */ }
+      }
+      if (!linked) {
+        if (!publisher || !publicClient) throw new Error('Connect an admin wallet to publish this bill on Arc Testnet')
+        if (walletChainId !== ARC_TESTNET_ID) await switchChainAsync({ chainId: ARC_TESTNET_ID })
+        const intentRes = await fetch(`/api/admin/requests/${encodeURIComponent(id)}/publish-intent`, {
+          headers: { Authorization: `Bearer ${token}` },
+        })
+        const intent = await intentRes.json() as {
+          error?: string; contractAddress?: `0x${string}`; treasury?: `0x${string}`
+          amountUsdc?: string; metadataURI?: string; deadline?: number
+        }
+        if (!intentRes.ok || !intent.contractAddress || !intent.treasury || !intent.amountUsdc || !intent.metadataURI || !intent.deadline) {
+          throw new Error(intent.error || 'Publication intent unavailable')
+        }
+        const txHash = await writeContractAsync({
+          address: intent.contractAddress,
+          abi: BILLSWIPE_ABI,
+          functionName: 'createBill',
+          args: [parseUnits(intent.amountUsdc, 6), intent.metadataURI, BigInt(intent.deadline), intent.treasury, true],
+          chainId: ARC_TESTNET_ID,
+        })
+        const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash })
+        if (receipt.status !== 'success') throw new Error('On-chain publication failed')
+        let onchainBillId = ''
+        for (const log of receipt.logs) {
+          if (log.address.toLowerCase() !== intent.contractAddress.toLowerCase()) continue
+          try {
+            const event = decodeEventLog({ abi: GOODBURN_EVENT_ABI, topics: log.topics, data: log.data })
+            if (event.eventName === 'BillCreated') { onchainBillId = event.args.id.toString(); break }
+          } catch { /* unrelated event */ }
+        }
+        if (!onchainBillId) throw new Error(`Bill creation confirmed (${txHash}), but event was not decoded. Save this transaction hash for recovery.`)
+        linked = { txHash, onchainBillId, publisher }
+        setPublishRetry(prev => ({ ...prev, [id]: linked! }))
+        try { sessionStorage.setItem(`goodburn_publish_${id}`, JSON.stringify(linked)) } catch { /* in-memory retry still works */ }
+      }
+      const linkRes = await fetch(`/api/admin/requests/${encodeURIComponent(id)}/publish`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify(linked),
+      })
+      const linkResult = await linkRes.json() as { error?: string }
+      if (!linkRes.ok) throw new Error(linkResult.error || 'Confirmed bill could not be linked; retry without paying gas again')
+      setPublishRetry(prev => { const next = { ...prev }; delete next[id]; return next })
+      try { sessionStorage.removeItem(`goodburn_publish_${id}`) } catch { /* no-op */ }
+      await loadRequests()
+      onSynced?.()
+    } catch (error) {
+      setErrorMsg(error instanceof Error ? error.message : 'Publication failed')
     } finally {
       setBusyId(null)
     }
@@ -572,10 +647,10 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
                         fontSize: 12.5,
                       }}
                     />
-                    {r.payoutMode === 'external' && (
+                    {r.payoutMode === 'external' && isManualPending && (
                       <button
                         type="button"
-                        disabled={busyId === r.id}
+                        disabled={busyId === r.id || !proofMap[r.id]?.trim()}
                         onClick={() => void handleAction(r.id, 'mark_manual_paid')}
                         style={{
                           padding: '7px 14px',
@@ -591,7 +666,17 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
                         Mark Paid & Verify ✓
                       </button>
                     )}
-                    {!isVerified && (
+                    {r.payoutMode === 'external' && isPendingReview && !r.onchainBillId && (
+                      <button
+                        type="button"
+                        disabled={busyId === r.id}
+                        onClick={() => void publishExternal(r.id)}
+                        style={{ padding: '7px 12px', borderRadius: 8, border: '1.5px solid #181715', background: '#ea6a32', color: '#181715', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                      >
+                        {publishRetry[r.id] ? 'Retry bill link' : 'Publish on Arc'}
+                      </button>
+                    )}
+                    {!isVerified && r.onchainBillId && r.txHash && (
                       <button
                         type="button"
                         disabled={busyId === r.id}
@@ -609,6 +694,11 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
                       >
                         Approve & Publish ✓
                       </button>
+                    )}
+                    {!isVerified && (!r.onchainBillId || !r.txHash) && (
+                      <span style={{ fontSize: 11, fontWeight: 700, color: '#9a4c1b' }}>
+                        Awaiting confirmed on-chain bill before approval
+                      </span>
                     )}
                     <button
                       type="button"
