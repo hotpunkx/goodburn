@@ -7,6 +7,7 @@ import { useCreateBill } from '../hooks/useBillActions'
 import { usePublicClient } from 'wagmi'
 import { linkCreatedRequest, type CreatedReceipt } from '../request-link'
 import { resolveSubmissionPolicy } from '../request-submission-policy'
+import { readTrackedRequests, saveTrackedRequest } from '../request-status'
 import type { Bill } from '../types'
 import { CATEGORIES } from '../types'
 import { parseUnits } from 'viem'
@@ -236,7 +237,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
 
   const myBillsCount = bills.filter(
     b => b.requester && connectedAddress && b.requester.toLowerCase() === connectedAddress.toLowerCase(),
-  ).length
+  ).length + (() => { try { return readTrackedRequests(localStorage).length } catch { return 0 } })()
 
   async function handleScorePitch() {
     if (!pitch.trim()) return
@@ -343,6 +344,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
       }
 
       if (submissionPolicy.success === 'pending_review') {
+        try { saveTrackedRequest(localStorage, { id: requestId, title: title.trim() }) } catch { /* requester can still copy the reference below */ }
         setSubmissionSuccess('pending_review')
         return
       }
@@ -510,11 +512,19 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
             ? 'Saved for admin review. This bill is not yet on-chain or visible to donors.'
             : 'On-chain bill created. It will appear to donors after admin approval.'}
       </p>
+      {submissionSuccess === 'pending_review' && requestDraftRef.current?.id && (
+        <p style={{ color: 'var(--mute)', fontSize: 12 }}>Tracking reference: <code>{requestDraftRef.current.id}</code>. Save this to check status on another device.</p>
+      )}
       {hash && (
         <a href={txUrl(hash)} target="_blank" rel="noreferrer" style={{ color: '#ea6a32', fontSize: 13, fontWeight: 700, textDecoration: 'underline' }}>
           View on explorer
         </a>
       )}
+      <button
+        type="button"
+        onClick={() => setView('mybills')}
+        style={{ background: '#fff', color: '#181715', border: '1.5px solid #181715', borderRadius: 8, padding: '11px 24px', fontWeight: 700, cursor: 'pointer' }}
+      >View bill status</button>
       <button
         type="button"
         onClick={() => { reset(); setSubmissionSuccess(null); setLinkedRequestId(null); setSubmitError(null); requestDraftRef.current = null; pendingLinkRef.current = null; calledRef.current = false; setTitle(''); setPitch(''); setAmount(''); setExternalUrl('') }}

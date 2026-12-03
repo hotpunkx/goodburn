@@ -5,6 +5,7 @@ import type { Bill } from '../types'
 import { USDC_DECIMALS, addressUrl, txUrl, formatAddress } from '../contract'
 import { CATEGORY_COLORS } from '../types'
 import { useCancelBill } from '../hooks/useBillActions'
+import { TrackedExternalBills } from './TrackedExternalBills'
 
 const GOLD = 'linear-gradient(135deg,var(--gold),var(--gold2))'
 
@@ -20,10 +21,13 @@ export function MyBillsTab({ bills, loading }: { bills: Bill[]; loading: boolean
   const { cancelBill, isPending } = useCancelBill()
 
   if (!isConnected) return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '80px 20px', gap: 24, textAlign: 'center' }}>
-      <p style={{ font: '600 20px var(--serif)' }}>Connect to view your bills</p>
-      <ConnectWalletButton />
-    </div>
+    <>
+      <TrackedExternalBills />
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '35px 20px', gap: 16, textAlign: 'center' }}>
+        <p style={{ font: '600 20px var(--serif)' }}>Connect to view wallet bills</p>
+        <ConnectWalletButton />
+      </div>
+    </>
   )
 
   // Guard against partially-enriched bills where requester may be undefined during
@@ -37,14 +41,15 @@ export function MyBillsTab({ bills, loading }: { bills: Bill[]; loading: boolean
   )
 
   if (myBills.length === 0) return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '80px 20px', gap: 14, textAlign: 'center' }}>
-      <p style={{ font: '700 24px var(--serif)' }}>No bills yet</p>
+    <><TrackedExternalBills /><div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '35px 20px', gap: 14, textAlign: 'center' }}>
+      <p style={{ font: '700 24px var(--serif)' }}>No wallet bills yet</p>
       <p style={{ color: 'var(--mute)', fontSize: 14 }}>Upload a bill and let the billionaires decide.</p>
-    </div>
+    </div></>
   )
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 680, margin: '0 auto' }}>
+      <TrackedExternalBills />
       <h2 style={{ font: '700 22px var(--serif)', marginBottom: 4 }}>My Bills</h2>
 
       {myBills.map(bill => {
@@ -102,9 +107,9 @@ export function MyBillsTab({ bills, loading }: { bills: Bill[]; loading: boolean
 
               {/* actions */}
               <div style={{ display: 'flex', gap: 8 }}>
-                {bill.status === 'Paid' && (
+                {bill.status === 'Paid' && bill.txHash && (
                   <a
-                    href={txUrl(bill.paidBy ?? '')}
+                    href={txUrl(bill.txHash)}
                     target="_blank" rel="noreferrer"
                     style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 12, fontSize: 12, fontWeight: 600, background: 'var(--s2)', color: 'var(--ink)', textDecoration: 'none', border: '1px solid var(--line)' }}
                   >

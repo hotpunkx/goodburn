@@ -5,6 +5,8 @@ import { useReadContract } from 'wagmi'
 import type { ActivityItem, Bill } from '../types'
 import { txUrl, USDC_DECIMALS, BILLSWIPE_ABI, getBillSwipeAddress, ARC_TESTNET_ID } from '../contract'
 import { usePayBill, useDonorVault } from '../hooks/useBillActions'
+import { useEffectiveAccount } from '../hooks/useDevAccount'
+import { externalBillStage } from '../request-status'
 
 function TeamProofPill({ billId }: { billId: bigint }) {
   const { data: proof } = useReadContract({
@@ -41,7 +43,7 @@ function TeamProofPill({ billId }: { billId: bigint }) {
   )
 }
 
-export type DonationStatus = 'onchain_verified' | 'paid' | 'pay_later' | 'paid_manually'
+export type DonationStatus = 'onchain_verified' | 'awaiting_bill_payment' | 'paid' | 'pay_later' | 'paid_manually'
 
 export interface ManualDonationRecord {
   id: string
@@ -68,12 +70,14 @@ type FilterTab = 'all' | DonationStatus
 
 const STATUS_META: Record<DonationStatus, { label: string; color: string; bg: string }> = {
   onchain_verified: { label: 'On-Chain Verified', color: '#1b5e36', bg: '#c7dec9' },
+  awaiting_bill_payment: { label: 'USDC sent · bill payment pending', color: '#9a3412', bg: '#ffedd5' },
   paid:             { label: 'Paid',              color: '#181715', bg: '#edd89d' },
   pay_later:        { label: 'Pay Later',         color: '#181715', bg: '#c4d5e3' },
   paid_manually:    { label: 'Paid Manually',     color: '#181715', bg: '#ebd0cc' },
 }
 
 export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBatchPaid, onBackHome }: DonationsTabProps) {
+  const { address: donorAddress } = useEffectiveAccount()
   const [filter, setFilter] = useState<FilterTab>('all')
   const [showAddManual, setShowAddManual] = useState(false)
   const [manualTitle, setManualTitle] = useState('')
@@ -176,6 +180,7 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
     const manualIds = new Set(manualRecords.map(m => m.id))
 
     for (const act of activity ?? []) {
+      if (!donorAddress || act.payer.toLowerCase() !== donorAddress.toLowerCase()) continue
       const idStr = act.billId.toString()
       const matchedBill = (bills ?? []).find(b => !b.contractAddress && b.id?.toString() === idStr)
       const status: DonationStatus = act.txHash ? 'onchain_verified' : 'paid'
@@ -194,14 +199,23 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
     for (const b of bills ?? []) {
       if (!b || b.id == null) continue
       const idStr = billKey(b)
-      if (b.status === 'Paid' && !list.some(i => i.rawBill && billKey(i.rawBill) === idStr)) {
+      const isDonor = donorAddress && b.paidBy?.toLowerCase() === donorAddress.toLowerCase()
+      const externalStage = b.payoutMode === 'external' ? externalBillStage({
+        verificationStatus: b.verificationStatus ?? 'pending_review',
+        fulfillmentStatus: b.fulfillmentStatus ?? 'awaiting_donor', status: b.status,
+      }) : null
+      if (isDonor && (externalStage ? externalStage === 'funded' || externalStage === 'paid' : b.status === 'Paid')
+        && !list.some(i => i.rawBill && billKey(i.rawBill) === idStr)) {
         list.push({
           key: `paid-${idStr}`,
           billId: idStr,
           title: b.title || `${b.category || 'Bill'} #${idStr}`,
           amountUSD: Number(b.amount) / 1e6,
-          status: 'paid',
-          subtitle: b.txNote || 'Settled in USDC',
+          status: externalStage === 'funded' ? 'awaiting_bill_payment' : 'paid',
+          subtitle: externalStage === 'funded' ? 'USDC received by treasury; external bill payment is pending'
+            : externalStage === 'paid' ? 'External bill paid; team receipt added'
+            : b.txNote || 'Settled in USDC',
+          txHash: b.txHash,
           rawBill: b,
         })
       } else if (b.status === 'Open' && bookmarkedIds.has(idStr) && !manualIds.has(idStr)) {
@@ -230,7 +244,7 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
     }
 
     return list
-  }, [activity, bills, bookmarkedIds, manualRecords])
+  }, [activity, bills, bookmarkedIds, manualRecords, donorAddress])
 
   const payLaterItems = useMemo(() => items.filter(i => i.status === 'pay_later' && i.rawBill), [items])
   const filtered = filter === 'all' ? items : items.filter(i => i.status === filter)
@@ -299,6 +313,7 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
   const counts = useMemo(() => ({
     all: items.length,
     onchain_verified: items.filter(i => i.status === 'onchain_verified').length,
+    awaiting_bill_payment: items.filter(i => i.status === 'awaiting_bill_payment').length,
     paid: items.filter(i => i.status === 'paid').length,
     pay_later: items.filter(i => i.status === 'pay_later').length,
     paid_manually: items.filter(i => i.status === 'paid_manually').length,
@@ -573,6 +588,7 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
           { id: 'all' as FilterTab,              label: `All (${counts.all})` },
           { id: 'pay_later' as FilterTab,        label: `Starred / Pay Later (${counts.pay_later})` },
           { id: 'onchain_verified' as FilterTab, label: `On-Chain Verified (${counts.onchain_verified})` },
+          { id: 'awaiting_bill_payment' as FilterTab, label: `Bill Payout Pending (${counts.awaiting_bill_payment})` },
           { id: 'paid' as FilterTab,             label: `Paid (${counts.paid})` },
           { id: 'paid_manually' as FilterTab,    label: `Paid Manually (${counts.paid_manually})` },
         ].map(t => {
@@ -742,6 +758,7 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
                     fontWeight: 700,
                   }}>
                     {item.status === 'onchain_verified' && <BadgeCheck size={13} />}
+                    {item.status === 'awaiting_bill_payment' && <Clock size={13} />}
                     {item.status === 'paid' && <CheckCircle2 size={13} />}
                     {item.status === 'pay_later' && <Clock size={13} />}
                     {item.status === 'paid_manually' && <HandCoins size={13} />}
@@ -749,6 +766,11 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
                   </span>
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    {item.rawBill?.payoutMode === 'external' && item.status === 'paid' && item.rawBill.fulfillmentProof && (
+                      /^https?:\/\//i.test(item.rawBill.fulfillmentProof)
+                        ? <a href={item.rawBill.fulfillmentProof} target="_blank" rel="noreferrer" style={{ fontSize: 11.5, fontWeight: 700 }}>Bill receipt ↗</a>
+                        : <span style={{ fontSize: 11.5 }}>Receipt: {item.rawBill.fulfillmentProof}</span>
+                    )}
                     {item.rawBill?.id != null && !item.rawBill.contractAddress && <TeamProofPill billId={item.rawBill.id} />}
                     {item.status === 'onchain_verified' && item.rawBill && onOpenVerified && (
                       <button
