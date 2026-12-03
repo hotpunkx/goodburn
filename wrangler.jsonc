@@ -26,7 +26,8 @@
   "vars": {
     "ARC_TESTNET_RPC": "https://rpc.testnet.arc.io",
     "ARC_MAINNET_RPC": "https://rpc.mainnet.arc.io",
-    "BILLSWIPE_TESTNET_ADDRESS": "0x628132116771354caab1d2c4385150a1c66ce15b"
+    "BILLSWIPE_TESTNET_ADDRESS": "0x628132116771354caab1d2c4385150a1c66ce15b",
+    "GOODBURN_EXTERNAL_TESTNET_ADDRESS": "0xF526a83895d111701d44F9fD2dEafB25Bf1530c0"
   },
   // Cloudflare's branch previews do not inherit production resources.
   // These bindings isolate test requests and uploads from the live D1/R2 data.
