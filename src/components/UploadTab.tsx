@@ -77,22 +77,23 @@ async function compressImageFile(file: File): Promise<string> {
 const inp: React.CSSProperties = {
   width: '100%',
   background: 'var(--bg)',
-  border: '1.5px solid #181715',
+  border: '1px solid var(--border-strong)',
   color: 'var(--ink)',
-  borderRadius: 8,
+  borderRadius: 'var(--radius-input)',
   padding: '11px 14px',
   fontFamily: 'var(--sans)',
-  fontSize: 15,
-  outline: 'none',
-  minHeight: 44,
+  fontSize: 'var(--text-body)',
+  fontWeight: 500,
+  lineHeight: 1.5,
+  minHeight: 48,
 }
 
 const lbl: React.CSSProperties = {
   display: 'block',
-  fontSize: 12,
-  fontWeight: 700,
+  fontSize: 'var(--text-body-sm)',
+  fontWeight: 600,
   color: 'var(--ink)',
-  marginBottom: 6,
+  marginBottom: 8,
 }
 
 interface UploadTabProps {
@@ -122,6 +123,8 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
   const [payoutMode,    setPayoutMode]    = useState<'direct' | 'external'>('direct')
   const [externalUrl,   setExternalUrl]   = useState('')
   const [imageUrl,      setImageUrl]      = useState('')
+  const [mediaUploading, setMediaUploading] = useState(false)
+  const [mediaError, setMediaError] = useState('')
   const [payoutAddress, setPayoutAddress] = useState('')
   const [urgent,        setUrgent]        = useState(false)
   const [consent,       setConsent]       = useState(true)
@@ -216,7 +219,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
 
   const submissionPolicy = resolveSubmissionPolicy({ payoutMode, isConnected, isDevBypass })
   const canSubmit = Boolean(title.trim() && pitch.trim().length <= 280 && amountValid && deadline && payoutIsValid && consent && submissionPolicy.canSubmit)
-  const isBusy = uploading || isPending || isConfirming
+  const isBusy = uploading || mediaUploading || isPending || isConfirming
 
   useEffect(() => {
     setView(initialView)
@@ -270,29 +273,33 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
   async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
+    e.target.value = ''
+    setMediaError('')
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size === 0 || file.size > 5 * 1024 * 1024) {
+      setMediaError('Choose a PNG, JPEG, or WebP image up to 5 MB.')
+      return
+    }
+    setMediaUploading(true)
     try {
       const compressed = await compressImageFile(file)
-      try {
-        const res = await fetch('/api/media/upload', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ dataUrl: compressed, uploader: connectedAddress ?? '' }),
-        })
-        if (res.ok) {
-          const uploaded = (await res.json()) as { url?: string }
-          if (uploaded.url) {
-            setImageUrl(uploaded.url)
-            return
-          }
-        }
-      } catch { /* fallback to compressed dataUrl if backend offline */ }
-      setImageUrl(compressed)
-    } catch { /* ignore */ }
+      const res = await fetch('/api/media/upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dataUrl: compressed, uploader: connectedAddress ?? '' }),
+      })
+      const uploaded = await res.json().catch(() => null) as { url?: string; error?: string } | null
+      if (!res.ok || !uploaded?.url) throw new Error(uploaded?.error || 'Upload failed. Try again or paste an image URL.')
+      setImageUrl(new URL(uploaded.url, window.location.origin).href)
+    } catch (error) {
+      setMediaError(error instanceof Error ? error.message : 'Image upload failed. Try again.')
+    } finally {
+      setMediaUploading(false)
+    }
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!canSubmit) return
+    if (!canSubmit || isBusy) return
     setUploading(true)
     setSubmitError(null)
     try {
@@ -434,14 +441,14 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
             display: 'inline-flex',
             alignItems: 'center',
             gap: 5,
-            background: '#ffffff',
-            border: '1.5px solid #181715',
-            boxShadow: '2px 2px 0 #181715',
+            background: 'var(--surface)',
+            border: '1px solid var(--border-strong)',
+            boxShadow: 'var(--shadow-sm)',
             borderRadius: 6,
             padding: '6px 11px',
             fontSize: 12,
             fontWeight: 700,
-            color: '#181715',
+            color: 'var(--text-primary)',
             cursor: 'pointer',
           }}
         >
@@ -455,7 +462,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
         padding: 4,
         borderRadius: 99,
         background: 'var(--card)',
-        border: '1.5px solid #181715',
+        border: '1px solid var(--border-strong)',
       }}>
         {[
           { id: 'submit' as const, label: 'Submit a Bill' },
@@ -470,9 +477,9 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
               style={{
                 padding: '7px 16px',
                 borderRadius: 99,
-                border: active ? '1.5px solid #181715' : '1.5px solid transparent',
-                background: active ? '#ea6a32' : 'transparent',
-                color: active ? '#181715' : 'var(--mute)',
+                border: active ? '1px solid var(--border-strong)' : '1.5px solid transparent',
+                background: active ? 'var(--primary)' : 'transparent',
+                color: active ? 'var(--on-primary)' : 'var(--mute)',
                 fontSize: 12.5,
                 fontWeight: 700,
                 cursor: 'pointer',
@@ -501,7 +508,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
 
   if (effectiveSuccess) return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '70px 20px', gap: 18, textAlign: 'center' }}>
-      <div style={{ width: 68, height: 68, borderRadius: '50%', background: '#c7dec9', border: '1.5px solid #181715', display: 'grid', placeItems: 'center', color: '#181715' }}>
+      <div style={{ width: 68, height: 68, borderRadius: '50%', background: 'var(--success-bg)', border: '1px solid var(--border-strong)', display: 'grid', placeItems: 'center', color: 'var(--text-primary)' }}>
         <Check size={32} strokeWidth={2.4} />
       </div>
       <h2 style={{ font: '700 28px var(--serif)', letterSpacing: '-0.02em' }}>Bill submitted</h2>
@@ -516,19 +523,19 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
         <p style={{ color: 'var(--mute)', fontSize: 12 }}>Tracking reference: <code>{requestDraftRef.current.id}</code>. Save this to check status on another device.</p>
       )}
       {hash && (
-        <a href={txUrl(hash)} target="_blank" rel="noreferrer" style={{ color: '#ea6a32', fontSize: 13, fontWeight: 700, textDecoration: 'underline' }}>
+        <a href={txUrl(hash)} target="_blank" rel="noreferrer" style={{ color: 'var(--primary)', fontSize: 13, fontWeight: 700, textDecoration: 'underline' }}>
           View on explorer
         </a>
       )}
       <button
         type="button"
         onClick={() => setView('mybills')}
-        style={{ background: '#fff', color: '#181715', border: '1.5px solid #181715', borderRadius: 8, padding: '11px 24px', fontWeight: 700, cursor: 'pointer' }}
+        style={{ background: 'var(--surface-raised)', color: 'var(--text-primary)', border: '1px solid var(--border-strong)', borderRadius: 8, padding: '11px 24px', fontWeight: 700, cursor: 'pointer' }}
       >View bill status</button>
       <button
         type="button"
         onClick={() => { reset(); setSubmissionSuccess(null); setLinkedRequestId(null); setSubmitError(null); requestDraftRef.current = null; pendingLinkRef.current = null; calledRef.current = false; setTitle(''); setPitch(''); setAmount(''); setExternalUrl('') }}
-        style={{ background: '#ea6a32', color: '#181715', border: '1.5px solid #181715', boxShadow: '3px 3px 0 #181715', borderRadius: 8, padding: '12px 28px', fontSize: 14, fontWeight: 700, cursor: 'pointer', marginTop: 8 }}
+        style={{ background: 'var(--primary)', color: 'var(--on-primary)', border: '1px solid var(--border-strong)', boxShadow: 'var(--shadow-sm)', borderRadius: 8, padding: '12px 28px', fontSize: 14, fontWeight: 700, cursor: 'pointer', marginTop: 8 }}
       >
         Submit another
       </button>
@@ -546,7 +553,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
       {!isMobileFrame && (
         <div className="hidden lg:flex items-end justify-between gap-4 mb-5">
           <div>
-            <h1 style={{ font: '700 34px/1.05 var(--serif)', letterSpacing: '-0.025em', color: 'var(--ink)' }}>
+            <h1 style={{ font: '700 var(--text-h1)/1.15 var(--font-body)', letterSpacing: '-0.025em', color: 'var(--ink)' }}>
               Applications
             </h1>
             <p style={{ fontSize: 13.5, color: 'var(--mute)', marginTop: 4 }}>
@@ -558,15 +565,15 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
               type="button"
               onClick={handleNewApplication}
               style={{
-                background: '#ffffff',
-                color: '#181715',
-                border: '1.5px solid #181715',
+                background: 'var(--surface)',
+                color: 'var(--text-primary)',
+                border: '1px solid var(--border-strong)',
                 borderRadius: 8,
                 padding: '8px 14px',
                 fontSize: 12.5,
                 fontWeight: 700,
                 cursor: 'pointer',
-                boxShadow: '2px 2px 0 #181715',
+                boxShadow: 'var(--shadow-sm)',
               }}
             >
               + New application
@@ -575,15 +582,15 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
               type="button"
               onClick={() => setView('mybills')}
               style={{
-                background: '#edd89d',
-                color: '#181715',
-                border: '1.5px solid #181715',
+                background: 'var(--accent-subtle)',
+                color: 'var(--text-primary)',
+                border: '1px solid var(--border-strong)',
                 borderRadius: 8,
                 padding: '8px 14px',
                 fontSize: 12.5,
                 fontWeight: 700,
                 cursor: 'pointer',
-                boxShadow: '2px 2px 0 #181715',
+                boxShadow: 'var(--shadow-sm)',
               }}
             >
               My Bills{myBillsCount > 0 ? ` (${myBillsCount})` : ''}
@@ -595,16 +602,16 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
       <form onSubmit={e => { void handleSubmit(e) }}>
         <div style={{
           background: 'var(--card)',
-          border: '1.5px solid #181715',
+          border: '1px solid var(--border-strong)',
           borderRadius: 14,
           overflow: 'hidden',
-          boxShadow: '4px 4px 0 #181715',
+          boxShadow: 'var(--shadow-sm)',
         }}>
-          <div style={{ height: 4, background: '#ea6a32', borderBottom: '1.5px solid #181715' }} />
+          <div style={{ height: 4, background: 'var(--primary)', borderBottom: '1px solid var(--border-strong)' }} />
 
           <div className="p-4 sm:p-6 flex flex-col gap-5">
             <div>
-              <h2 style={{ font: '700 22px var(--serif)', letterSpacing: '-0.02em', color: 'var(--ink)' }}>
+              <h2 style={{ font: '700 var(--text-h2)/1.2 var(--font-body)', letterSpacing: '-0.02em', color: 'var(--ink)' }}>
                 Request support
               </h2>
               <p style={{ fontSize: 13, color: 'var(--mute)', marginTop: 2 }}>
@@ -626,10 +633,10 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
                   style={{
                     textAlign: 'left',
                     background: payoutMode === 'direct' ? 'rgba(234, 106, 50, 0.08)' : 'var(--bg)',
-                    border: payoutMode === 'direct' ? '2px solid #ea6a32' : '1.5px solid #181715',
+                    border: payoutMode === 'direct' ? '2px solid var(--primary)' : '1px solid var(--border-strong)',
                     borderRadius: 10,
                     padding: '12px 14px',
-                    boxShadow: payoutMode === 'direct' ? '3px 3px 0 #181715' : '2px 2px 0 #181715',
+                    boxShadow: payoutMode === 'direct' ? 'var(--shadow-sm)' : 'var(--shadow-sm)',
                     cursor: 'pointer',
                     transition: 'all 0.15s ease',
                   }}
@@ -637,19 +644,19 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 4 }}>
                     <span style={{
                       font: '700 10.5px var(--mono)',
-                      background: payoutMode === 'direct' ? '#ea6a32' : 'rgba(24, 23, 21, 0.08)',
-                      color: payoutMode === 'direct' ? '#181715' : 'var(--ink)',
+                      background: payoutMode === 'direct' ? 'var(--primary)' : 'rgba(24, 23, 21, 0.08)',
+                      color: payoutMode === 'direct' ? 'var(--on-primary)' : 'var(--ink)',
                       padding: '2px 7px',
                       borderRadius: 99,
-                      border: '1px solid #181715',
+                      border: '1px solid var(--border-strong)',
                     }}>
                       STEP 01 · DIRECT WALLET
                     </span>
-                    <span style={{ font: '700 11px var(--mono)', color: '#2b7a4b' }}>
+                    <span style={{ font: '700 11px var(--mono)', color: 'var(--success)' }}>
                       5% platform fee
                     </span>
                   </div>
-                  <div style={{ fontFamily: 'var(--serif)', fontWeight: 700, fontSize: 15, color: 'var(--ink)', marginTop: 4 }}>
+                  <div style={{ fontFamily: 'var(--font-body)', fontWeight: 700, fontSize: 15, color: 'var(--ink)', marginTop: 4 }}>
                     Direct Wallet Settlement
                   </div>
                   <p style={{ fontSize: 11.5, color: 'var(--mute)', marginTop: 4, lineHeight: 1.45 }}>
@@ -664,10 +671,10 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
                   style={{
                     textAlign: 'left',
                     background: payoutMode === 'external' ? 'rgba(234, 106, 50, 0.08)' : 'var(--bg)',
-                    border: payoutMode === 'external' ? '2px solid #ea6a32' : '1.5px solid #181715',
+                    border: payoutMode === 'external' ? '2px solid var(--primary)' : '1px solid var(--border-strong)',
                     borderRadius: 10,
                     padding: '12px 14px',
-                    boxShadow: payoutMode === 'external' ? '3px 3px 0 #181715' : '2px 2px 0 #181715',
+                    boxShadow: payoutMode === 'external' ? 'var(--shadow-sm)' : 'var(--shadow-sm)',
                     cursor: 'pointer',
                     transition: 'all 0.15s ease',
                   }}
@@ -675,11 +682,11 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 4 }}>
                     <span style={{
                       font: '700 10.5px var(--mono)',
-                      background: payoutMode === 'external' ? '#ea6a32' : 'rgba(24, 23, 21, 0.08)',
-                      color: payoutMode === 'external' ? '#181715' : 'var(--ink)',
+                      background: payoutMode === 'external' ? 'var(--primary)' : 'rgba(24, 23, 21, 0.08)',
+                      color: payoutMode === 'external' ? 'var(--on-primary)' : 'var(--ink)',
                       padding: '2px 7px',
                       borderRadius: 99,
-                      border: '1px solid #181715',
+                      border: '1px solid var(--border-strong)',
                     }}>
                       STEP 02 · EXTERNAL LINK
                     </span>
@@ -687,7 +694,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
                       10% manual fee
                     </span>
                   </div>
-                  <div style={{ fontFamily: 'var(--serif)', fontWeight: 700, fontSize: 15, color: 'var(--ink)', marginTop: 4 }}>
+                  <div style={{ fontFamily: 'var(--font-body)', fontWeight: 700, fontSize: 15, color: 'var(--ink)', marginTop: 4 }}>
                     External Bill Link
                   </div>
                   <p style={{ fontSize: 11.5, color: 'var(--mute)', marginTop: 4, lineHeight: 1.45 }}>
@@ -773,7 +780,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
                 <label htmlFor="bill-amount" style={lbl}>Funding goal in USDC (min $5)</label>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <div style={{ position: 'relative', flex: 1 }}>
-                    <span style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', font: '600 15px var(--serif)', color: 'var(--mute)' }}>$</span>
+                    <span style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', font: '600 .85em var(--font-body)', color: 'var(--mute)' }}>$</span>
                     <input
                       id="bill-amount"
                       inputMode="decimal"
@@ -783,7 +790,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
                       style={{ ...inp, paddingLeft: 26, paddingRight: 52, fontVariantNumeric: 'tabular-nums', fontWeight: 700 }}
                       required
                     />
-                    <span style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', fontSize: 11, fontWeight: 700, color: '#ea6a32' }}>USDC</span>
+                    <span style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', fontSize: 11, fontWeight: 700, color: 'var(--primary)' }}>USDC</span>
                   </div>
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
@@ -800,9 +807,9 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
                           fontSize: 11.5,
                           fontWeight: 700,
                           fontVariantNumeric: 'tabular-nums',
-                          border: '1.5px solid #181715',
-                          background: active ? '#ea6a32' : '#ffffff',
-                          color: '#181715',
+                          border: '1px solid var(--border-strong)',
+                          background: active ? 'var(--primary)' : 'var(--surface)',
+                          color: active ? 'var(--on-primary)' : 'var(--text-primary)',
                           cursor: 'pointer',
                         }}
                       >
@@ -848,8 +855,8 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
                   padding: '12px 14px',
                   borderRadius: 10,
                   background: 'var(--bg)',
-                  border: '1.5px solid #181715',
-                  boxShadow: '2px 2px 0 #181715',
+                  border: '1px solid var(--border-strong)',
+                  boxShadow: 'var(--shadow-sm)',
                 }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 5 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -876,15 +883,15 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
                         display: 'inline-flex',
                         alignItems: 'center',
                         gap: 4,
-                        background: pitch.trim() ? '#ea6a32' : '#ffffff',
-                        border: '1px solid #181715',
+                        background: pitch.trim() ? 'var(--primary)' : 'var(--surface)',
+                        border: '1px solid var(--border-strong)',
                         borderRadius: 6,
                         padding: '3px 8px',
                         fontSize: 11,
                         fontWeight: 700,
-                        color: '#181715',
+                        color: pitch.trim() ? 'var(--on-primary)' : 'var(--text-primary)',
                         cursor: pitch.trim() ? 'pointer' : 'not-allowed',
-                        boxShadow: '1px 1px 0 #181715',
+                        boxShadow: 'var(--shadow-sm)',
                       }}
                     >
                       <Sparkles size={11} />
@@ -906,7 +913,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
                           padding: '2px 6px',
                           borderRadius: 4,
                           background: pitch.length >= 70 ? 'rgba(43, 122, 75, 0.12)' : 'rgba(24, 23, 21, 0.06)',
-                          color: pitch.length >= 70 ? '#2b7a4b' : 'var(--mute)',
+                          color: pitch.length >= 70 ? 'var(--success)' : 'var(--mute)',
                           border: pitch.length >= 70 ? '1px solid rgba(43, 122, 75, 0.3)' : '1px solid rgba(24, 23, 21, 0.1)',
                           fontWeight: 700,
                         }}>
@@ -918,7 +925,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
                           padding: '2px 6px',
                           borderRadius: 4,
                           background: /\$|\d+|due|today|tonight|urgent|rent|surgery|bill/i.test(pitch) ? 'rgba(43, 122, 75, 0.12)' : 'rgba(24, 23, 21, 0.06)',
-                          color: /\$|\d+|due|today|tonight|urgent|rent|surgery|bill/i.test(pitch) ? '#2b7a4b' : 'var(--mute)',
+                          color: /\$|\d+|due|today|tonight|urgent|rent|surgery|bill/i.test(pitch) ? 'var(--success)' : 'var(--mute)',
                           border: /\$|\d+|due|today|tonight|urgent|rent|surgery|bill/i.test(pitch) ? '1px solid rgba(43, 122, 75, 0.3)' : '1px solid rgba(24, 23, 21, 0.1)',
                           fontWeight: 700,
                         }}>
@@ -931,13 +938,13 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
                           marginTop: 8,
                           padding: '8px 10px',
                           borderRadius: 6,
-                          background: '#edd89d',
-                          border: '1px solid #181715',
+                          background: 'var(--accent-subtle)',
+                          border: '1px solid var(--border-strong)',
                           fontSize: 11.5,
-                          color: '#181715',
+                          color: 'var(--text-primary)',
                         }}>
                           <b>AI Pitch Score: {pitchReview.score}/10</b> — {pitchReview.verdict}
-                          {pitchReview.tips[0] && <div style={{ fontSize: 11, marginTop: 2, color: '#181715' }}>💡 Tip: {pitchReview.tips[0]}</div>}
+                          {pitchReview.tips[0] && <div style={{ fontSize: 11, marginTop: 2, color: 'var(--text-primary)' }}>💡 Tip: {pitchReview.tips[0]}</div>}
                         </div>
                       )}
                     </div>
@@ -970,7 +977,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
                         <button
                           type="button"
                           onClick={() => setPayoutAddress(connectedAddress)}
-                          style={{ background: 'none', border: 0, color: '#ea6a32', fontSize: 11, fontWeight: 700, cursor: 'pointer', padding: 0, marginBottom: 6 }}
+                          style={{ background: 'none', border: 0, color: 'var(--primary)', fontSize: 11, fontWeight: 700, cursor: 'pointer', padding: 0, marginBottom: 6 }}
                         >
                           Fill my wallet
                         </button>
@@ -990,7 +997,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
                   </div>
                   <div>
                     <label style={lbl}>Payout timeline</label>
-                    <div style={{ ...inp, display: 'flex', alignItems: 'center', background: 'rgba(43, 122, 75, 0.08)', borderColor: '#181715', fontSize: 13, color: '#2b7a4b', fontWeight: 600 }}>
+                    <div style={{ ...inp, display: 'flex', alignItems: 'center', background: 'rgba(43, 122, 75, 0.08)', borderColor: 'var(--border-strong)', fontSize: 13, color: 'var(--success)', fontWeight: 600 }}>
                       ⚡ Instant on-chain USDC transfer upon donor swipe
                     </div>
                     <p style={{ fontSize: 11.5, color: 'var(--mute)', marginTop: 4 }}>
@@ -1017,7 +1024,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
                   </div>
                   <div>
                     <label style={lbl}>Verification & fulfillment</label>
-                    <div style={{ ...inp, display: 'flex', alignItems: 'center', background: 'rgba(234, 106, 50, 0.08)', borderColor: '#181715', fontSize: 13, color: 'var(--ink)', fontWeight: 600 }}>
+                    <div style={{ ...inp, display: 'flex', alignItems: 'center', background: 'rgba(234, 106, 50, 0.08)', borderColor: 'var(--border-strong)', fontSize: 13, color: 'var(--ink)', fontWeight: 600 }}>
                       🔗 Verified manual invoice settlement
                     </div>
                     <p style={{ fontSize: 11.5, color: 'var(--mute)', marginTop: 4 }}>
@@ -1031,40 +1038,42 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
             {/* Row 6: Private evidence (optional) | Deadline */}
             <div className={twoCol}>
               <div>
-                <label style={lbl}>Private evidence (optional)</label>
+                <label htmlFor="bill-image" style={lbl}>Public request image (optional)</label>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                   <label
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: 6,
-                      background: '#ffffff',
-                      border: '1.5px solid #181715',
+                      background: 'var(--surface)',
+                      border: '1px solid var(--border-strong)',
                       borderRadius: 8,
                       padding: '9px 12px',
                       fontSize: 12,
                       fontWeight: 700,
-                      color: '#181715',
+                      color: 'var(--text-primary)',
                       cursor: 'pointer',
                       flexShrink: 0,
                     }}
                   >
                     <Upload size={14} />
-                    <span>Choose File</span>
-                    <input type="file" accept="image/*" onChange={e => { void handleFileUpload(e) }} style={{ display: 'none' }} />
+                    <span>{mediaUploading ? 'Uploading…' : 'Choose File'}</span>
+                    <input aria-label="Upload request image" type="file" accept="image/png,image/jpeg,image/webp" disabled={isBusy} onChange={e => { void handleFileUpload(e) }} style={{ display: 'none' }} />
                   </label>
                   <input
                     id="bill-image"
                     type="url"
                     value={imageUrl.startsWith('data:') ? '' : imageUrl}
-                    onChange={e => setImageUrl(e.target.value)}
+                    disabled={isBusy}
+                    onChange={e => { setImageUrl(e.target.value); setMediaError('') }}
                     placeholder={imageUrl.startsWith('data:') ? 'Image attached ✓' : 'No file chosen — or paste https://…'}
                     style={inp}
                   />
                 </div>
                 <p style={{ fontSize: 11, color: 'var(--mute)', marginTop: 4 }}>
-                  PNG, JPEG, or image URL · Compressed on upload.
+                  PNG, JPEG, or WebP up to 5 MB, or paste an image URL. Use an image you’re comfortable showing to donors.
                 </p>
+                {mediaError && <p role="alert" style={{ fontSize: 12, color: 'var(--error)' }}>{mediaError}</p>}
               </div>
 
               <div>
@@ -1087,7 +1096,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
                   type="checkbox"
                   checked={urgent}
                   onChange={e => setUrgent(e.target.checked)}
-                  style={{ width: 15, height: 15, accentColor: '#ea6a32', cursor: 'pointer' }}
+                  style={{ width: 15, height: 15, accentColor: 'var(--primary)', cursor: 'pointer' }}
                 />
                 <span>Request priority review</span>
               </label>
@@ -1096,7 +1105,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
                   type="checkbox"
                   checked={consent}
                   onChange={e => setConsent(e.target.checked)}
-                  style={{ width: 15, height: 15, accentColor: '#ea6a32', cursor: 'pointer' }}
+                  style={{ width: 15, height: 15, accentColor: 'var(--primary)', cursor: 'pointer' }}
                 />
                 <span>I consent to publishing the reviewed bill details on Arc Blockchain.</span>
               </label>
@@ -1113,15 +1122,15 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
                 type="button"
                 onClick={handleSaveDraft}
                 style={{
-                  background: '#ffffff',
-                  color: '#181715',
-                  border: '1.5px solid #181715',
+                  background: 'var(--surface)',
+                  color: 'var(--text-primary)',
+                  border: '1px solid var(--border-strong)',
                   borderRadius: 10,
                   padding: '11px 18px',
                   fontSize: 13.5,
                   fontWeight: 700,
                   cursor: 'pointer',
-                  boxShadow: '2px 2px 0 #181715',
+                  boxShadow: 'var(--shadow-sm)',
                 }}
               >
                 {draftSaved ? 'Draft saved ✓' : 'Save draft'}
@@ -1131,14 +1140,14 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
                 type="submit"
                 disabled={!canSubmit || isBusy}
                 style={{
-                  background: '#ea6a32',
-                  color: '#181715',
-                  border: '1.5px solid #181715',
+                  background: 'var(--primary)',
+                  color: 'var(--on-primary)',
+                  border: '1px solid var(--border-strong)',
                   borderRadius: 10,
                   padding: '11px 20px',
                   fontSize: 14,
                   fontWeight: 700,
-                  boxShadow: canSubmit && !isBusy ? '3px 3px 0 #181715' : 'none',
+                  boxShadow: canSubmit && !isBusy ? 'var(--shadow-sm)' : 'none',
                   cursor: canSubmit && !isBusy ? 'pointer' : 'not-allowed',
                   opacity: canSubmit && !isBusy ? 1 : 0.45,
                   display: 'inline-flex',

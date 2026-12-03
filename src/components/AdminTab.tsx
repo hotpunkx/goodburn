@@ -261,28 +261,28 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
     return (
       <div style={{ maxWidth: 440, margin: '48px auto', padding: '0 16px' }}>
         <div style={{
-          background: '#fff',
-          border: '2px solid #181715',
-          boxShadow: '4px 4px 0 #181715',
+          background: 'var(--surface)',
+          border: '1px solid var(--border-strong)',
+          boxShadow: 'var(--shadow-sm)',
           borderRadius: 16,
           padding: 24,
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
             <span style={{
               width: 34, height: 34, borderRadius: 8,
-              background: '#f7d982', border: '1.5px solid #181715',
+              background: '#f7d982', border: '1px solid var(--border-strong)',
               display: 'grid', placeItems: 'center',
             }}>
               <Lock size={16} color="#181715" />
             </span>
             <div>
-              <h2 style={{ font: '700 20px/1.1 var(--serif)', margin: 0, color: '#181715' }}>Admin Sign-In</h2>
-              <p style={{ fontSize: 12, color: '#5c5850', margin: '2px 0 0' }}>Protected moderation & manual payout desk</p>
+              <h2 style={{ font: '700 var(--text-h2)/1.2 var(--font-body)', margin: 0, color: 'var(--text-primary)' }}>Admin Sign-In</h2>
+              <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: '2px 0 0' }}>Protected moderation & manual payout desk</p>
             </div>
           </div>
 
           {authError && (
-            <div style={{ marginTop: 12, padding: 10, borderRadius: 8, background: '#fee2e2', border: '1px solid #ef4444', color: '#991b1b', fontSize: 12.5 }}>
+            <div style={{ marginTop: 12, padding: 10, borderRadius: 8, background: 'var(--error-bg)', border: '1px solid #ef4444', color: 'var(--error)', fontSize: 12.5 }}>
               {authError}
             </div>
           )}
@@ -296,10 +296,10 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
               width: '100%',
               padding: '11px 14px',
               borderRadius: 10,
-              border: '1.5px solid #181715',
-              background: '#ea6a32',
-              color: '#181715',
-              boxShadow: '2px 2px 0 #181715',
+              border: '1px solid var(--border-strong)',
+              background: 'var(--primary)',
+              color: 'var(--on-primary)',
+              boxShadow: 'var(--shadow-sm)',
               fontSize: 13.5,
               fontWeight: 700,
               cursor: 'pointer',
@@ -328,7 +328,7 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
                   width: '100%',
                   padding: '9px 10px 9px 30px',
                   borderRadius: 9,
-                  border: '1.5px solid #181715',
+                  border: '1px solid var(--border-strong)',
                   fontSize: 12.5,
                 }}
               />
@@ -339,7 +339,7 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
               style={{
                 padding: '9px 14px',
                 borderRadius: 9,
-                border: '1.5px solid #181715',
+                border: '1px solid var(--border-strong)',
                 background: '#181715',
                 color: '#fff',
                 fontSize: 12.5,
@@ -376,12 +376,12 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
         <div>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-            <ShieldCheck size={20} color="#ea6a32" />
-            <h1 style={{ font: '700 24px/1.1 var(--serif)', margin: 0, color: '#181715' }}>
+            <ShieldCheck size={20} color="var(--primary)" />
+            <h1 style={{ font: '700 var(--text-h2)/1.2 var(--font-body)', margin: 0, color: 'var(--text-primary)' }}>
               Admin Moderation & Payouts
             </h1>
           </div>
-          <p style={{ fontSize: 13, color: '#5c5850', margin: '4px 0 0' }}>
+          <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '4px 0 0' }}>
             Approve incoming requests before they appear in Swipe Cards, and fulfill external payment links after donor USDC settlement.
           </p>
         </div>
@@ -396,9 +396,9 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
               gap: 6,
               padding: '8px 14px',
               borderRadius: 10,
-              border: '1.5px solid #181715',
-              background: '#ffffff',
-              boxShadow: '2px 2px 0 #181715',
+              border: '1px solid var(--border-strong)',
+              background: 'var(--surface)',
+              boxShadow: 'var(--shadow-sm)',
               fontSize: 12.5,
               fontWeight: 700,
               cursor: 'pointer',
@@ -416,8 +416,8 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
               gap: 6,
               padding: '8px 12px',
               borderRadius: 10,
-              border: '1.5px solid #181715',
-              background: '#f5edd9',
+              border: '1px solid var(--border-strong)',
+              background: 'var(--surface-muted)',
               fontSize: 12.5,
               fontWeight: 700,
               cursor: 'pointer',
@@ -434,27 +434,27 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
         <div style={{
           padding: 14, borderRadius: 12,
           background: pendingReviewCount > 0 ? '#fef9c3' : '#fff',
-          border: '1.5px solid #181715', boxShadow: '2px 2px 0 #181715',
+          border: '1px solid var(--border-strong)', boxShadow: 'var(--shadow-sm)',
         }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: '#854d0e', textTransform: 'uppercase' }}>Pending Review</div>
-          <div style={{ font: '700 24px/1.2 var(--serif)', color: '#a16207', marginTop: 4 }}>{pendingReviewCount}</div>
+          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--warning)', textTransform: 'uppercase' }}>Pending Review</div>
+          <div style={{ font: '700 var(--text-h3)/1.3 var(--font-body)', color: 'var(--warning)', marginTop: 4 }}>{pendingReviewCount}</div>
         </div>
         <div style={{
           padding: 14, borderRadius: 12,
-          background: needsManualCount > 0 ? '#fff3e6' : '#fff',
-          border: '1.5px solid #181715',
-          boxShadow: '2px 2px 0 #181715',
+          background: needsManualCount > 0 ? 'var(--warning-bg)' : '#fff',
+          border: '1px solid var(--border-strong)',
+          boxShadow: 'var(--shadow-sm)',
         }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: '#b44816', textTransform: 'uppercase' }}>Needs Manual Pay</div>
-          <div style={{ font: '700 24px/1.2 var(--serif)', color: '#ea6a32', marginTop: 4 }}>{needsManualCount}</div>
+          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--warning)', textTransform: 'uppercase' }}>Needs Manual Pay</div>
+          <div style={{ font: '700 var(--text-h3)/1.3 var(--font-body)', color: 'var(--primary)', marginTop: 4 }}>{needsManualCount}</div>
         </div>
-        <div style={{ padding: 14, borderRadius: 12, background: '#eef8f1', border: '1.5px solid #181715', boxShadow: '2px 2px 0 #181715' }}>
+        <div style={{ padding: 14, borderRadius: 12, background: 'var(--success-bg)', border: '1px solid var(--border-strong)', boxShadow: 'var(--shadow-sm)' }}>
           <div style={{ fontSize: 11, fontWeight: 700, color: '#1a8047', textTransform: 'uppercase' }}>Approved / Verified</div>
-          <div style={{ font: '700 24px/1.2 var(--serif)', color: '#1a8047', marginTop: 4 }}>{verifiedCount}</div>
+          <div style={{ font: '700 var(--text-h3)/1.3 var(--font-body)', color: '#1a8047', marginTop: 4 }}>{verifiedCount}</div>
         </div>
-        <div style={{ padding: 14, borderRadius: 12, background: '#fff', border: '1.5px solid #181715', boxShadow: '2px 2px 0 #181715' }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: '#5c5850', textTransform: 'uppercase' }}>Total Volume</div>
-          <div style={{ font: '700 24px/1.2 var(--serif)', color: '#181715', marginTop: 4 }}>${totalUsdc.toLocaleString()}</div>
+        <div style={{ padding: 14, borderRadius: 12, background: 'var(--surface)', border: '1px solid var(--border-strong)', boxShadow: 'var(--shadow-sm)' }}>
+          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Total Volume</div>
+          <div style={{ font: '700 var(--text-h3)/1.3 var(--font-body)', color: 'var(--text-primary)', marginTop: 4 }}>${totalUsdc.toLocaleString()}</div>
         </div>
       </div>
 
@@ -476,9 +476,9 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
               style={{
                 padding: '6px 13px',
                 borderRadius: 99,
-                border: '1.5px solid #181715',
-                background: active ? '#181715' : '#fff',
-                color: active ? '#fff' : '#181715',
+                border: '1px solid var(--border-strong)',
+                background: active ? 'var(--primary)' : 'var(--surface)',
+                color: active ? 'var(--on-primary)' : 'var(--text-primary)',
                 fontSize: 12,
                 fontWeight: 700,
                 cursor: 'pointer',
@@ -491,14 +491,14 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
       </div>
 
       {errorMsg && (
-        <div style={{ padding: 12, borderRadius: 10, background: '#fee2e2', border: '1px solid #ef4444', color: '#991b1b', fontSize: 13, marginBottom: 14 }}>
+        <div style={{ padding: 12, borderRadius: 10, background: 'var(--error-bg)', border: '1px solid #ef4444', color: 'var(--error)', fontSize: 13, marginBottom: 14 }}>
           {errorMsg}
         </div>
       )}
 
       {/* Request List */}
       {filtered.length === 0 ? (
-        <div style={{ padding: 40, textAlign: 'center', background: '#fff', borderRadius: 14, border: '1.5px solid #181715', color: '#5c5850', fontSize: 14 }}>
+        <div style={{ padding: 40, textAlign: 'center', background: 'var(--surface)', borderRadius: 14, border: '1px solid var(--border-strong)', color: 'var(--text-secondary)', fontSize: 14 }}>
           {loading ? 'Loading requests...' : 'No requests in this queue.'}
         </div>
       ) : (
@@ -513,9 +513,9 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
               <div
                 key={r.id}
                 style={{
-                  background: '#fff',
-                  border: '1.5px solid #181715',
-                  boxShadow: '3px 3px 0 #181715',
+                  background: 'var(--surface)',
+                  border: '1px solid var(--border-strong)',
+                  boxShadow: 'var(--shadow-sm)',
                   borderRadius: 14,
                   padding: 16,
                   display: 'flex',
@@ -529,43 +529,43 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
                       src={safeHttpUrl(r.imageUrl, true)!}
                       alt={r.title}
                       referrerPolicy="no-referrer"
-                      style={{ width: 84, height: 84, objectFit: 'cover', borderRadius: 10, border: '1.5px solid #181715', flexShrink: 0 }}
+                      style={{ width: 84, height: 84, objectFit: 'cover', borderRadius: 10, border: '1px solid var(--border-strong)', flexShrink: 0 }}
                     />
                   )}
                   <div style={{ flex: '1 1 240px', minWidth: 0 }}>
                     <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-                      <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 6, background: '#f5edd9', border: '1px solid #181715' }}>
+                      <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 6, background: 'var(--surface-muted)', border: '1px solid var(--border-strong)' }}>
                         {r.category}
                       </span>
-                      <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 6, background: r.payoutMode === 'external' ? '#e0f2fe' : '#f3f4f6', color: '#181715' }}>
+                      <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 6, background: r.payoutMode === 'external' ? 'var(--accent-subtle)' : 'var(--surface-muted)', color: 'var(--text-primary)' }}>
                         {r.payoutMode === 'external' ? '🔗 External Link Payout' : '💳 Direct Wallet'}
                       </span>
                       {isPendingReview && (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 6, background: '#fef08a', color: '#854d0e' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 6, background: 'var(--warning-bg)', color: 'var(--warning)' }}>
                           <Clock size={11} /> Pending Approval (Hidden from Cards)
                         </span>
                       )}
                       {isManualPending && (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 6, background: '#ffedd5', color: '#c2410c' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 6, background: 'var(--warning-bg)', color: 'var(--warning)' }}>
                           <Clock size={11} /> Donor USDC Funded — Pay Bill Link Now
                         </span>
                       )}
                       {isVerified && !isManualPending && (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 6, background: '#dcfce7', color: '#166534' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 6, background: 'var(--success-bg)', color: 'var(--success)' }}>
                           <CheckCircle2 size={11} /> {r.status === 'Paid' ? 'Verified & Paid' : 'Live on Swipe Deck'}
                         </span>
                       )}
                       {isRejected && (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 6, background: '#fee2e2', color: '#991b1b' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 6, background: 'var(--error-bg)', color: 'var(--error)' }}>
                           <XCircle size={11} /> Rejected
                         </span>
                       )}
                     </div>
 
-                    <h3 style={{ font: '700 17px/1.25 var(--serif)', margin: '0 0 4px', color: '#181715' }}>{r.title}</h3>
-                    <p style={{ fontSize: 13, color: '#5c5850', margin: '0 0 8px' }}>{r.pitch}</p>
+                    <h3 style={{ font: '600 var(--text-h4)/1.35 var(--font-body)', margin: '0 0 4px', color: 'var(--text-primary)' }}>{r.title}</h3>
+                    <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '0 0 8px' }}>{r.pitch}</p>
 
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, fontSize: 12, color: '#3f3c36' }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, fontSize: 12, color: 'var(--text-secondary)' }}>
                       <span><strong>Amount:</strong> ${r.amountUsdc} USDC</span>
                       <span><strong>Requester:</strong> {r.requesterAddress.startsWith('0x') ? formatAddress(r.requesterAddress) : r.requesterAddress}</span>
                       {r.contactEmail && <span><strong>Email:</strong> {r.contactEmail}</span>}
@@ -576,7 +576,7 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
                           {r.donorTxHash && (
                             <>
                               {' '}
-                              <a href={txUrl(r.donorTxHash, r.chainId)} target="_blank" rel="noopener noreferrer" style={{ color: '#ea6a32', textDecoration: 'underline' }}>
+                              <a href={txUrl(r.donorTxHash, r.chainId)} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--primary)', textDecoration: 'underline' }}>
                                 (Tx ↗)
                               </a>
                             </>
@@ -618,7 +618,7 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
                         <ExternalLink size={12} />
                       </a>
                     ) : (
-                      <span style={{ fontSize: 11.5, fontWeight: 700, color: '#b91c1c' }}>
+                      <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--error)' }}>
                         Invalid URL Scheme Blocked
                       </span>
                     )}
@@ -626,7 +626,7 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
                 )}
 
                 {r.fulfillmentProof && (
-                  <div style={{ fontSize: 12, color: '#166534', background: '#f0fdf4', padding: '6px 10px', borderRadius: 8 }}>
+                  <div style={{ fontSize: 12, color: 'var(--success)', background: 'var(--success-bg)', padding: '6px 10px', borderRadius: 8 }}>
                     <strong>Fulfillment Proof:</strong> {r.fulfillmentProof}
                   </div>
                 )}
@@ -655,7 +655,7 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
                         style={{
                           padding: '7px 14px',
                           borderRadius: 8,
-                          border: '1.5px solid #181715',
+                          border: '1px solid var(--border-strong)',
                           background: '#1a8047',
                           color: '#fff',
                           fontSize: 12,
@@ -684,9 +684,9 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
                         style={{
                           padding: '7px 12px',
                           borderRadius: 8,
-                          border: '1.5px solid #181715',
+                          border: '1px solid var(--border-strong)',
                           background: '#f7d982',
-                          color: '#181715',
+                          color: 'var(--text-primary)',
                           fontSize: 12,
                           fontWeight: 700,
                           cursor: 'pointer',
@@ -707,9 +707,9 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
                       style={{
                         padding: '7px 12px',
                         borderRadius: 8,
-                        border: '1.5px solid #181715',
-                        background: '#fff',
-                        color: '#b91c1c',
+                        border: '1px solid var(--border-strong)',
+                        background: 'var(--surface)',
+                        color: 'var(--error)',
                         fontSize: 12,
                         fontWeight: 700,
                         cursor: 'pointer',

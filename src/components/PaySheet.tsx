@@ -119,7 +119,7 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
               position: 'relative', width: '100%', maxWidth: 500,
               borderRadius: '18px 18px 0 0',
               background: 'var(--bg)',
-              border: '2px solid #181715',
+              border: '1px solid var(--border-strong)',
               borderBottom: 0,
               maxHeight: '92dvh',
               overflowY: 'auto',
@@ -143,7 +143,7 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
                 /* ── success state ── */
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '28px 0 16px', gap: 16, textAlign: 'center' }}>
                   <div style={{ width: 72, height: 72, borderRadius: '50%', background: 'var(--ok-dim)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 34, color: 'var(--ok)' }}>✓</div>
-                  <h2 style={{ font: '700 28px var(--serif)' }}>Bill Paid!</h2>
+                  <h2 style={{ font: '400 var(--text-display-md)/1.1 var(--font-display)' }}>Bill Paid!</h2>
                   <p style={{ color: 'var(--mute)', fontSize: 14 }}>The billionaire has spoken. The bill is handled.</p>
                   {hash && (
                     <a href={txUrl(hash)} target="_blank" rel="noreferrer" style={{ color: 'var(--gold)', fontSize: 13, fontWeight: 600 }}>View on explorer ↗</a>
@@ -168,7 +168,7 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
                   {/* header */}
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
                     <div>
-                      <h2 style={{ font: '700 22px var(--serif)' }}>Pay Bill</h2>
+                      <h2 style={{ font: '700 var(--text-h2)/1.2 var(--font-body)' }}>Pay Bill</h2>
                       {bill.title && <p style={{ fontSize: 13, color: 'var(--mute)', marginTop: 2 }}>{bill.title}</p>}
                     </div>
                     <button onClick={handleClose}
@@ -180,7 +180,7 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
                   {/* amount summary */}
                   <div style={{ background: 'var(--s1)', border: '1px solid var(--line)', borderRadius: 18, padding: '16px 20px', marginBottom: 18 }}>
                     <p style={{ fontSize: 12, color: 'var(--mute)', marginBottom: 4, letterSpacing: '.04em' }}>TOTAL REMAINING</p>
-                    <p style={{ font: '700 clamp(28px, 7.5vw, 42px) var(--serif)', fontVariantNumeric: 'tabular-nums', lineHeight: 1 }}>
+                    <p style={{ font: '700 var(--text-amount)/1.15 var(--font-body)', fontVariantNumeric: 'tabular-nums', lineHeight: 1 }}>
                       ${remDisplay} <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--mute)' }}>USDC</span>
                     </p>
                     {bill.title && <p style={{ fontSize: 13, color: 'var(--mute)', marginTop: 6 }}>{bill.title} · ${amtDisplay} total</p>}
@@ -207,7 +207,7 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
                         value={partialAmt}
                         onChange={e => { const v = e.target.value.replace(/[^0-9.]/g,''); if (v===''||/^\d*\.?\d*$/.test(v)) setPartialAmt(v) }}
                         placeholder="0.00"
-                        style={{ width: '100%', background: 'transparent', border: 'none', font: '700 32px var(--serif)', color: 'var(--ink)', outline: 'none' }}
+                        style={{ width: '100%', background: 'transparent', border: 'none', font: '600 48px/1.1 var(--font-body)', color: 'var(--ink)', outline: 'none' }}
                       />
                       <p style={{ fontSize: 12, color: 'var(--mute)', marginTop: 4 }}>USDC · Balance: {balDisplay}</p>
                     </div>
@@ -277,9 +277,9 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
                     onClick={() => { void handlePay() }}
                     disabled={isPending || isConfirming || !hasEnough}
                     style={{
-                      width: '100%', background: '#ea6a32', color: '#181715', border: '1.5px solid #181715',
+                      width: '100%', background: 'var(--primary)', color: 'var(--on-primary)', border: '1px solid var(--border-strong)',
                       borderRadius: 8, padding: '14px 0', fontSize: 15, fontWeight: 800,
-                      boxShadow: '3px 3px 0 #181715',
+                      boxShadow: 'var(--shadow-sm)',
                       cursor: 'pointer', transition: '.2s',
                       opacity: (isPending || isConfirming || !hasEnough) ? 0.4 : 1,
                       display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,

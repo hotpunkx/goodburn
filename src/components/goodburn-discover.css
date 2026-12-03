@@ -3,10 +3,18 @@
 .gb-discover-main {
   position: relative;
   isolation: isolate;
-  background-color: #fbf0de;
+  background-color: var(--background);
   background-image: url('/goodburn/GOODBURN_Cream_Paper_2048.png');
   background-repeat: repeat;
   background-size: 360px 360px;
+}
+
+:root[data-theme='dark'] .gb-discover-main {
+  background-image: none;
+}
+
+:root[data-theme='dark'] .gb-discover-crowd {
+  opacity: .16;
 }
 
 .gb-discover-crowd {
@@ -71,26 +79,26 @@
 }
 
 .gb-discover-stage {
-  --gb-ink: #191611;
-  --gb-paper: #fbf0de;
-  --gb-card: #fff8ed;
-  --gb-orange: #f46a24;
-  --gb-yellow: #f5dc91;
-  --gb-mint: #d2e6d6;
+  --gb-ink: var(--text-primary);
+  --gb-paper: var(--background);
+  --gb-card: var(--surface);
+  --gb-orange: var(--primary);
+  --gb-yellow: var(--accent-subtle);
+  --gb-mint: var(--success-bg);
   color: var(--gb-ink);
 }
 
 .gb-discover-stage button:focus-visible {
-  outline: 3px solid #853710;
+  outline: 3px solid var(--focus-ring);
   outline-offset: 3px;
 }
 
 .gb-panel {
   background: var(--gb-card);
-  border: 1.5px solid var(--gb-ink);
-  border-radius: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
   padding: 18px;
-  box-shadow: 3px 4px 0 var(--gb-ink);
+  box-shadow: var(--shadow-card);
 }
 
 .gb-ticket-actions {
@@ -99,5 +107,87 @@
   gap: 8px;
   padding-top: 12px;
   margin-top: 12px;
-  border-top: 1.5px dashed var(--gb-ink);
+  border-top: 1px dashed var(--border-strong);
+}
+.mobile-discover {
+  width: 100%;
+  max-width: 460px;
+  margin-inline: auto;
+  padding: 14px 8px 20px;
+  color: var(--text-primary);
+}
+
+.mobile-discover-intro { margin-bottom: 10px; }
+.mobile-discover-intro > p {
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.mobile-discover-intro h1 { font: 700 28px/1.15 var(--font-body); margin-block: 5px 8px; }
+.mobile-discover-intro > span { color: var(--text-secondary); font-size: var(--text-body); }
+
+.mobile-campaign {
+  touch-action: pan-y;
+  margin-top: 10px;
+  padding: 10px 10px 13px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+.mobile-campaign-photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: calc(var(--radius-card) - 8px);
+}
+.mobile-campaign-photo[hidden] { display: none; }
+.mobile-campaign-meta, .mobile-campaign-amount {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mobile-campaign-meta {
+  margin: 9px 0 11px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.mobile-campaign-verified { display: inline-flex; align-items: center; gap: 3px; color: var(--success); text-transform: none; }
+.mobile-campaign h2 { font: 700 20px/1.25 var(--font-body); letter-spacing: -.02em; overflow-wrap: anywhere; }
+.mobile-campaign-pitch { margin-block: 8px 10px; color: var(--text-secondary); font: 400 var(--text-body-sm)/1.5 var(--font-body); overflow-wrap: anywhere; }
+.mobile-campaign h2, .mobile-campaign-pitch {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.mobile-campaign h2 { -webkit-line-clamp: 2; }
+.mobile-campaign-pitch { -webkit-line-clamp: 3; }
+.mobile-campaign-amount strong { font: 700 28px/1.15 var(--font-body); font-variant-numeric: lining-nums tabular-nums; letter-spacing: -.04em; }
+.mobile-campaign-amount span { color: var(--text-secondary); font: 500 var(--text-body-sm)/1.4 var(--font-body); text-align: end; }
+.mobile-campaign-caption { color: var(--text-secondary); font: 500 var(--text-caption)/1.4 var(--font-body); text-transform: none; }
+.mobile-campaign-details { border: 0; background: transparent; color: var(--primary); font: 600 var(--text-caption)/1.4 var(--font-body); text-transform: none; }
+.mobile-campaign-progress { height: 6px; overflow: hidden; margin-block: 5px; border-radius: 999px; background: var(--surface-muted); }
+.mobile-campaign-progress > span { display: block; height: 100%; background: var(--primary); border-radius: inherit; transition: width var(--transition-swipe); }
+.mobile-campaign-actions { display: flex; align-items: center; justify-content: center; gap: 20px; padding-top: 14px; }
+.mobile-campaign-actions button { display: grid; justify-items: center; gap: 4px; min-width: 48px; background: none; border: 0; color: var(--text-secondary); font-size: 12px; }
+.mobile-campaign-actions button > span {
+  display: grid; place-items: center;
+  width: 48px; height: 48px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+}
+.mobile-campaign-actions button:disabled { opacity: .55; cursor: default; }
+.mobile-campaign-actions button[aria-pressed] > span { color: var(--primary); }
+.mobile-campaign-actions .mobile-give { color: var(--primary); font-weight: 700; }
+.mobile-campaign-actions .mobile-give > span {
+  width: 64px; height: 64px;
+  background: var(--primary);
+  color: var(--on-primary);
+  border-color: transparent;
 }

@@ -1,0 +1,357 @@
+/* GOODBURN — TYPOGRAPHY SYSTEM */
+
+
+:root {
+  /* Font weights */
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  --weight-extrabold: 800;
+
+  /* Responsive display sizes */
+  --text-display-xl: clamp(3.5rem, 7.5vw, 6rem);
+  --text-display-lg: clamp(2.75rem, 5.5vw, 4.5rem);
+  --text-display-md: clamp(2.25rem, 4vw, 3.5rem);
+
+  /* Heading sizes */
+  --text-h1: clamp(1.75rem, 3vw, 2.5rem);
+  --text-h2: clamp(1.5rem, 2.5vw, 2rem);
+  --text-h3: clamp(1.25rem, 2vw, 1.5rem);
+  --text-h4: clamp(1.125rem, 1.5vw, 1.25rem);
+
+  /* Body sizes */
+  --text-body-lg: clamp(1rem, 1.3vw, 1.125rem);
+  --text-body: 1rem;
+  --text-body-sm: 0.875rem;
+  --text-caption: 0.75rem;
+  --text-eyebrow: 0.6875rem;
+
+  /* Financial sizes */
+  --text-balance: clamp(2.25rem, 4vw, 3rem);
+  --text-amount: clamp(1.75rem, 3vw, 2rem);
+
+  /* Line heights */
+  --leading-display: 1.05;
+  --leading-tight: 1.15;
+  --leading-heading: 1.25;
+  --leading-body: 1.6;
+  --leading-relaxed: 1.65;
+
+  /* Letter spacing */
+  --tracking-display: -0.035em;
+  --tracking-heading: -0.025em;
+  --tracking-normal: 0;
+  --tracking-label: 0.10em;
+  --tracking-eyebrow: 0.16em;
+}
+
+/* Global foundation */
+
+body {
+  font-family: var(--font-body);
+  font-size: var(--text-body);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-body);
+  color: var(--text-primary);
+  background: var(--background);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, p {
+  margin: 0;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-body);
+  color: var(--text-primary);
+  text-wrap: balance;
+}
+
+/* Editorial typography */
+
+.display-xl,
+.display-lg,
+.display-md {
+  font-family: var(--font-display);
+  font-weight: 400;
+  line-height: var(--leading-display);
+  letter-spacing: var(--tracking-display);
+  text-wrap: balance;
+}
+
+.display-xl {
+  font-size: var(--text-display-xl);
+  line-height: 1;
+}
+
+.display-lg {
+  font-size: var(--text-display-lg);
+}
+
+.display-md {
+  font-size: var(--text-display-md);
+  line-height: 1.1;
+}
+
+.display-accent {
+  color: var(--primary);
+  font-style: italic;
+}
+
+/* Application headings */
+
+.heading-1 {
+  font-size: var(--text-h1);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+}
+
+.heading-2 {
+  font-size: var(--text-h2);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+}
+
+.heading-3 {
+  font-size: var(--text-h3);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+}
+
+.heading-4 {
+  font-size: var(--text-h4);
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+/* Body copy */
+
+.body-lg {
+  font-size: var(--text-body-lg);
+  font-weight: 400;
+  line-height: 1.65;
+}
+
+.body-md {
+  font-size: var(--text-body);
+  font-weight: 400;
+  line-height: 1.6;
+}
+
+.body-sm {
+  font-size: var(--text-body-sm);
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.caption {
+  font-size: var(--text-caption);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.text-muted {
+  color: var(--text-secondary);
+}
+
+.text-brand {
+  color: var(--primary);
+}
+
+/* Eyebrows and category labels */
+
+.eyebrow {
+  font-family: var(--font-body);
+  font-size: var(--text-eyebrow);
+  font-weight: 700;
+  letter-spacing: var(--tracking-eyebrow);
+  text-transform: uppercase;
+  line-height: 1.4;
+  color: var(--primary);
+}
+
+.category-label {
+  font-size: var(--text-eyebrow);
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+
+/* Financial typography */
+
+.balance-amount,
+.money-amount,
+.transaction-amount {
+  font-family: var(--font-body);
+  font-variant-numeric: lining-nums tabular-nums;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.balance-amount {
+  font-size: var(--text-balance);
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+}
+
+.money-amount {
+  font-size: var(--text-amount);
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+}
+
+.transaction-amount {
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: end;
+}
+
+.amount-decimal {
+  font-size: 0.65em;
+  font-weight: 600;
+}
+
+/* Buttons */
+
+.button-label {
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.button-label-lg {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+/* Forms */
+
+.form-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.form-input {
+  font-family: var(--font-body);
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.form-helper {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.form-error {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--error);
+}
+
+/* Navigation */
+
+.nav-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.nav-label.active {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+/* Alignment and readable widths */
+
+.text-left { text-align: start; }
+.text-center { text-align: center; }
+.text-right { text-align: end; }
+
+.readable-copy {
+  max-width: 65ch;
+  overflow-wrap: anywhere;
+}
+
+.hero-description {
+  max-width: 440px;
+}
+
+/* Content spacing */
+
+.hero-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.hero-copy .eyebrow {
+  margin-bottom: 12px;
+}
+
+.hero-copy .hero-description {
+  margin-top: 24px;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 32px;
+}
+
+.page-header {
+  margin-bottom: 32px;
+}
+
+.page-header .body-md {
+  margin-top: 8px;
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+/* Mobile typography */
+
+@media (max-width: 640px) {
+  .nav-label {
+    font-size: 0.75rem;
+  }
+
+  .hero-copy {
+    width: 100%;
+  }
+
+  .hero-actions {
+    width: 100%;
+    flex-direction: column;
+  }
+
+  .hero-actions > * {
+    width: 100%;
+  }
+
+  .page-header {
+    margin-bottom: 24px;
+  }
+}
+
+@media (max-width: 360px) {
+  .display-xl {
+    font-size: 3rem;
+  }
+}

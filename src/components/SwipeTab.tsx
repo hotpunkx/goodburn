@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
+import { motion, useReducedMotion } from 'framer-motion'
 import {
   Star,
   Flame,
@@ -21,6 +22,7 @@ import {
   ArrowUpRight,
   ChevronRight,
   Receipt,
+  Heart,
 } from 'lucide-react'
 import { useEffectiveAccount } from '../hooks/useDevAccount'
 import { useUSDCBalance } from '../hooks/useUSDCBalance'
@@ -96,6 +98,7 @@ export function SwipeTab({
   }, [initialFilter])
   const [maxFilter,      setMaxFilter]      = useState('')
   const [carouselIndex,  setCarouselIndex]  = useState(0)
+  const reduceMotion = useReducedMotion()
   const [filterOpen,     setFilterOpen]     = useState(false)
   const [expandedDetail, setExpandedDetail] = useState(false)
   const [quickGive,      setQuickGive]      = useState(false)
@@ -267,10 +270,10 @@ export function SwipeTab({
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 5,
-                background: hoursLeft <= 12 ? '#ea6a32' : '#edd89d',
-                color: '#181715',
-                border: '1.5px solid #181715',
-                boxShadow: '2px 2px 0 #181715',
+                background: hoursLeft <= 12 ? 'var(--primary)' : 'var(--accent-subtle)',
+                color: 'var(--text-primary)',
+                border: '1px solid var(--border-strong)',
+                boxShadow: 'var(--shadow-sm)',
                 borderRadius: 99,
                 padding: '3px 10px',
                 fontSize: 11,
@@ -323,14 +326,14 @@ export function SwipeTab({
                   height: 6,
                   width: '100%',
                   background: 'rgba(247, 245, 238, 0.28)',
-                  border: '1px solid #181715',
+                  border: '1px solid var(--border-strong)',
                   borderRadius: 99,
                   overflow: 'hidden',
                 }}>
                   <div style={{
                     height: '100%',
                     width: `${fundedPct}%`,
-                    background: '#ea6a32',
+                    background: 'var(--primary)',
                     transition: 'width .35s ease',
                   }} />
                 </div>
@@ -379,17 +382,17 @@ export function SwipeTab({
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: 5,
-                  background: '#f7f5ee',
-                  border: '1.5px solid #181715',
+                  background: 'var(--background)',
+                  border: '1px solid var(--border-strong)',
                   borderRadius: 99,
                   padding: '3px 10px',
                   fontSize: 11,
                   fontWeight: 600,
-                  color: '#181715',
+                  color: 'var(--text-primary)',
                 }}
               >
                 <span>{label}</span>
-                <Check size={11} strokeWidth={2.8} color="#ea6a32" />
+                <Check size={11} strokeWidth={2.8} color="var(--primary)" />
               </span>
             ))}
           </div>
@@ -404,12 +407,12 @@ export function SwipeTab({
     const currentBill = currSlide.rawBill as Bill
     const isBookmarked = bookmarks.has(billKey(currentBill))
 
-    const actionCircle = (size: number, bg = '#ffffff'): React.CSSProperties => ({
+    const actionCircle = (size: number, bg = 'var(--surface)'): React.CSSProperties => ({
       width: size,
       height: size,
       borderRadius: '50%',
       background: bg,
-      border: '1.5px solid #181715',
+      border: '1px solid var(--border-strong)',
       display: 'grid',
       placeItems: 'center',
       cursor: 'pointer',
@@ -434,7 +437,7 @@ export function SwipeTab({
             if ('vibrate' in navigator) { try { navigator.vibrate(10) } catch {} }
             controls.pullBack()
           }}
-          style={{ ...actionCircle(46, '#ede9de'), color: '#181715' }}
+          style={{ ...actionCircle(46, 'var(--surface-muted)'), color: 'var(--text-primary)' }}
           aria-label="Rewind"
           title="Rewind"
         >
@@ -449,7 +452,7 @@ export function SwipeTab({
             if ('vibrate' in navigator) { try { navigator.vibrate(12) } catch {} }
             controls.throwLeft()
           }}
-          style={{ ...actionCircle(54, '#ffffff'), color: '#d64045' }}
+          style={{ ...actionCircle(54, 'var(--surface)'), color: 'var(--text-secondary)' }}
           aria-label="Pass"
           title="Pass"
         >
@@ -464,13 +467,13 @@ export function SwipeTab({
             toggleBookmark(billKey(currentBill))
           }}
           style={{
-            ...actionCircle(46, isBookmarked ? '#edd89d' : '#f7f5ee'),
-            color: '#181715',
+            ...actionCircle(46, isBookmarked ? 'var(--accent-subtle)' : 'var(--surface)'),
+            color: 'var(--text-primary)',
           }}
           aria-label={isBookmarked ? 'Remove bookmark' : 'Star bill'}
           title="Star Bill"
         >
-          <Star size={19} strokeWidth={2.2} fill={isBookmarked ? '#ea6a32' : 'none'} />
+          <Star size={19} strokeWidth={2.2} fill={isBookmarked ? 'var(--primary)' : 'none'} />
         </button>
 
         {/* 4. Settle / Pay (Burnt Terracotta Hero Circle) */}
@@ -481,7 +484,7 @@ export function SwipeTab({
             if ('vibrate' in navigator) { try { navigator.vibrate(18) } catch {} }
             setPayBill(currentBill)
           }}
-          style={{ ...actionCircle(56, '#ea6a32'), color: '#181715' }}
+          style={{ ...actionCircle(72, 'var(--primary)'), color: 'var(--on-primary)' }}
           aria-label="Settle bill"
           title={`Settle $${(Number(currentBill.amount) / 1e6).toFixed(0)} USDC`}
         >
@@ -496,7 +499,7 @@ export function SwipeTab({
             if (onCrossChainPay) onCrossChainPay(currentBill)
             else setPayBill(currentBill)
           }}
-          style={{ ...actionCircle(46, '#c7dec9'), color: '#181715' }}
+          style={{ ...actionCircle(46, 'var(--success-bg)'), color: 'var(--text-primary)' }}
           aria-label="Cross-chain bridge pay"
           title="Cross-Chain Bridge / Partial Pay"
         >
@@ -539,10 +542,10 @@ export function SwipeTab({
             <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ font: '700 32px/1 var(--serif)', fontVariantNumeric: 'tabular-nums', color: '#ffffff' }}>
-                    ${(currentSlide.amountUSD ?? 0).toLocaleString('en-US', { maximumFractionDigits: 0 })}
+                  <span style={{ font: '700 32px/1 var(--sans)', fontVariantNumeric: 'tabular-nums', color: '#ffffff' }}>
+                    ${(currentSlide.amountUSD ?? 0).toLocaleString('en-US', { maximumFractionDigits: 6 })}
                   </span>
-                  <BadgeCheck size={19} color="#38bdf8" fill="#0ea5e9" stroke="#ffffff" />
+                  {currentCarouselBill.verificationStatus === 'verified' && <BadgeCheck size={19} color="var(--success)" aria-label="Verified" />}
                 </div>
                 <p style={{ font: '600 16px/1.3 var(--sans)', color: '#f8fafc', marginTop: 4 }}>{currentSlide.title}</p>
               </div>
@@ -620,7 +623,7 @@ export function SwipeTab({
             onClick={() => setPayBill(currentCarouselBill)}
             style={{
               flex: 1, height: 48, borderRadius: 99, border: 0,
-              background: '#e4f64b', color: '#0d0d10',
+              background: 'var(--primary)', color: 'var(--on-primary)',
               font: '700 14px var(--sans)', cursor: 'pointer', boxShadow: 'var(--shadow-md)',
             }}
           >
@@ -703,7 +706,7 @@ export function SwipeTab({
           gap: 12,
         }}
       >
-        <div style={{ width: 32, height: 32, border: '2.5px solid rgba(255,255,255,0.16)', borderTopColor: '#ea6a32', borderRadius: '50%', animation: 'spin .8s linear infinite' }} />
+        <div style={{ width: 32, height: 32, border: '2.5px solid rgba(255,255,255,0.16)', borderTopColor: 'var(--primary)', borderRadius: '50%', animation: 'spin .8s linear infinite' }} />
         <span style={{ fontSize: 12.5, fontWeight: 600, color: 'rgba(247,245,238,0.7)', letterSpacing: '0.01em' }}>
           Loading open bills…
         </span>
@@ -723,10 +726,10 @@ export function SwipeTab({
           {/* Header Row: Discover + Filter Pills */}
           <div className="flex items-end justify-between gap-4 mb-5">
             <div>
-              <h1 style={{ font: '700 clamp(38px, 4.4vw, 56px)/1 var(--serif)', letterSpacing: '-0.04em', color: '#191611', margin: 0 }}>
+              <h1 style={{ font: '700 var(--text-h1)/1.15 var(--font-body)', letterSpacing: '-0.04em', color: 'var(--text-primary)', margin: 0 }}>
                 Discover
               </h1>
-              <p style={{ fontSize: 14, color: '#5c5548', marginTop: 6 }}>
+              <p style={{ fontSize: 14, color: 'var(--text-secondary)', marginTop: 6 }}>
                 Find a cause worth funding.
               </p>
             </div>
@@ -742,13 +745,13 @@ export function SwipeTab({
                   gap: 6,
                   padding: '7px 14px',
                   borderRadius: 99,
-                  border: '1.5px solid #191611',
-                  background: filter === 'All' ? '#f5dc91' : '#fff8ed',
-                  color: '#191611',
+                  border: '1px solid var(--border-strong)',
+                  background: filter === 'All' ? 'var(--accent-subtle)' : 'var(--surface-raised)',
+                  color: 'var(--text-primary)',
                   fontSize: 13,
                   fontWeight: 700,
                   cursor: 'pointer',
-                  boxShadow: filter === 'All' ? '2px 2px 0 #191611' : 'none',
+                  boxShadow: filter === 'All' ? 'var(--shadow-sm)' : 'none',
                 }}
               >
                 <Zap size={13} /> For you
@@ -763,13 +766,13 @@ export function SwipeTab({
                   gap: 6,
                   padding: '7px 14px',
                   borderRadius: 99,
-                  border: '1.5px solid #191611',
-                  background: filter === 'Starred' ? '#f5dc91' : '#fff8ed',
-                  color: '#191611',
+                  border: '1px solid var(--border-strong)',
+                  background: filter === 'Starred' ? 'var(--accent-subtle)' : 'var(--surface-raised)',
+                  color: 'var(--text-primary)',
                   fontSize: 13,
                   fontWeight: 700,
                   cursor: 'pointer',
-                  boxShadow: filter === 'Starred' ? '2px 2px 0 #191611' : 'none',
+                  boxShadow: filter === 'Starred' ? 'var(--shadow-sm)' : 'none',
                 }}
               >
                 <Star size={13} /> Starred
@@ -782,9 +785,9 @@ export function SwipeTab({
                   width: 34,
                   height: 34,
                   borderRadius: '50%',
-                  border: '1.5px solid #181715',
-                  background: (filter !== 'All' && filter !== 'Starred') || maxFilter ? '#ea6a32' : '#ffffff',
-                  color: '#181715',
+                  border: '1px solid var(--border-strong)',
+                  background: (filter !== 'All' && filter !== 'Starred') || maxFilter ? 'var(--primary)' : 'var(--surface)',
+                  color: 'var(--text-primary)',
                   display: 'grid',
                   placeItems: 'center',
                   cursor: 'pointer',
@@ -802,10 +805,10 @@ export function SwipeTab({
                     zIndex: 50,
                     width: 260,
                     background: 'var(--card)',
-                    border: '1.5px solid #181715',
+                    border: '1px solid var(--border-strong)',
                     borderRadius: 14,
                     padding: 14,
-                    boxShadow: '4px 4px 0 #181715',
+                    boxShadow: 'var(--shadow-sm)',
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
@@ -814,7 +817,7 @@ export function SwipeTab({
                       <button
                         type="button"
                         onClick={() => { setFilter('All'); setMaxFilter('') }}
-                        style={{ background: 'none', border: 0, color: '#ea6a32', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                        style={{ background: 'none', border: 0, color: 'var(--primary)', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
                       >
                         Reset
                       </button>
@@ -831,9 +834,9 @@ export function SwipeTab({
                           style={{
                             padding: '4px 9px',
                             borderRadius: 6,
-                            border: '1px solid #181715',
-                            background: active ? '#ea6a32' : 'var(--bg)',
-                            color: '#181715',
+                            border: '1px solid var(--border-strong)',
+                            background: active ? 'var(--primary)' : 'var(--bg)',
+                            color: 'var(--text-primary)',
                             fontSize: 11.5,
                             fontWeight: 700,
                             cursor: 'pointer',
@@ -856,7 +859,7 @@ export function SwipeTab({
                       width: '100%',
                       padding: '7px 10px',
                       borderRadius: 8,
-                      border: '1.5px solid #181715',
+                      border: '1px solid var(--border-strong)',
                       background: 'var(--bg)',
                       fontSize: 12.5,
                       color: 'var(--ink)',
@@ -877,9 +880,9 @@ export function SwipeTab({
                   style={{
                     height: 470,
                     background: 'var(--card)',
-                    border: '1.5px solid #181715',
+                    border: '1px solid var(--border-strong)',
                     borderRadius: 18,
-                    boxShadow: '4px 4px 0 #181715',
+                    boxShadow: 'var(--shadow-sm)',
                     padding: 28,
                     display: 'flex',
                     flexDirection: 'column',
@@ -889,14 +892,14 @@ export function SwipeTab({
                     gap: 12,
                   }}
                 >
-                  <div style={{ width: 68, height: 68, borderRadius: 16, background: '#f7f5ee', border: '1.5px solid #181715', boxShadow: '2px 2px 0 #181715', overflow: 'hidden' }}>
+                  <div style={{ width: 68, height: 68, borderRadius: 16, background: 'var(--background)', border: '1px solid var(--border-strong)', boxShadow: 'var(--shadow-sm)', overflow: 'hidden' }}>
                     <img
                       src="/richman-avatar.jpg"
                       alt="Billionaire Patron"
                       style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 20%', display: 'block' }}
                     />
                   </div>
-                  <h3 style={{ font: '700 22px var(--serif)', color: 'var(--ink)' }}>
+                  <h3 style={{ font: '600 var(--text-h3)/1.3 var(--font-body)', color: 'var(--ink)' }}>
                     {filter === 'Starred' ? 'No starred bills' : 'Queue clear'}
                   </h3>
                   <p style={{ fontSize: 13, color: 'var(--mute)', maxWidth: 260 }}>
@@ -908,10 +911,10 @@ export function SwipeTab({
                     type="button"
                     onClick={() => { setFilter('All'); setMaxFilter('') }}
                     style={{
-                      background: '#ea6a32',
-                      color: '#181715',
-                      border: '1.5px solid #181715',
-                      boxShadow: '2px 2px 0 #181715',
+                      background: 'var(--primary)',
+                      color: 'var(--on-primary)',
+                      border: '1px solid var(--border-strong)',
+                      boxShadow: 'var(--shadow-sm)',
                       borderRadius: 99,
                       padding: '8px 20px',
                       fontSize: 13,
@@ -926,7 +929,7 @@ export function SwipeTab({
                 <CardDeckCarousel
                   slides={billSlides}
                   height="clamp(440px, 60dvh, 560px)"
-                  cardWidth="min(100%, 400px)"
+                  cardWidth="min(100%, var(--swipe-card-width))"
                   aspect="3 / 4.1"
                   scatter={0}
                   autoplay={0}
@@ -946,26 +949,26 @@ export function SwipeTab({
               {/* 1. Giving Balance Card */}
               <section className="gb-panel">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-                  <h2 style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 16, fontWeight: 700, fontFamily: 'var(--sans)', color: '#191611', margin: 0 }}>
-                    <Wallet size={16} color="#f46a24" /> Giving balance
+                  <h2 style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 16, fontWeight: 700, fontFamily: 'var(--sans)', color: 'var(--text-primary)', margin: 0 }}>
+                    <Wallet size={16} color="var(--primary)" /> Giving balance
                   </h2>
                   <span
                     style={{
-                      background: '#f5dc91',
-                      border: '1px solid #191611',
+                      background: 'var(--accent-subtle)',
+                      border: '1px solid var(--border-strong)',
                       borderRadius: 99,
                       padding: '2px 10px',
                       fontSize: 11,
                       fontWeight: 700,
-                      color: '#191611',
+                      color: 'var(--text-primary)',
                     }}
                   >
                     Arc Blockchain
                   </span>
                 </div>
-                <div style={{ font: '700 36px/1.12 var(--serif)', letterSpacing: '-0.04em', marginTop: 10, color: '#191611', fontVariantNumeric: 'tabular-nums' }}>
+                <div style={{ font: '700 var(--text-balance)/1.1 var(--font-body)', letterSpacing: '-0.04em', marginTop: 10, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>
                   {isConnected ? usdcDisplay : '0.00'}{' '}
-                  <span style={{ fontSize: 14, fontFamily: 'var(--sans)', fontWeight: 600, color: '#5c5548' }}>USDC</span>
+                  <span style={{ fontSize: 14, fontFamily: 'var(--sans)', fontWeight: 600, color: 'var(--text-secondary)' }}>USDC</span>
                 </div>
                 <div className="gb-ticket-actions">
                   <button
@@ -981,12 +984,12 @@ export function SwipeTab({
                       gap: 6,
                       minHeight: 40,
                       borderRadius: 9,
-                      border: '1.5px solid #191611',
-                      background: '#f46a24',
-                      color: '#191611',
+                      border: '1px solid var(--border-strong)',
+                      background: 'var(--primary)',
+                      color: 'var(--on-primary)',
                       fontWeight: 700,
                       fontSize: 13,
-                      boxShadow: '2px 2px 0 #191611',
+                      boxShadow: 'var(--shadow-sm)',
                       cursor: currentCarouselBill ? 'pointer' : 'not-allowed',
                       opacity: currentCarouselBill ? 1 : 0.55,
                     }}
@@ -1006,12 +1009,12 @@ export function SwipeTab({
                       gap: 6,
                       minHeight: 40,
                       borderRadius: 9,
-                      border: '1.5px solid #191611',
-                      background: '#fff8ed',
-                      color: '#191611',
+                      border: '1px solid var(--border-strong)',
+                      background: 'var(--surface-raised)',
+                      color: 'var(--text-primary)',
                       fontWeight: 700,
                       fontSize: 13,
-                      boxShadow: '2px 2px 0 #191611',
+                      boxShadow: 'var(--shadow-sm)',
                       cursor: 'pointer',
                     }}
                   >
@@ -1023,11 +1026,11 @@ export function SwipeTab({
               {/* 2. Gift Settings + Quick Give */}
               <section className="gb-panel">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <h2 style={{ fontSize: 16, fontWeight: 700, fontFamily: 'var(--sans)', color: '#191611', margin: 0 }}>Gift settings</h2>
-                  <SlidersHorizontal size={15} color="#5c5548" />
+                  <h2 style={{ fontSize: 16, fontWeight: 700, fontFamily: 'var(--sans)', color: 'var(--text-primary)', margin: 0 }}>Gift settings</h2>
+                  <SlidersHorizontal size={15} color="var(--text-secondary)" />
                 </div>
 
-                <span style={{ display: 'block', marginTop: 10, fontSize: 12, fontWeight: 600, color: '#5c5548' }}>
+                <span style={{ display: 'block', marginTop: 10, fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>
                   Amount per gift
                 </span>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, marginTop: 6 }}>
@@ -1047,12 +1050,12 @@ export function SwipeTab({
                         style={{
                           minHeight: 38,
                           borderRadius: 9,
-                          border: '1.5px solid #191611',
-                          background: active ? '#f5dc91' : '#fbf0de',
-                          color: '#191611',
+                          border: '1px solid var(--border-strong)',
+                          background: active ? 'var(--accent-subtle)' : 'var(--surface-muted)',
+                          color: 'var(--text-primary)',
                           fontSize: 12.5,
                           fontWeight: 700,
-                          boxShadow: active ? '2px 2px 0 #191611' : 'none',
+                          boxShadow: active ? 'var(--shadow-sm)' : 'none',
                           cursor: 'pointer',
                           fontVariantNumeric: 'tabular-nums',
                         }}
@@ -1065,15 +1068,15 @@ export function SwipeTab({
 
                 <dl style={{ display: 'grid', gap: 6, margin: '12px 0 0', fontSize: 12.5 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <dt style={{ color: '#5c5548' }}>Gift amount</dt>
+                    <dt style={{ color: 'var(--text-secondary)' }}>Gift amount</dt>
                     <dd style={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums', margin: 0 }}>
                       {selectedGiftUSD.toLocaleString('en-US', { maximumFractionDigits: 2 })} USDC
                     </dd>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <dt style={{ color: '#5c5548' }}>
+                    <dt style={{ color: 'var(--text-secondary)' }}>
                       Protocol fee{' '}
-                      <span style={{ background: '#f5dc91', color: '#191611', border: '1px solid #191611', borderRadius: 5, padding: '0 5px', fontSize: 10, fontWeight: 700 }}>
+                      <span style={{ background: 'var(--accent-subtle)', color: 'var(--text-primary)', border: '1px solid var(--border-strong)', borderRadius: 5, padding: '0 5px', fontSize: 10, fontWeight: 700 }}>
                         {isExternalPayout ? '10%' : '5%'}
                       </span>
                     </dt>
@@ -1082,8 +1085,8 @@ export function SwipeTab({
                     </dd>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid rgba(25,22,17,0.14)', paddingTop: 7 }}>
-                    <dt style={{ color: '#f46a24', fontWeight: 700 }}>To the cause</dt>
-                    <dd style={{ color: '#f46a24', fontWeight: 800, fontVariantNumeric: 'tabular-nums', margin: 0 }}>
+                    <dt style={{ color: 'var(--primary)', fontWeight: 700 }}>To the cause</dt>
+                    <dd style={{ color: 'var(--primary)', fontWeight: 800, fontVariantNumeric: 'tabular-nums', margin: 0 }}>
                       {netToCauseUSD.toLocaleString('en-US', { maximumFractionDigits: 2 })} USDC
                     </dd>
                   </div>
@@ -1102,12 +1105,12 @@ export function SwipeTab({
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-                    <span style={{ width: 28, height: 28, borderRadius: '50%', background: '#d2e6d6', border: '1.5px solid #191611', display: 'grid', placeItems: 'center' }}>
-                      <Zap size={13} color="#191611" />
+                    <span style={{ width: 28, height: 28, borderRadius: '50%', background: 'var(--success-bg)', border: '1px solid var(--border-strong)', display: 'grid', placeItems: 'center' }}>
+                      <Zap size={13} color="var(--success)" />
                     </span>
                     <div>
-                      <div style={{ fontSize: 13, fontWeight: 700, color: '#191611' }}>Quick Give</div>
-                      <div style={{ fontSize: 11, color: '#5c5548' }}>Give directly with one click</div>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>Quick Give</div>
+                      <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>Give directly with one click</div>
                     </div>
                   </div>
                   <button
@@ -1120,8 +1123,8 @@ export function SwipeTab({
                       width: 40,
                       height: 24,
                       borderRadius: 99,
-                      border: '1.5px solid #191611',
-                      background: quickGive ? '#d2e6d6' : '#fbf0de',
+                      border: '1px solid var(--border-strong)',
+                      background: quickGive ? 'var(--success-bg)' : 'var(--surface-muted)',
                       position: 'relative',
                       cursor: 'pointer',
                       padding: 0,
@@ -1135,7 +1138,7 @@ export function SwipeTab({
                         width: 16,
                         height: 16,
                         borderRadius: '50%',
-                        background: '#191611',
+                        background: 'var(--text-primary)',
                         transition: 'left .15s ease',
                       }}
                     />
@@ -1146,7 +1149,7 @@ export function SwipeTab({
               {/* 3. Latest Gift Card */}
               <section className="gb-panel">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <h2 style={{ fontSize: 16, fontWeight: 700, fontFamily: 'var(--sans)', color: '#191611', margin: 0 }}>Latest gift</h2>
+                  <h2 style={{ fontSize: 16, fontWeight: 700, fontFamily: 'var(--sans)', color: 'var(--text-primary)', margin: 0 }}>Latest gift</h2>
                   {onNavigate && (
                     <button
                       type="button"
@@ -1160,7 +1163,7 @@ export function SwipeTab({
                         padding: 0,
                         fontSize: 12.5,
                         fontWeight: 700,
-                        color: '#f46a24',
+                        color: 'var(--primary)',
                         cursor: 'pointer',
                       }}
                     >
@@ -1175,27 +1178,27 @@ export function SwipeTab({
                         width: 34,
                         height: 34,
                         borderRadius: 8,
-                        background: '#d2e6d6',
-                        border: '1.5px solid #191611',
+                        background: 'var(--success-bg)',
+                        border: '1px solid var(--border-strong)',
                         display: 'grid',
                         placeItems: 'center',
                         flexShrink: 0,
                       }}
                     >
-                      <Receipt size={15} color="#191611" />
+                      <Receipt size={15} color="var(--success)" />
                     </span>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 13, fontWeight: 700, color: '#191611', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {latestActTitle}
                       </div>
-                      <div style={{ fontSize: 11, color: '#5c5548' }}>Paid on Arc</div>
+                      <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>Paid on Arc</div>
                     </div>
-                    <strong style={{ fontSize: 13, fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: '#191611' }}>
+                    <strong style={{ fontSize: 13, fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: 'var(--text-primary)' }}>
                       ${(Number(latestAct.amount) / 1e6).toFixed(0)}
                     </strong>
                   </div>
                 ) : (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: 12.5, color: '#5c5548' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: 12.5, color: 'var(--text-secondary)' }}>
                     <Receipt size={14} />
                     <span>Your gift receipts will appear here.</span>
                   </div>
@@ -1206,9 +1209,14 @@ export function SwipeTab({
         </div>
       )}
 
-      {/* ── Mobile / Mobile-Frame Swipe Deck (untouched for phone view) ── */}
+      {/* Mobile Discover */}
       <div className={isMobileFrame ? 'block' : 'lg:hidden'}>
-      <div className="max-w-[440px] mx-auto w-full min-w-0">
+      <div className="mobile-discover">
+      <header className="mobile-discover-intro">
+        <p>Make an impact</p>
+        <h1 className="heading-1">Find your next good deed.</h1>
+        <span>Discover causes worth giving to.</span>
+      </header>
       {/* ── Reference Top Bar: [Sliders] [For You | Category | Category ...] [Zap] ── */}
       <div
         style={{
@@ -1266,7 +1274,7 @@ export function SwipeTab({
                 style={{
                   padding: '7px 2px',
                   border: 0,
-                  borderBottom: active ? '2px solid #ea6a32' : '2px solid transparent',
+                  borderBottom: active ? '2px solid var(--primary)' : '2px solid transparent',
                   whiteSpace: 'nowrap',
                   flexShrink: 0,
                   background: 'transparent',
@@ -1293,10 +1301,10 @@ export function SwipeTab({
             width: 36,
             height: 36,
             borderRadius: '50%',
-            background: '#ea6a32',
-            border: '1.5px solid #181715',
-            boxShadow: '2px 2px 0 #181715',
-            color: '#181715',
+            background: 'var(--primary)',
+            border: '1px solid var(--border-strong)',
+            boxShadow: 'var(--shadow-sm)',
+            color: 'var(--on-primary)',
             display: 'grid',
             placeItems: 'center',
             cursor: 'pointer',
@@ -1366,9 +1374,9 @@ export function SwipeTab({
         }}>
           <div style={{
             width: 68, height: 68, borderRadius: 16,
-            background: '#f7f5ee',
-            border: '1.5px solid #181715',
-            boxShadow: '2px 2px 0 #181715',
+            background: 'var(--background)',
+            border: '1px solid var(--border-strong)',
+            boxShadow: 'var(--shadow-sm)',
             overflow: 'hidden',
           }}>
             <img
@@ -1378,7 +1386,7 @@ export function SwipeTab({
             />
           </div>
           <div>
-            <p style={{ font: '700 22px var(--serif)', color: 'var(--ink)', marginBottom: 6 }}>
+            <p style={{ font: '600 var(--text-h3)/1.3 var(--font-body)', color: 'var(--ink)', marginBottom: 6 }}>
               {filter === 'Starred' ? 'No Starred Bills' : 'Queue Clear'}
             </p>
             <p style={{ color: 'var(--mute)', fontSize: 13, maxWidth: 260, margin: '0 auto' }}>
@@ -1399,23 +1407,62 @@ export function SwipeTab({
             Reset filters
           </button>
         </div>
-      ) : (
-        <CardDeckCarousel
-          slides={billSlides}
-          height={isMobileFrame ? 'clamp(460px, 68dvh, 620px)' : 'clamp(470px, calc(100dvh - 188px), 650px)'}
-          cardWidth={isMobileFrame ? 'min(90vw, 392px)' : 'min(94vw, 412px)'}
-          aspect="3 / 4.2"
-          scatter={0}
-          autoplay={0}
-          background="transparent"
-          ink="var(--ink)"
-          hideMeta={true}
-          disableDrag={false}
-          onChange={setCarouselIndex}
-          renderCardOverlay={renderCardOverlay}
-          renderActions={renderActions}
-        />
-      )}
+      ) : currentSlide && currentCarouselBill ? (() => {
+        const percentage = currentCarouselBill.amount > 0n
+          ? Math.min(100, Number((currentCarouselBill.funded * 1000n) / currentCarouselBill.amount) / 10)
+          : 0
+        const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 6, minimumFractionDigits: 0 })
+        const saveId = currentCarouselBill.id.toString()
+        const saved = bookmarks.has(saveId)
+        const skip = () => setCarouselIndex(index => (index + 1) % billSlides.length)
+        const give = () => setPayBill(currentCarouselBill)
+
+        return (
+          <>
+            <motion.article
+              key={saveId}
+              className="mobile-campaign"
+              drag={reduceMotion ? false : 'x'}
+              dragConstraints={{ left: 0, right: 0 }}
+              dragElastic={0.35}
+              dragMomentum={false}
+              onDragEnd={(_, info) => {
+                if (info.offset.x < -72) skip()
+                else if (info.offset.x > 72) give()
+              }}
+            >
+              {currentSlide.image && <img className="mobile-campaign-photo" src={currentSlide.image} alt="" draggable={false}
+                onError={event => { event.currentTarget.hidden = true }} />}
+              <div className="mobile-campaign-meta">
+                <span>{currentSlide.category || 'Request'}</span>
+                {currentCarouselBill.verificationStatus === 'verified' && (
+                  <span className="mobile-campaign-verified"><BadgeCheck size={14} /> Verified</span>
+                )}
+              </div>
+              <h2 className="campaign-title">{currentSlide.title}</h2>
+              <p className="mobile-campaign-pitch">{currentSlide.caption}</p>
+              <div className="mobile-campaign-amount">
+                <strong>{money.format(currentSlide.fundedUSD ?? 0)}</strong>
+                <span>of {money.format(currentSlide.amountUSD ?? 0)} raised</span>
+              </div>
+              <div className="mobile-campaign-progress" role="progressbar" aria-label="Campaign funding" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percentage}>
+                <span style={{ width: `${percentage}%` }} />
+              </div>
+              <div className="mobile-campaign-meta">
+                <p className="mobile-campaign-caption">{percentage}% funded</p>
+                <button type="button" className="mobile-campaign-details" onClick={() => setExpandedDetail(true)}>View details</button>
+              </div>
+            </motion.article>
+            <div className="mobile-campaign-actions" aria-label="Campaign actions">
+              <button type="button" onClick={skip} disabled={billSlides.length < 2}><span><X size={21} /></span>Skip</button>
+              <button type="button" className="mobile-give" onClick={give}><span><Heart size={25} /></span>Give</button>
+              <button type="button" onClick={() => toggleBookmark(saveId)} aria-pressed={saved}>
+                <span><Bookmark size={19} fill={saved ? 'currentColor' : 'none'} /></span>{saved ? 'Saved' : 'Save'}
+              </button>
+            </div>
+          </>
+        )
+      })() : null}
       </div>
       </div>
 

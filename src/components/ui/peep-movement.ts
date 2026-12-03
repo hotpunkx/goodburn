@@ -37,11 +37,12 @@ export interface PeepWalker {
 }
 
 export function placePeep<T extends Pick<PeepWalker, 'el' | 'pe' | 'img' | 'hovered'>>(
-  peep: T, anywhere: boolean, width: number, random: () => number,
+  peep: T, anywhere: boolean, width: number, random: () => number, scale?: number,
 ): T & PeepWalker {
+  const responsiveScale = scale ?? (width < 520 ? 0.28 : width < 820 ? 0.56 : 1)
   const t = 31 + random() * 54
   const depth = (t - 31) / 54
-  const w = 146 + (t - 31.8) * 2.62
+  const w = (146 + (t - 31.8) * 2.62) * responsiveScale
   const h = w * 1.35
   const dir = random() < 0.5 ? 1 : -1
   const speed = 108 / (12 + random() * 26)
@@ -55,11 +56,11 @@ export function placePeep<T extends Pick<PeepWalker, 'el' | 'pe' | 'img' | 'hove
   return Object.assign(peep, { t, depth, w, h, dir, speed, x, v: 1, state: 'walk', reached: false, ph, f: 1.5 + speed * 0.22, bob: 0, px: (x / 100) * width })
 }
 
-export function stepPeep(p: PeepWalker, now: number, dt: number, width: number, parallax: number, random: () => number, draw = true) {
+export function stepPeep(p: PeepWalker, now: number, dt: number, width: number, parallax: number, random: () => number, draw = true, scale?: number) {
   const targetSpeed = p.hovered ? 0.04 : p.state === 'walk' ? 1 : p.state === 'locked' ? 0.45 : 0
   p.v += (targetSpeed - p.v) * Math.min(1, dt * 5)
   p.x += p.dir * p.speed * p.v * dt
-  if ((p.x > 111 || p.x < -11) && p.state === 'walk') placePeep(p, false, width, random)
+  if ((p.x > 111 || p.x < -11) && p.state === 'walk') placePeep(p, false, width, random, scale)
   const stride = Math.sin(now * Math.PI * p.f + p.ph)
   p.bob = -Math.abs(stride) * (1.5 + 2.5 * p.depth) * p.v
   p.px = (p.x / 100) * width - parallax * p.depth * width * 0.02

@@ -11,6 +11,7 @@ import { ArrowRight, Receipt, Smartphone, Sparkles } from "lucide-react";
 import { formatUnits } from "viem";
 import { USDC_DECIMALS } from "../../contract";
 import type { Bill } from "../../types";
+import { placePeep, stepPeep, type PeepWalker } from "./peep-movement";
 
 export interface DemoBillItem {
   id: string;
@@ -72,33 +73,25 @@ const FALLBACK_BILLS: DemoBillItem[] = [
 
 const CSS = `
 .dlh {
-  --base: #f7f5ee;
-  --c1: #f5dc91;
-  --c2: #f4d3bc;
-  --c3: #c7dec9;
-  --c4: #fbf0de;
-  --panel: #ffffff;
-  --ink: #181715;
-  --ink2: #3d3a34;
-  --muted: #6b665c;
-  --route: #ea6a32;
-  --route2: #c84b18;
-  --rline: rgba(234, 106, 50, 0.28);
-  --tint: rgba(234, 106, 50, 0.14);
-  --border-dark: #181715;
+  --base: var(--background);
+  --c1: var(--accent-subtle);
+  --c2: var(--surface-muted);
+  --c3: var(--success-bg);
+  --c4: var(--surface-raised);
+  --panel: var(--surface);
+  --ink: var(--text-primary);
+  --ink2: var(--text-secondary);
+  --muted: var(--text-secondary);
+  --route: var(--primary);
+  --route2: var(--primary-hover);
+  --rline: color-mix(in srgb, var(--primary) 28%, transparent);
+  --tint: var(--accent-subtle);
+  --border-dark: var(--border-strong);
+  --ac: 185, 71, 52;
 }
 
 [data-theme="dark"] .dlh {
-  --base: #161513;
-  --c1: #2a2318;
-  --c2: #252019;
-  --c3: #1b261e;
-  --c4: #2b1f18;
-  --panel: #23211d;
-  --ink: #f7f5ee;
-  --ink2: #d4cfc3;
-  --muted: #9e988c;
-  --border-dark: rgba(247, 245, 238, 0.35);
+  --ac: 201, 167, 107;
 }
 
 .dlh, .dlh * { box-sizing: border-box; }
@@ -109,7 +102,7 @@ const CSS = `
   overflow: hidden;
   background: var(--base);
   color: var(--ink);
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-body);
   -webkit-font-smoothing: antialiased;
   display: flex;
   align-items: center;
@@ -181,8 +174,8 @@ const CSS = `
 
 .dlh h1 {
   margin: 0;
-  font-family: Fraunces, Georgia, serif;
-  font-size: clamp(38px, 4.9vw, 64px);
+  font-family: var(--font-display);
+  font-size: var(--text-display-xl);
   line-height: 1.03;
   letter-spacing: -0.028em;
   font-weight: 700;
@@ -260,12 +253,12 @@ const CSS = `
 .dlh .btn:active { transform: translateY(1px); box-shadow: 1.5px 1.5px 0 var(--border-dark); }
 .dlh .btn.pri {
   background: var(--route);
-  color: #181715;
+  color: var(--on-primary);
   border-color: #181715;
   box-shadow: 3px 3px 0 #181715;
 }
 .dlh .btn.pri:hover {
-  background: #f27f4b;
+  background: var(--primary-hover);
   box-shadow: 4px 4px 0 #181715;
 }
 
@@ -282,7 +275,7 @@ const CSS = `
   border-top-color: rgba(247, 245, 238, 0.16);
 }
 .dlh .ledger-val {
-  font-family: Fraunces, Georgia, serif;
+  font-family: var(--font-display);
   font-weight: 700;
   font-size: 22px;
   line-height: 1.1;
@@ -436,7 +429,7 @@ const CSS = `
   border-color: rgba(74, 222, 128, 0.45);
 }
 .dlh .beacon-title {
-  font-family: Fraunces, Georgia, serif;
+  font-family: var(--font-display);
   font-size: 13.5px;
   font-weight: 700;
   color: #ffffff;
@@ -598,7 +591,7 @@ const CSS = `
   color: var(--ink2);
 }
 .dlh .donor-caption-quote {
-  font-family: Fraunces, Georgia, serif;
+  font-family: var(--font-display);
   font-style: italic;
   font-weight: 500;
 }
@@ -609,10 +602,60 @@ const CSS = `
   white-space: nowrap;
 }
 
+.dlh .dlh-crowd {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 36px;
+  height: 145px;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0.78;
+}
+.dlh .dlh-footer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 36px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 clamp(14px, 3vw, 32px);
+  border-top: 1px solid rgba(24, 23, 21, 0.12);
+  background: rgba(247, 245, 238, 0.72);
+  backdrop-filter: blur(6px);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+[data-theme="dark"] .dlh .dlh-footer {
+  border-top-color: rgba(247, 245, 238, 0.14);
+  background: rgba(22, 21, 19, 0.75);
+}
+.dlh .pw { position: absolute; left: 0; pointer-events: none; }
+.dlh .pe {
+  width: 100%;
+  height: 100%;
+  will-change: transform;
+  transform-origin: 50% 88%;
+}
+.dlh .pw img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 @media (max-width: 920px) {
   .dlh {
     min-height: auto;
-    padding-bottom: 24px;
+    padding-bottom: 148px;
+  }
+  .dlh .dlh-crowd {
+    height: 108px;
+    bottom: 36px;
   }
   .dlh .stage {
     grid-template-columns: 1fr;
@@ -662,6 +705,7 @@ export function DonorLoungeHero({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const beaconRef = useRef<HTMLDivElement>(null);
   const phoneSpotRef = useRef<HTMLDivElement>(null);
+  const crowdRef = useRef<HTMLDivElement>(null);
 
   const demoQueue = useMemo<DemoBillItem[]>(() => {
     const liveOpen = bills
@@ -982,6 +1026,74 @@ export function DonorLoungeHero({
     };
   }, [demoQueue]);
 
+  useEffect(() => {
+    const crowdEl = crowdRef.current;
+    const rootEl = rootRef.current;
+    if (!crowdEl || !rootEl) return;
+
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let seed = 42;
+    const rnd = () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+
+    let W = rootEl.clientWidth || 375;
+    const getScale = () => (W < 640 ? 0.24 : 0.42);
+    const count = W < 640 ? 14 : 22;
+
+    crowdEl.innerHTML = "";
+    const walkers: PeepWalker[] = [];
+    for (let i = 0; i < count; i++) {
+      const el = document.createElement("div");
+      const pe = document.createElement("div");
+      pe.className = "pe";
+      const img = document.createElement("img");
+      img.alt = "";
+      img.draggable = false;
+      img.decoding = "async";
+      pe.appendChild(img);
+      el.appendChild(pe);
+      crowdEl.appendChild(el);
+      walkers.push(placePeep({ el, pe, img, hovered: false }, true, W, rnd, getScale()));
+    }
+
+    let lastMobile = W < 640;
+    const ro = new ResizeObserver(() => {
+      W = rootEl.clientWidth || 375;
+      const isMob = W < 640;
+      if (isMob !== lastMobile) {
+        lastMobile = isMob;
+        const sc = getScale();
+        for (const p of walkers) placePeep(p, true, W, rnd, sc);
+      }
+    });
+    ro.observe(rootEl);
+
+    let raf = 0;
+    let last = performance.now();
+    let elapsed = 0;
+    const loop = (ms: number) => {
+      const dt = reducedMotion ? 0 : Math.min(0.15, Math.max(0, (ms - last) / 1000));
+      last = ms;
+      elapsed += dt;
+      const sc = getScale();
+      for (const p of walkers) {
+        stepPeep(p, elapsed, dt, W, 0, rnd, true, sc);
+      }
+      if (!reducedMotion) raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      crowdEl.innerHTML = "";
+    };
+  }, []);
+
   return (
     <div ref={rootRef} className="dlh">
       <style>{CSS}</style>
@@ -1000,6 +1112,14 @@ export function DonorLoungeHero({
           <rect width="100%" height="100%" filter="url(#dlh-grain)" />
         </svg>
       </div>
+
+      {/* Small Open Peeps Walking Crowd (Desktop & Mobile) */}
+      <div ref={crowdRef} className="dlh-crowd" aria-hidden="true" />
+
+      <footer className="dlh-footer">
+        <span>GoodBurn · Direct USDC Patronage</span>
+        <span>Arc Blockchain</span>
+      </footer>
 
       {/* Live Trajectory & Coin Physics Canvas */}
       <canvas ref={canvasRef} className="fx" aria-hidden="true" />

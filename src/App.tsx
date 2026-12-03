@@ -1,3 +1,4 @@
+import { AppearanceSelect, useAppearance } from './components/AppearanceSelect'
 /**
  * BillSwipe — Upload bills. Bored billionaires pay them.
  * Built with Arc Studio · Arc Testnet + Mainnet · USDC
@@ -50,11 +51,11 @@ function Mark() {
   return (
     <div style={{
       width: 28, height: 28, borderRadius: 4, flexShrink: 0,
-      background: '#ea6a32',
-      border: '1.5px solid #181715',
-      boxShadow: '2px 2px 0 #181715',
+      background: 'var(--primary)',
+      border: '1px solid var(--border-strong)',
+      boxShadow: 'var(--shadow-sm)',
       display: 'grid', placeItems: 'center',
-      color: '#181715', fontSize: 13, fontWeight: 800,
+      color: 'var(--text-primary)', fontSize: 13, fontWeight: 800,
     }}>◆</div>
   )
 }
@@ -94,7 +95,7 @@ export default function App() {
   const [userRole,     setUserRole]     = useState<UserRole>('donor')
   const [viewMode,     setViewMode]     = useState<ViewMode>('desktop')
   const [swipeCategory, setSwipeCategory] = useState<Category | 'All'>('All')
-  const [theme,        setTheme]        = useState<'dark' | 'light'>('light')
+  const appearance = useAppearance()
   const [confetti,     setConfetti]     = useState(false)
   const [discoverCelebrations, setDiscoverCelebrations] = useState(0)
   const [xChainBill,   setXChainBill]   = useState<Bill | null>(null)
@@ -138,9 +139,6 @@ export default function App() {
   const contractAddress = BILLSWIPE_ADDRESS_BY_CHAIN[activeChainId as keyof typeof BILLSWIPE_ADDRESS_BY_CHAIN]
   const explorerBase    = EXPLORER_BASE_BY_CHAIN[activeChainId as keyof typeof EXPLORER_BASE_BY_CHAIN]
 
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme)
-  }, [theme])
 
   const triggerConfetti = useCallback(() => setConfetti(true), [])
 
@@ -164,6 +162,7 @@ export default function App() {
   if (showWelcome) {
     return (
       <WelcomeCover
+        appearance={<AppearanceSelect {...appearance} />}
         onComplete={({ role, viewMode: pickedView }) => {
           setUserRole(role)
           setViewMode(pickedView)
@@ -323,20 +322,7 @@ export default function App() {
                       </div>
                     </button>
 
-                    <button
-                      onClick={() => setTheme(t => t === 'dark' ? 'light' : 'dark')}
-                      style={{
-                        display: 'flex', alignItems: 'center', gap: 10,
-                        width: '100%', padding: '9px 12px', borderRadius: 9,
-                        background: 'transparent', border: 0, color: 'var(--ink)',
-                        fontSize: 12, cursor: 'pointer', textAlign: 'left',
-                      }}
-                    >
-                      <span style={{ fontSize: 14 }}>{theme === 'dark' ? '☀' : '◑'}</span>
-                      <span style={{ flex: 1, fontWeight: 500 }}>
-                        {theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-                      </span>
-                    </button>
+                    <AppearanceSelect {...appearance} />
 
                     {address && (
                       <a
@@ -547,9 +533,9 @@ export default function App() {
                   textTransform: 'uppercase',
                   padding: '3px 8px',
                   borderRadius: 99,
-                  background: '#edd89d',
-                  border: '1.5px solid #181715',
-                  color: '#181715',
+                  background: 'var(--accent-subtle)',
+                  border: '1px solid var(--border-strong)',
+                  color: 'var(--text-primary)',
                 }}
               >
                 Mobile Frame
@@ -565,9 +551,9 @@ export default function App() {
                   font: '700 11px var(--sans)',
                   padding: '3px 9px',
                   borderRadius: 99,
-                  background: '#ffffff',
-                  border: '1.5px solid #181715',
-                  color: '#181715',
+                  background: 'var(--surface)',
+                  border: '1px solid var(--border-strong)',
+                  color: 'var(--text-primary)',
                   cursor: 'pointer',
                 }}
               >
@@ -581,10 +567,10 @@ export default function App() {
                 font: '700 11px var(--sans)',
                 padding: '4px 10px',
                 borderRadius: 99,
-                background: '#ea6a32',
-                border: '1.5px solid #181715',
-                boxShadow: '2px 2px 0 #181715',
-                color: '#181715',
+                background: 'var(--primary)',
+                border: '1px solid var(--border-strong)',
+                boxShadow: 'var(--shadow-sm)',
+                color: 'var(--text-primary)',
                 cursor: 'pointer',
               }}
             >
@@ -625,12 +611,13 @@ export default function App() {
 
         {/* ── HEADER ─────────────────────────────────────────────────────── */}
         <header
+          className={tab === 'home' && userRole === 'requester' ? 'requester-home-header' : undefined}
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: 8,
-            padding: isHomeFullCover ? '12px 24px sm:px-8' : '4px 2px 10px',
+            padding: isHomeFullCover ? '12px 24px' : '4px 2px 10px',
             marginBottom: isHomeFullCover ? 0 : 8,
             borderBottom: '1px solid var(--line-soft)',
             flexWrap: 'nowrap',
@@ -642,12 +629,17 @@ export default function App() {
 
           {/* logo + network pill */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flexShrink: 1 }}>
-            <div onClick={() => setTab('home')} style={{ display: 'flex', alignItems: 'center', gap: 7, cursor: 'pointer', flexShrink: 0 }} role="button" tabIndex={0}>
+            <button type="button" onClick={() => setTab('home')} aria-label="GoodBurn home" style={{ display: 'flex', alignItems: 'center', gap: 7, flexShrink: 0, background: 'none', border: 0, padding: 0 }}>
+              {tab === 'swipe' ? <span className="welcome-wordmark" style={{ fontSize: 22 }}>goodburn.</span> : <>
               <Mark />
               <span style={{ font: '700 clamp(16px, 4.5vw, 22px) var(--serif)', letterSpacing: '-.4px', whiteSpace: 'nowrap' }}>GoodBurn</span>
-            </div>
+              </>}
+            </button>
             <NetworkPill chainId={activeChainId} />
           </div>
+          {tab === 'home' && userRole === 'requester' && (
+            <span className="requester-home-network">{isMainnet ? 'Arc Mainnet' : 'Arc Testnet'}</span>
+          )}
 
           {/* controls — hidden on landing pages (tab === 'home') */}
           {tab !== 'home' && (
@@ -717,8 +709,7 @@ export default function App() {
                 billsOpenCount={billsOpen}
                 activeChainId={activeChainId}
                 onSwitchChain={(id) => switchChain({ chainId: id })}
-                theme={theme}
-                onToggleTheme={() => setTheme(t => t === 'dark' ? 'light' : 'dark')}
+                appearance={appearance}
                 onOpenProfile={() => setProfileOpen(true)}
               />
             </div>
@@ -796,8 +787,7 @@ export default function App() {
           billsOpenCount={billsOpen}
           activeChainId={activeChainId}
           onSwitchChain={(id) => switchChain({ chainId: id })}
-          theme={theme}
-          onToggleTheme={() => setTheme(t => t === 'dark' ? 'light' : 'dark')}
+          appearance={appearance}
           onOpenProfile={() => setProfileOpen(true)}
         />
         </div>

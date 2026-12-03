@@ -74,7 +74,7 @@ export function PasskeyWalletTab() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18, maxWidth: 680, margin: '0 auto' }}>
-      <h2 style={{ font: '700 26px var(--serif)', marginBottom: 2 }}>Wallets &amp; Identity</h2>
+      <h2 style={{ font: '700 var(--text-h1)/1.15 var(--font-body)', marginBottom: 2 }}>Wallets &amp; Identity</h2>
       <p style={{ color: 'var(--mute)', fontSize: 14, marginBottom: 6 }}>
         Passkey-powered smart accounts (ERC-4337) on Arc. No seed phrase, gasless transactions via Circle Gas Station.
       </p>
@@ -102,7 +102,7 @@ export function PasskeyWalletTab() {
 
       {/* Passkey auth */}
       <Card>
-        <h3 style={{ font: '600 17px var(--serif)', marginBottom: 14 }}>Passkey Smart Account</h3>
+        <h3 style={{ font: '600 var(--text-h3)/1.3 var(--font-body)', marginBottom: 14 }}>Passkey Smart Account</h3>
         {error && <p style={{ fontSize: 13, color: 'var(--rose)', marginBottom: 10 }}>{error}</p>}
         {status && !error && <p style={{ fontSize: 13, color: 'var(--mute)', marginBottom: 10 }}>{status}</p>}
 
@@ -169,7 +169,7 @@ export function PasskeyWalletTab() {
 
       {/* User-Controlled Wallets info panel */}
       <Card>
-        <h3 style={{ font: '600 17px var(--serif)', marginBottom: 10 }}>Social Login Wallets</h3>
+        <h3 style={{ font: '600 var(--text-h3)/1.3 var(--font-body)', marginBottom: 10 }}>Social Login Wallets</h3>
         <p style={{ fontSize: 13, color: 'var(--mute)', lineHeight: 1.7 }}>
           Circle User-Controlled Wallets let your users sign in with Google, Apple, or email OTP — no seed phrase needed.
           The app never holds private keys; users approve every operation in Circle's hosted UI.

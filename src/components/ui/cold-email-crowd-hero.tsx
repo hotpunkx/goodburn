@@ -203,38 +203,30 @@ export const INTERACTIVE_BILLS = [
   },
 ];
 
-const CSS = `
-@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+const CSS = `/* Hallmark v2.0.0 | requester | Warm Generosity / Billionaires Club */
+/* Critique: let copy and controls determine the scene position. */
+
 
 .rch {
-  --base: #fbf0de;
-  --c1: #f5dc91;
-  --c2: #edd89d;
-  --c3: #d2e6d6;
-  --c4: #fbe3cf;
-  --ac: 234, 106, 50;
-  --route2: #c8531e;
-  --tint: rgba(234, 106, 50, 0.12);
-  --rline: rgba(234, 106, 50, 0.28);
-  --route: rgb(var(--ac));
-  --panel: #ffffff;
-  --ink: #181715;
-  --ink2: #3d3a34;
-  --muted: #6b665c;
-  --border-dark: #181715;
+  --base: var(--background);
+  --c1: var(--accent-subtle);
+  --c2: var(--surface-muted);
+  --c3: var(--success-bg);
+  --c4: var(--surface-raised);
+  --panel: var(--surface);
+  --ink: var(--text-primary);
+  --ink2: var(--text-secondary);
+  --muted: var(--text-secondary);
+  --route: var(--primary);
+  --route2: var(--primary-hover);
+  --rline: color-mix(in srgb, var(--primary) 28%, transparent);
+  --tint: var(--accent-subtle);
+  --border-dark: var(--border-strong);
+  --ac: 185, 71, 52;
 }
 
 [data-theme="dark"] .rch {
-  --base: #161513;
-  --c1: #2a2318;
-  --c2: #252019;
-  --c3: #1b261e;
-  --c4: #2b1f18;
-  --panel: #23211d;
-  --ink: #f7f5ee;
-  --ink2: #d4cfc3;
-  --muted: #9e988c;
-  --border-dark: rgba(247, 245, 238, 0.35);
+  --ac: 201, 167, 107;
 }
 
 .rch, .rch * { box-sizing: border-box; }
@@ -248,7 +240,7 @@ const CSS = `
   overflow: hidden;
   background: var(--base);
   color: var(--ink);
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-body);
   -webkit-font-smoothing: antialiased;
   border: none;
   border-radius: 0;
@@ -289,7 +281,7 @@ const CSS = `
   align-items: center;
   justify-content: space-between;
 }
-.rch .brand { display: inline-flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 700; font-family: Fraunces, Georgia, serif; letter-spacing: -0.02em; }
+.rch .brand { display: inline-flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 700; font-family: var(--font-display); letter-spacing: -0.02em; }
 .rch .brand img { width: 26px; height: 26px; display: block; }
 .rch .links { display: flex; gap: 26px; font-size: 13.5px; color: var(--ink2); font-weight: 600; }
 .rch .links a { opacity: 0.85; transition: opacity 0.2s; }
@@ -318,12 +310,12 @@ const CSS = `
 .rch .btn.ghost:hover { background: rgba(0,0,0,0.05); }
 .rch .btn.pri {
   background: var(--route);
-  color: #181715;
+  color: var(--on-primary);
   border-color: #181715;
   box-shadow: 3px 3px 0 #181715;
 }
 .rch .btn.pri:hover {
-  background: #f27f4b;
+  background: var(--primary-hover);
   transform: translateY(-1px);
   box-shadow: 4px 4px 0 #181715;
 }
@@ -385,15 +377,15 @@ const CSS = `
 .rch h1 {
   margin: 14px auto 0;
   max-width: 860px;
-  font-family: Fraunces, Georgia, serif;
-  font-size: clamp(32px, 5.2vw, 64px);
+  font-family: var(--font-display);
+  font-size: var(--text-display-xl);
   line-height: 1.08;
   letter-spacing: -0.025em;
   font-weight: 700;
   color: var(--ink);
 }
 .rch h1 .w { display: inline-block; }
-.rch h1 em { font-style: normal; color: var(--route); }
+.rch h1 .headline-accent { font-style: normal; color: var(--route); }
 .rch .ph { position: relative; white-space: nowrap; }
 .rch .ph::after {
   content: "";
@@ -433,6 +425,9 @@ const CSS = `
   gap: 10px;
   margin-top: 18px;
 }
+.rch button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+.rch button:active { translate: 0 1px; }
+.rch button:disabled { opacity: .55; cursor: default; }
 .rch .ctas .btn { height: 44px; padding: 0 18px; border-radius: 10px; font-size: 14px; }
 
 /* Keep the donor beside the existing console and outside the crowd's hit area. */
@@ -601,7 +596,7 @@ const CSS = `
   text-align: left;
 }
 .rch .phone-owner {
-  font-family: Fraunces, Georgia, serif;
+  font-family: var(--font-display);
   font-size: 16px;
   line-height: 1.1;
   font-weight: 700;
@@ -749,13 +744,18 @@ const CSS = `
   pointer-events: none;
   white-space: nowrap;
 }
+@keyframes rch-pulse-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
 .rch .cdh-dot {
   width: 6px;
   height: 6px;
+  flex-shrink: 0;
   border-radius: 50%;
   background: var(--route);
   box-shadow: 0 0 6px var(--route);
-  animation: rch-blink 1s steps(1) infinite;
+  animation: rch-pulse-dot 1.6s ease-in-out infinite;
 }
 
 .rch .interactive-tooltip {
@@ -774,7 +774,7 @@ const CSS = `
   border-radius: 14px;
   padding: 12px 14px;
   box-shadow: 4px 4px 0 var(--border-dark), 0 14px 28px -10px rgba(24, 23, 21, 0.35);
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-body);
   color: var(--ink);
   position: relative;
 }
@@ -848,7 +848,7 @@ const CSS = `
   color: var(--muted);
 }
 .rch .ibc-title {
-  font-family: Fraunces, Georgia, serif;
+  font-family: var(--font-display);
   font-weight: 700;
   font-size: 14.5px;
   line-height: 1.25;
@@ -871,7 +871,7 @@ const CSS = `
   height: 36px;
   border-radius: 8px;
   background: var(--route);
-  color: #181715;
+  color: var(--on-primary);
   border: 1.5px solid var(--border-dark);
   box-shadow: 2px 2px 0 var(--border-dark);
   font-size: 12.5px;
@@ -880,7 +880,7 @@ const CSS = `
   transition: transform 0.12s, box-shadow 0.12s, background 0.12s;
 }
 .rch .ibc-settle-btn:hover {
-  background: #f27f4b;
+  background: var(--primary-hover);
   transform: translateY(-1px);
   box-shadow: 3px 3px 0 var(--border-dark);
 }
@@ -996,12 +996,46 @@ const CSS = `
 }
 
 @media (max-width: 768px) {
-  .rch { --beacon-top: 430px; min-height: 860px; border-radius: 0; }
-  .rch .hero { top: 58px; }
+  .rch { --beacon-top: 342px; min-height: max(calc(100dvh - 58px), 700px); border-radius: 0; }
+  .rch .hero { top: 18px; }
   .rch .nav { display: none; }
-  .rch .compose { top: 495px; }
-  .rch .crowd { top: 535px; }
+  .rch h1 { font-size: clamp(40px, 11vw, 56px); margin-top: 12px; }
+  .rch .lead { font-size: 13px; margin-top: 8px; line-height: 1.45; }
+  .rch .ctas { margin-top: 12px; gap: 8px; }
+  .rch .ctas .btn { height: 38px; padding: 0 13px; font-size: 12.5px; }
+  .rch .beacon {
+    width: min(268px, calc(100vw - 24px));
+    height: 74px;
+    left: 0;
+    right: 0;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .rch .beacon:hover { transform: translateY(-2px); }
+  .rch .phone-owner { font-size: 11.5px; }
+  .rch .phone-swipe-chip { font-size: 8.5px; padding: 2px 5px; }
+  .rch .crowd-demo-hint {
+    top: 424px;
+    font-size: 10px;
+    padding: 4px 12px;
+    max-width: calc(100vw - 24px);
+    white-space: nowrap;
+  }
+  .rch .compose { top: 424px; }
+  .rch .crowd { top: 468px; bottom: 0; height: auto; }
+  .rch .tbox {
+    height: auto;
+    min-height: 26px;
+    font-size: 10.5px;
+    line-height: 1.25;
+    padding: 4px 9px 4px 6px;
+    max-width: min(252px, calc(100vw - 24px));
+    white-space: normal;
+  }
+  .rch .ok { width: 16px; height: 16px; }
+  .rch .ok svg { width: 9px; height: 9px; }
 }
+
 
 @container (max-width: 740px) {
   .rch .requester-donor {
@@ -1015,6 +1049,26 @@ const CSS = `
 
 @media (prefers-reduced-motion: reduce) {
   .rch * { animation: none !important; transition: none !important; }
+}
+
+/* Hallmark / Impeccable: the mobile scene follows the request actions in document flow. */
+@media (max-width: 768px) {
+  .rch { display: flex; flex-direction: column; align-items: center; }
+  .rch .hero { position: relative; inset: auto; width: min(100%, 35rem); padding: 18px 18px 0; order: 0; }
+  .rch h1 { font-size: clamp(31px, 9.5vw, 54px); line-height: 1.02; overflow-wrap: break-word; min-width: 0; }
+  .rch .ph { white-space: normal; }
+  .rch .lead { max-width: 37ch; font-size: 14px; line-height: 1.5; margin-top: 12px; }
+  .rch .ctas { margin-top: 16px; }
+  .rch .ctas .btn { min-height: 44px; height: auto; }
+  .rch .ctas .ghost { flex-basis: 100%; justify-content: center; }
+  .rch .requester-donor { position: relative; inset: auto; order: 1; width: 144px; margin: 2px auto 0; }
+  .rch .beacon { position: relative; inset: auto; order: 2; width: min(268px, calc(100% - 32px)); margin: 0 auto; flex: none; }
+  .rch .crowd-demo-hint {
+    position: relative; inset: auto; order: 3; transform: none;
+    margin: 10px auto 0; max-width: calc(100% - 32px); white-space: normal; text-align: center;
+  }
+  .rch .compose { display: none; }
+  .rch .crowd { position: relative; inset: auto; order: 4; width: 100%; min-height: 232px; flex: 1 0 232px; }
 }
 `;
 
@@ -1084,13 +1138,19 @@ export function ColdEmailCrowdHero({
       g = fx.getContext("2d")!,
       dpr = Math.min(devicePixelRatio || 1, 2);
     let W = root.clientWidth,
-      H = root.clientHeight;
+      H = root.clientHeight,
+      lastBucket = W < 520 ? 0 : W < 820 ? 1 : 2;
     const size = () => {
       W = root.clientWidth;
       H = root.clientHeight;
       fx.width = W * dpr;
       fx.height = H * dpr;
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const bucket = W < 520 ? 0 : W < 820 ? 1 : 2;
+      if (bucket !== lastBucket && P.length) {
+        lastBucket = bucket;
+        for (const p of P) placePeep(p, true, W, rnd);
+      }
     };
     size();
     const ro = new ResizeObserver(size);
@@ -1101,16 +1161,21 @@ export function ColdEmailCrowdHero({
       COL = `rgb(${AC})`,
       al = (o: number) => `rgba(${AC},${o})`;
 
-    const BY = 416,
-      TOP = 520,
-      BH = 330;
+    const getLayout = () =>
+      W <= 768
+        ? { BY: beacon.offsetTop, TOP: crowd.offsetTop, BH: crowd.clientHeight || 240 }
+        : { BY: 416, TOP: 520, BH: crowd.clientHeight || 330 };
 
     /* Crowd: real people walking */
-    const crowd = $(".crowd"),
+    const beacon = $(".beacon"),
+      crowd = $(".crowd"),
       P: any[] = [];
     crowd.innerHTML = "";
 
-    const head = (p: any) => [p.px, TOP + (BH * p.t) / 100 - p.h / 2 + p.h * 0.3 + p.bob];
+    const head = (p: any) => {
+      const { TOP, BH } = getLayout();
+      return [p.px, TOP + (BH * p.t) / 100 - p.h / 2 + p.h * 0.3 + p.bob];
+    };
 
     /* ── Interactive Person Hover Card ── */
     const hoverTip = document.createElement("div");
@@ -1129,7 +1194,7 @@ export function ColdEmailCrowdHero({
         <p class="ibc-pitch"></p>
         <div class="ibc-action-wrap">
           <button type="button" class="ibc-settle-btn">
-            <span class="ibc-btn-icon">⚡</span>
+
             <span class="ibc-btn-txt">Settle this bill (Demo)</span>
           </button>
         </div>
@@ -1185,7 +1250,7 @@ export function ColdEmailCrowdHero({
         pitchEl.style.color = "var(--muted)";
         actionWrap.innerHTML = `
           <button type="button" class="ibc-settle-btn">
-            <span class="ibc-btn-icon">⚡</span>
+
             <span class="ibc-btn-txt">Settle this bill (Demo)</span>
           </button>
         `;
@@ -1369,17 +1434,19 @@ export function ColdEmailCrowdHero({
 
     function pick() {
       const act = S.filter((s) => s.p).map((s) => s.p.px),
-        cx = W / 2;
+        cx = W / 2,
+        minCx = W < 640 ? 34 : 120,
+        minGap = W < 640 ? 110 : 380;
       const ok = (p: any) => {
-        if (p.state !== "walk" || p.reached || p.t < 47) return false;
+        if (p.state !== "walk" || p.reached || p.t < 42) return false;
         const f = p.px + ((p.dir * p.speed) / 100) * W * 2.4;
         return (
-          p.px > W * 0.13 &&
-          p.px < W * 0.87 &&
-          f > W * 0.1 &&
-          f < W * 0.9 &&
-          Math.abs(p.px - cx) > 120 &&
-          act.every((a) => Math.abs(a - p.px) > 380)
+          p.px > W * 0.1 &&
+          p.px < W * 0.9 &&
+          f > W * 0.08 &&
+          f < W * 0.92 &&
+          Math.abs(p.px - cx) > minCx &&
+          act.every((a) => Math.abs(a - p.px) > minGap)
         );
       };
       let c = P.filter(ok);
@@ -1446,6 +1513,7 @@ export function ColdEmailCrowdHero({
 
     function drawReach(s: any, a: number, now: number, hx: number, hy: number) {
       const p = s.p,
+        { BY } = getLayout(),
         P0 = [W / 2, BY],
         P1 = [(P0[0] + hx) / 2, Math.min(BY, hy) - (26 + Math.abs(hx - P0[0]) * 0.07)];
       const B = (u: number) => {
@@ -1676,7 +1744,8 @@ export function ColdEmailCrowdHero({
             if (o !== s && o.p && o.t0 < s.t0 && Math.abs(o.hx - hx) < 350 && Math.abs(o.ty - s.ty) < 46)
               lift = -46;
           s.ly += (lift - s.ly) * Math.min(1, dt * 8);
-          s.tip.style.transform = `translate(${hx.toFixed(1)}px,${(s.ty + s.ly).toFixed(1)}px)`;
+          const tipX = W < 640 ? Math.max(134, Math.min(W - 134, hx)) : hx;
+          s.tip.style.transform = `translate(${tipX.toFixed(1)}px,${(s.ty + s.ly).toFixed(1)}px)`;
           drawReach(s, a, now, hx, hy);
         }
       }
@@ -1721,6 +1790,7 @@ export function ColdEmailCrowdHero({
             }
           }
 
+          const { BY } = getLayout();
           const P0 = [W / 2, BY];
           const P1 = [(P0[0] + hx) / 2, Math.min(BY, hy) - (35 + Math.abs(hx - P0[0]) * 0.08)];
           const B = (u: number) => {
@@ -1951,9 +2021,9 @@ export function ColdEmailCrowdHero({
           </span>{" "}
           {headlineMid && <span className="w">{headlineMid}</span>}{" "}
           <span className="ph p2">
-            <em>
+            <span className="headline-accent">
               <span className="w">{headlineLit2}</span>
-            </em>
+            </span>
           </span>
         </h1>
         <p className="lead">{lead}</p>
@@ -2044,7 +2114,8 @@ export function ColdEmailCrowdHero({
       {/* ── Floating Interactive Demo Hint Pill ── */}
       <div className="crowd-demo-hint" aria-hidden="true">
         <span className="cdh-dot" />
-        <span>Hover any person to view bill · Click [Settle] to fire beam!</span>
+        <span className="hidden sm:inline">Hover any person to view bill · Click [Settle] to fire beam!</span>
+        <span className="inline sm:hidden">Tap any peep to view bill &amp; settle!</span>
       </div>
 
       {/* Floating 280-char Pitch Compose Box */}
@@ -2057,6 +2128,7 @@ export function ColdEmailCrowdHero({
           </div>
         </div>
       </div>
+
     </div>
   );
 }

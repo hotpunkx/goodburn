@@ -26,8 +26,8 @@ function TeamProofPill({ billId }: { billId: bigint }) {
         display: 'inline-flex',
         alignItems: 'center',
         gap: 4,
-        background: '#c7dec9',
-        border: '1.5px solid #181715',
+        background: 'var(--success-bg)',
+        border: '1px solid var(--border-strong)',
         color: '#181715',
         borderRadius: 6,
         padding: '4px 9px',
@@ -69,9 +69,9 @@ const BOOKMARKS_KEY = 'billswipe_bookmarks'
 type FilterTab = 'all' | DonationStatus
 
 const STATUS_META: Record<DonationStatus, { label: string; color: string; bg: string }> = {
-  onchain_verified: { label: 'On-Chain Verified', color: '#1b5e36', bg: '#c7dec9' },
+  onchain_verified: { label: 'On-Chain Verified', color: '#1b5e36', bg: 'var(--success-bg)' },
   awaiting_bill_payment: { label: 'USDC sent · bill payment pending', color: '#9a3412', bg: '#ffedd5' },
-  paid:             { label: 'Paid',              color: '#181715', bg: '#edd89d' },
+  paid:             { label: 'Paid',              color: '#181715', bg: 'var(--accent-subtle)' },
   pay_later:        { label: 'Pay Later',         color: '#181715', bg: '#c4d5e3' },
   paid_manually:    { label: 'Paid Manually',     color: '#181715', bg: '#ebd0cc' },
 }
@@ -334,8 +334,8 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
                 alignItems: 'center',
                 gap: 4,
                 background: '#ffffff',
-                border: '1.5px solid #181715',
-                boxShadow: '2px 2px 0 #181715',
+                border: '1px solid var(--border-strong)',
+                boxShadow: 'var(--shadow-sm)',
                 borderRadius: 6,
                 padding: '6px 10px',
                 fontSize: 12,
@@ -350,7 +350,7 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
             </button>
           )}
           <div>
-            <h2 style={{ font: '700 21px/1.15 var(--serif)', color: 'var(--ink)' }}>Donations Ledger</h2>
+            <h2 style={{ font: '700 var(--text-h1)/1.15 var(--font-body)', color: 'var(--ink)' }}>Donations Ledger</h2>
             <p style={{ fontSize: 12, color: 'var(--mute)', marginTop: 2 }}>
               Batch-pay starred bills or track receipts
             </p>
@@ -363,10 +363,10 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
             display: 'inline-flex',
             alignItems: 'center',
             gap: 5,
-            background: '#ea6a32',
+            background: 'var(--primary)',
             color: '#181715',
-            border: '1.5px solid #181715',
-            boxShadow: '2px 2px 0 #181715',
+            border: '1px solid var(--border-strong)',
+            boxShadow: 'var(--shadow-sm)',
             borderRadius: 6,
             padding: '8px 13px',
             fontSize: 12,
@@ -381,12 +381,12 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
 
       {/* GoodBurn Donor Vault Card */}
       <div style={{
-        background: '#edd89d',
-        border: '1.5px solid #181715',
+        background: 'var(--accent-subtle)',
+        border: '1px solid var(--border-strong)',
         borderRadius: 12,
         padding: '12px 14px',
         marginBottom: 14,
-        boxShadow: '3px 3px 0 #181715',
+        boxShadow: 'var(--shadow-sm)',
         color: '#181715',
       }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
@@ -394,7 +394,7 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
             <Vault size={18} strokeWidth={2.2} />
             <div>
               <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>GoodBurn Vault</div>
-              <div style={{ font: '700 18px/1.1 var(--serif)', fontVariantNumeric: 'tabular-nums' }}>
+              <div style={{ font: '700 var(--text-amount)/1.15 var(--font-body)', fontVariantNumeric: 'tabular-nums' }}>
                 ${vaultUSD.toLocaleString('en-US', { maximumFractionDigits: 2 })} USDC
               </div>
             </div>
@@ -404,13 +404,13 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
             onClick={() => setVaultOpen(v => !v)}
             style={{
               background: '#ffffff',
-              border: '1.5px solid #181715',
+              border: '1px solid var(--border-strong)',
               borderRadius: 6,
               padding: '6px 12px',
               fontSize: 12,
               fontWeight: 700,
               cursor: 'pointer',
-              boxShadow: '2px 2px 0 #181715',
+              boxShadow: 'var(--shadow-sm)',
             }}
           >
             {vaultOpen ? 'Close' : 'Deposit / Withdraw'}
@@ -426,8 +426,8 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
                   type="button"
                   onClick={() => setVaultAmount(preset)}
                   style={{
-                    background: vaultAmount === preset ? '#ea6a32' : '#ffffff',
-                    border: '1.5px solid #181715',
+                    background: vaultAmount === preset ? 'var(--primary)' : '#ffffff',
+                    border: '1px solid var(--border-strong)',
                     borderRadius: 6,
                     padding: '4px 10px',
                     fontSize: 11.5,
@@ -445,7 +445,7 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
                   onClick={() => setVaultAmount(vaultUSD.toString())}
                   style={{
                     background: '#c4d5e3',
-                    border: '1.5px solid #181715',
+                    border: '1px solid var(--border-strong)',
                     borderRadius: 6,
                     padding: '4px 10px',
                     fontSize: 11.5,
@@ -466,7 +466,7 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
                 style={{
                   flex: 1,
                   background: '#ffffff',
-                  border: '1.5px solid #181715',
+                  border: '1px solid var(--border-strong)',
                   borderRadius: 6,
                   padding: '7px 10px',
                   fontSize: 13,
@@ -480,8 +480,8 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
                 disabled={vaultPending || !vaultAmount || parseFloat(vaultAmount) <= 0}
                 onClick={() => { void deposit(vaultAmount).then(() => setVaultAmount('')) }}
                 style={{
-                  background: '#ea6a32',
-                  border: '1.5px solid #181715',
+                  background: 'var(--primary)',
+                  border: '1px solid var(--border-strong)',
                   borderRadius: 6,
                   padding: '7px 12px',
                   fontSize: 12,
@@ -497,7 +497,7 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
                 onClick={() => { void withdraw(vaultAmount).then(() => setVaultAmount('')) }}
                 style={{
                   background: '#ffffff',
-                  border: '1.5px solid #181715',
+                  border: '1px solid var(--border-strong)',
                   borderRadius: 6,
                   padding: '7px 12px',
                   fontSize: 12,
@@ -518,14 +518,14 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
           onSubmit={handleAddManualSubmit}
           style={{
             background: 'var(--card)',
-            border: '1.5px solid #181715',
+            border: '1px solid var(--border-strong)',
             borderRadius: 12,
             padding: 14,
             marginBottom: 14,
             display: 'flex',
             flexDirection: 'column',
             gap: 10,
-            boxShadow: '3px 3px 0 #181715',
+            boxShadow: 'var(--shadow-sm)',
           }}
         >
           <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink)' }}>Record manual payment</div>
@@ -574,7 +574,7 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
             </button>
             <button
               type="submit"
-              style={{ background: '#ea6a32', border: '1.5px solid #181715', color: '#181715', borderRadius: 6, padding: '7px 16px', fontSize: 12, fontWeight: 700, cursor: 'pointer', boxShadow: '2px 2px 0 #181715' }}
+              style={{ background: 'var(--primary)', border: '1px solid var(--border-strong)', color: '#181715', borderRadius: 6, padding: '7px 16px', fontSize: 12, fontWeight: 700, cursor: 'pointer', boxShadow: 'var(--shadow-sm)' }}
             >
               Save
             </button>
@@ -601,15 +601,15 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
               style={{
                 padding: '7px 13px',
                 borderRadius: 6,
-                border: '1.5px solid #181715',
-                background: active ? '#ea6a32' : 'var(--card)',
+                border: '1px solid var(--border-strong)',
+                background: active ? 'var(--primary)' : 'var(--card)',
                 color: active ? '#181715' : 'var(--ink)',
                 fontSize: 12,
                 fontWeight: 700,
                 whiteSpace: 'nowrap',
                 flexShrink: 0,
                 cursor: 'pointer',
-                boxShadow: active ? '2px 2px 0 #181715' : 'none',
+                boxShadow: active ? 'var(--shadow-sm)' : 'none',
               }}
             >
               {t.label}
@@ -625,7 +625,7 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
           alignItems: 'center',
           justifyContent: 'space-between',
           background: 'var(--bg2)',
-          border: '1.5px solid #181715',
+          border: '1px solid var(--border-strong)',
           borderRadius: 8,
           padding: '8px 12px',
           marginBottom: 10,
@@ -640,7 +640,7 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
             onClick={toggleSelectAll}
             style={{
               background: '#ffffff',
-              border: '1.5px solid #181715',
+              border: '1px solid var(--border-strong)',
               color: '#181715',
               borderRadius: 5,
               padding: '4px 10px',
@@ -673,11 +673,11 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
       {filtered.length === 0 ? (
         <div style={{
           background: 'var(--card)',
-          border: '1.5px solid #181715',
+          border: '1px solid var(--border-strong)',
           borderRadius: 12,
           padding: '36px 20px',
           textAlign: 'center',
-          boxShadow: '3px 3px 0 #181715',
+          boxShadow: 'var(--shadow-sm)',
         }}>
           <p style={{ font: '600 16px var(--sans)', color: 'var(--ink)' }}>No donations in this status yet</p>
           <p style={{ fontSize: 12.5, color: 'var(--mute)', marginTop: 4 }}>
@@ -695,10 +695,10 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
                 key={item.key}
                 style={{
                   background: 'var(--card)',
-                  border: isChecked ? '2px solid #ea6a32' : '1.5px solid #181715',
+                  border: isChecked ? '2px solid #ea6a32' : '1px solid var(--border-strong)',
                   borderRadius: 12,
                   padding: '14px 16px',
-                  boxShadow: isChecked ? '3px 3px 0 #ea6a32' : '3px 3px 0 #181715',
+                  boxShadow: isChecked ? '3px 3px 0 #ea6a32' : 'var(--shadow-sm)',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: 10,
@@ -714,8 +714,8 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
                         width: 22,
                         height: 22,
                         borderRadius: 5,
-                        border: '1.5px solid #181715',
-                        background: isChecked ? '#ea6a32' : '#ffffff',
+                        border: '1px solid var(--border-strong)',
+                        background: isChecked ? 'var(--primary)' : '#ffffff',
                         color: '#181715',
                         display: 'grid',
                         placeItems: 'center',
@@ -737,7 +737,7 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
                     </div>
                   </div>
                   <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                    <div style={{ font: '700 17px/1.1 var(--serif)', fontVariantNumeric: 'tabular-nums', color: 'var(--ink)' }}>
+                    <div style={{ font: '600 1rem/1.3 var(--font-body)', fontVariantNumeric: 'tabular-nums', color: 'var(--ink)' }}>
                       ${item.amountUSD.toLocaleString('en-US', { maximumFractionDigits: 2 })}
                     </div>
                     <div style={{ fontSize: 10, color: 'var(--mute)', fontWeight: 600 }}>USDC</div>
@@ -751,7 +751,7 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
                     gap: 5,
                     background: meta.bg,
                     color: meta.color,
-                    border: '1px solid #181715',
+                    border: '1px solid var(--border-strong)',
                     borderRadius: 99,
                     padding: '3px 10px',
                     fontSize: 11,
@@ -777,7 +777,7 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
                         type="button"
                         onClick={() => onOpenVerified(item.rawBill!, item.txHash)}
                         style={{
-                          background: '#c7dec9', border: '1.5px solid #181715', color: '#181715',
+                          background: 'var(--success-bg)', border: '1px solid var(--border-strong)', color: '#181715',
                           borderRadius: 6, padding: '5px 11px', fontSize: 11.5, fontWeight: 700, cursor: 'pointer',
                         }}
                       >
@@ -806,7 +806,7 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
                           type="button"
                           onClick={() => handleMarkPaidManually(item.rawBill!)}
                           style={{
-                            background: 'var(--bg2)', border: '1.5px solid #181715', color: 'var(--ink)',
+                            background: 'var(--bg2)', border: '1px solid var(--border-strong)', color: 'var(--ink)',
                             borderRadius: 6, padding: '5px 10px', fontSize: 11.5, fontWeight: 600, cursor: 'pointer',
                           }}
                         >
@@ -817,9 +817,9 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
                             type="button"
                             onClick={() => onOpenPay(item.rawBill!)}
                             style={{
-                              background: '#ea6a32', border: '1.5px solid #181715', color: '#181715',
+                              background: 'var(--primary)', border: '1px solid var(--border-strong)', color: '#181715',
                               borderRadius: 6, padding: '5px 12px', fontSize: 11.5, fontWeight: 700, cursor: 'pointer',
-                              boxShadow: '2px 2px 0 #181715',
+                              boxShadow: 'var(--shadow-sm)',
                             }}
                           >
                             Pay Now
@@ -846,10 +846,10 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
             width: 'min(calc(100vw - 24px), 440px)',
             zIndex: 35,
             background: '#ffffff',
-            border: '1.5px solid #181715',
+            border: '1px solid var(--border-strong)',
             borderRadius: 12,
             padding: '10px 14px',
-            boxShadow: '4px 4px 0 #181715',
+            boxShadow: 'var(--shadow-sm)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -860,7 +860,7 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
             <div style={{ fontSize: 12, fontWeight: 700, color: '#181715' }}>
               {selectedBills.length} bill{selectedBills.length > 1 ? 's' : ''} selected
             </div>
-            <div style={{ fontSize: 14, fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: '#ea6a32' }}>
+            <div style={{ fontSize: 14, fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: 'var(--primary)' }}>
               ${selectedTotalUSD.toLocaleString('en-US', { maximumFractionDigits: 2 })} USDC
             </div>
           </div>
@@ -872,15 +872,15 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
                 disabled={isPending || batchProgress !== null}
                 onClick={() => { void handleBatchPay(true) }}
                 style={{
-                  background: '#c7dec9',
+                  background: 'var(--success-bg)',
                   color: '#181715',
-                  border: '1.5px solid #181715',
+                  border: '1px solid var(--border-strong)',
                   borderRadius: 6,
                   padding: '10px 12px',
                   fontSize: 12,
                   fontWeight: 800,
                   cursor: isPending || batchProgress ? 'not-allowed' : 'pointer',
-                  boxShadow: '2px 2px 0 #181715',
+                  boxShadow: 'var(--shadow-sm)',
                 }}
               >
                 Use Vault
@@ -891,15 +891,15 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
               disabled={isPending || batchProgress !== null}
               onClick={() => { void handleBatchPay(false) }}
               style={{
-                background: '#ea6a32',
+                background: 'var(--primary)',
                 color: '#181715',
-                border: '1.5px solid #181715',
+                border: '1px solid var(--border-strong)',
                 borderRadius: 6,
                 padding: '10px 16px',
                 fontSize: 13,
                 fontWeight: 800,
                 cursor: isPending || batchProgress ? 'not-allowed' : 'pointer',
-                boxShadow: '2px 2px 0 #181715',
+                boxShadow: 'var(--shadow-sm)',
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 6,

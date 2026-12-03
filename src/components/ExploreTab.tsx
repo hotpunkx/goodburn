@@ -144,16 +144,16 @@ export function ExploreTab({ bills, onSelectCategory, onNavigate }: ExploreTabPr
               type="button"
               onClick={() => onSelectCategory('All')}
               style={{
-                background: '#ea6a32',
+                background: 'var(--primary)',
                 color: '#181715',
-                border: '1.5px solid #181715',
+                border: '1px solid var(--border-strong)',
                 borderRadius: 6,
                 padding: '9px 16px',
                 fontSize: 12,
                 fontWeight: 700,
                 cursor: 'pointer',
                 flexShrink: 0,
-                boxShadow: '2px 2px 0 #181715',
+                boxShadow: 'var(--shadow-sm)',
               }}
             >
               Open Deck

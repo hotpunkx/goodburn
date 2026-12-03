@@ -1,17 +1,17 @@
+import { AppearanceSelect, type useAppearance } from './AppearanceSelect'
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Sparkles,
-  Flame,
+  Compass,
+  HeartHandshake,
+  Wallet,
   PlusCircle,
   Receipt,
   LayoutGrid,
   Trophy,
-  KeyRound,
   Bot,
   ArrowLeftRight,
-  Sun,
-  Moon,
   ExternalLink,
   X,
   CheckCircle2,
@@ -33,8 +33,7 @@ interface MobileNavProps {
   billsOpenCount?: number
   activeChainId: number
   onSwitchChain?: (chainId: number) => void
-  theme: 'dark' | 'light'
-  onToggleTheme: () => void
+  appearance: ReturnType<typeof useAppearance>
   onOpenProfile?: () => void
   contained?: boolean
 }
@@ -42,7 +41,7 @@ interface MobileNavProps {
 const MORE_TABS: { id: Tab; label: string; desc: string; icon: React.ElementType; color: string }[] = [
   { id: 'home', label: 'Overview', desc: 'Landing page & stats', icon: Sparkles, color: 'var(--gold)' },
   { id: 'leaderboard', label: 'Benefactors', desc: 'Top patrons & settlement ledger', icon: Trophy, color: 'var(--gold)' },
-  { id: 'wallets', label: 'Passkey Vault', desc: 'Circle modular smart accounts', icon: KeyRound, color: 'var(--ok)' },
+  { id: 'explore', label: 'Explore', desc: 'Browse requests by category', icon: LayoutGrid, color: 'var(--primary)' },
   { id: 'agent', label: 'Billionaire Agent', desc: 'ERC-8004 algorithmic settlement', icon: Bot, color: 'var(--gold)' },
   { id: 'bridge', label: 'Settlement Bridge', desc: 'Circle CCTP cross-chain bridge', icon: ArrowLeftRight, color: 'var(--ink)' },
 ]
@@ -53,8 +52,7 @@ export function MobileNav({
   billsOpenCount = 0,
   activeChainId,
   onSwitchChain,
-  theme,
-  onToggleTheme,
+  appearance,
   onOpenProfile,
   contained = false,
 }: MobileNavProps) {
@@ -97,9 +95,9 @@ export function MobileNav({
           padding: '6px 8px',
         }}>
           {[
-            { id: 'swipe' as Tab,     label: 'Deck',      icon: Flame,      badge: 0 },
-            { id: 'explore' as Tab,   label: 'Explore',   icon: LayoutGrid, badge: 0 },
-            { id: 'donations' as Tab, label: 'Donations', icon: Sparkles,   badge: billsOpenCount },
+            { id: 'swipe' as Tab, label: 'Discover', icon: Compass, badge: 0 },
+            { id: 'donations' as Tab, label: 'Impact', icon: HeartHandshake, badge: billsOpenCount },
+            { id: 'wallets' as Tab, label: 'Wallet', icon: Wallet, badge: 0 },
           ].map(({ id, label, icon: Icon, badge }) => {
             const active = currentTab === id
             return (
@@ -108,33 +106,16 @@ export function MobileNav({
                 type="button"
                 onClick={() => handleTabClick(id)}
                 aria-label={label}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 6,
-                  border: active ? '1.5px solid #181715' : '1.5px solid transparent',
-                  height: '100%',
-                  flex: active ? 1.45 : 1,
-                  padding: active ? '0 12px' : '0 8px',
-                  borderRadius: 6,
-                  background: active ? '#ea6a32' : 'transparent',
-                  color: active ? '#181715' : 'var(--ink2)',
-                  fontSize: 12.5,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  position: 'relative',
-                  boxShadow: active ? '2px 2px 0 #181715' : 'none',
-                  transition: 'flex .2s ease, background-color .18s ease',
-                }}
+                aria-current={active ? 'page' : undefined}
+                className="mobile-dock-item"
               >
                 <div style={{ position: 'relative', display: 'grid', placeItems: 'center' }}>
                   <Icon size={18} strokeWidth={active ? 2.3 : 1.9} />
                   {badge > 0 && !active && (
                     <span style={{
                       position: 'absolute', top: -5, right: -8,
-                      background: '#ea6a32', color: '#181715',
-                      border: '1px solid #181715',
+                      background: 'var(--primary)', color: 'var(--on-primary)',
+                      border: '1px solid var(--border-strong)',
                       fontSize: 9, fontWeight: 800, padding: '0 4px',
                       borderRadius: 99, minWidth: 14, textAlign: 'center',
                       fontVariantNumeric: 'tabular-nums',
@@ -143,7 +124,7 @@ export function MobileNav({
                     </span>
                   )}
                 </div>
-                {active && <span>{label}</span>}
+                <span>{label}</span>
               </button>
             )
           })}
@@ -158,27 +139,12 @@ export function MobileNav({
               setDrawerOpen(true)
             }}
             aria-label="Profile & More"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 6,
-              border: isMoreTabActive || drawerOpen ? '1.5px solid #181715' : '1.5px solid transparent',
-              height: '100%',
-              flex: isMoreTabActive || drawerOpen ? 1.45 : 1,
-              padding: isMoreTabActive || drawerOpen ? '0 12px' : '0 8px',
-              borderRadius: 6,
-              background: isMoreTabActive || drawerOpen ? '#ea6a32' : 'transparent',
-              color: isMoreTabActive || drawerOpen ? '#181715' : 'var(--ink2)',
-              fontSize: 12.5,
-              fontWeight: 700,
-              cursor: 'pointer',
-              boxShadow: isMoreTabActive || drawerOpen ? '2px 2px 0 #181715' : 'none',
-              transition: 'flex .2s ease, background-color .18s ease',
-            }}
+            aria-expanded={drawerOpen}
+            aria-current={isMoreTabActive ? 'page' : undefined}
+            className="mobile-dock-item"
           >
-            <User size={18} strokeWidth={isMoreTabActive || drawerOpen ? 2.3 : 1.9} />
-            {(isMoreTabActive || drawerOpen) && <span>Menu</span>}
+            <User size={18} strokeWidth={1.75} />
+            <span>Profile</span>
           </button>
         </div>
       </nav>
@@ -348,17 +314,7 @@ export function MobileNav({
 
               {/* Theme & Explorer Links */}
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                <button
-                  onClick={onToggleTheme}
-                  style={{
-                    flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-                    padding: '11px 0', borderRadius: 12, background: 'var(--s1)', border: '1px solid var(--line)',
-                    fontSize: 13, fontWeight: 600, color: 'var(--ink)',
-                  }}
-                >
-                  {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
-                  <span>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>
-                </button>
+                <AppearanceSelect {...appearance} />
                 <a
                   href={`${explorerBase}/address/${contractAddress}`}
                   target="_blank"

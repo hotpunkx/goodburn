@@ -132,11 +132,7 @@ export function DesktopShell({
             textAlign: 'left',
           }}
         >
-          <img
-            src="/goodburn/goodburn-logo.svg"
-            alt="GOODBURN"
-            style={{ width: '100%', maxWidth: 176, height: 'auto', display: 'block' }}
-          />
+          <span className="welcome-wordmark" style={{ fontSize: 27 }}>goodburn.</span>
         </button>
 
         {/* Primary Sidebar Nav */}
@@ -159,12 +155,12 @@ export function DesktopShell({
                   minHeight: 44,
                   padding: '10px 12px',
                   borderRadius: 8,
-                  border: active ? '1.5px solid #181715' : '1.5px solid transparent',
-                  background: active ? '#ea6a32' : 'transparent',
-                  color: active ? '#181715' : 'var(--ink2)',
+                  border: active ? '1px solid var(--border-strong)' : '1.5px solid transparent',
+                  background: active ? 'var(--primary)' : 'transparent',
+                  color: active ? 'var(--on-primary)' : 'var(--ink2)',
                   fontWeight: active ? 700 : 600,
                   fontSize: 13.5,
-                  boxShadow: active ? '2px 2px 0 #181715' : 'none',
+                  boxShadow: active ? 'var(--shadow-sm)' : 'none',
                   cursor: 'pointer',
                   textAlign: 'left',
                   transition: 'background .14s ease',
@@ -175,9 +171,9 @@ export function DesktopShell({
                 {item.badge !== undefined && (
                   <span
                     style={{
-                      background: active ? '#181715' : '#edd89d',
+                      background: active ? '#181715' : 'var(--accent-subtle)',
                       color: active ? '#f7f5ee' : '#181715',
-                      border: '1px solid #181715',
+                      border: '1px solid var(--border-strong)',
                       borderRadius: 99,
                       padding: '1px 7px',
                       fontSize: 11,
@@ -214,7 +210,7 @@ export function DesktopShell({
               textAlign: 'left',
             }}
           >
-            {role === 'donor' ? <FileText size={15} /> : <Flame size={15} color="#ea6a32" />}
+            {role === 'donor' ? <FileText size={15} /> : <Flame size={15} color="var(--primary)" />}
             <span style={{ flex: 1 }}>
               {role === 'donor' ? 'Apply for funding' : 'Open Donor Deck'}
             </span>
@@ -231,10 +227,10 @@ export function DesktopShell({
               width: '100%',
               padding: '10px 11px',
               borderRadius: 10,
-              border: '1.5px solid #181715',
-              background: '#ffffff',
-              boxShadow: '2px 2px 0 #181715',
-              color: '#181715',
+              border: '1px solid var(--border-strong)',
+              background: 'var(--surface)',
+              boxShadow: 'var(--shadow-sm)',
+              color: 'var(--ink)',
               textAlign: 'left',
               cursor: 'pointer',
             }}
@@ -244,8 +240,8 @@ export function DesktopShell({
                 width: 34,
                 height: 34,
                 borderRadius: '50%',
-                background: role === 'donor' ? '#edd89d' : '#c7dec9',
-                border: '1.5px solid #181715',
+                background: role === 'donor' ? 'var(--accent-subtle)' : 'var(--success-bg)',
+                border: '1px solid var(--border-strong)',
                 display: 'grid',
                 placeItems: 'center',
                 fontWeight: 800,
@@ -259,11 +255,11 @@ export function DesktopShell({
               <b style={{ display: 'block', fontSize: 13, fontWeight: 700, lineHeight: 1.2 }}>
                 {role === 'donor' ? 'Donor' : 'Requester'}
               </b>
-              <small style={{ display: 'block', fontSize: 11, color: '#5c5850' }}>
+              <small style={{ display: 'block', fontSize: 11, color: 'var(--text-secondary)' }}>
                 {isMainnet ? 'Arc Mainnet' : 'Arc Testnet'}
               </small>
             </span>
-            <ChevronsUpDown size={15} color="#5c5850" />
+            <ChevronsUpDown size={15} color="var(--text-secondary)" />
           </button>
         </div>
       </aside>
@@ -303,8 +299,8 @@ export function DesktopShell({
                   width: 8,
                   height: 8,
                   borderRadius: '50%',
-                  background: isMainnet ? 'var(--ok)' : '#ea6a32',
-                  border: '1px solid #181715',
+                  background: isMainnet ? 'var(--ok)' : 'var(--primary)',
+                  border: '1px solid var(--border-strong)',
                 }}
               />
               {isMainnet ? 'ARC MAINNET' : 'ARC TESTNET'}
@@ -316,7 +312,7 @@ export function DesktopShell({
                   display: 'inline-flex',
                   padding: 2,
                   borderRadius: 99,
-                  border: '1.5px solid #181715',
+                  border: '1px solid var(--border-strong)',
                   background: 'var(--card)',
                 }}
               >
@@ -329,8 +325,8 @@ export function DesktopShell({
                     border: 0,
                     fontSize: 11,
                     fontWeight: 700,
-                    background: !isMainnet ? '#ea6a32' : 'transparent',
-                    color: !isMainnet ? '#181715' : 'var(--mute)',
+                    background: !isMainnet ? 'var(--primary)' : 'transparent',
+                    color: !isMainnet ? 'var(--on-primary)' : 'var(--mute)',
                     cursor: 'pointer',
                   }}
                 >
@@ -345,8 +341,8 @@ export function DesktopShell({
                     border: 0,
                     fontSize: 11,
                     fontWeight: 700,
-                    background: isMainnet ? '#ea6a32' : 'transparent',
-                    color: isMainnet ? '#181715' : 'var(--mute)',
+                    background: isMainnet ? 'var(--primary)' : 'transparent',
+                    color: isMainnet ? 'var(--on-primary)' : 'var(--mute)',
                     cursor: 'pointer',
                   }}
                 >
@@ -365,19 +361,19 @@ export function DesktopShell({
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: 8,
-                  background: '#ffffff',
-                  border: '1.5px solid #181715',
-                  boxShadow: '2px 2px 0 #181715',
+                  background: 'var(--surface)',
+                  border: '1px solid var(--border-strong)',
+                  boxShadow: 'var(--shadow-sm)',
                   borderRadius: 99,
                   padding: '7px 14px',
                   fontSize: 13,
                   fontWeight: 700,
                   fontVariantNumeric: 'tabular-nums',
-                  color: '#181715',
+                  color: 'var(--ink)',
                   cursor: 'pointer',
                 }}
               >
-                <Wallet size={15} color="#ea6a32" />
+                <Wallet size={15} color="var(--primary)" />
                 <span>{address ? `${usdcDisplay} USDC` : 'Wallet'}</span>
               </button>
             )}

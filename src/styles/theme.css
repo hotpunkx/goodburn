@@ -1,0 +1,193 @@
+@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Manrope:wght@400;500;600;700;800&display=swap');
+
+/* ===================================
+   GOODBURN GLOBAL DESIGN TOKENS
+   =================================== */
+
+:root {
+  --font-display: 'Instrument Serif', Georgia, serif;
+  --font-body: 'Manrope', system-ui, sans-serif;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  --radius-sm: 8px;
+  --radius-input: 12px;
+  --radius-button: 14px;
+  --radius-card: 24px;
+  --radius-modal: 28px;
+  --radius-full: 999px;
+
+  --transition-fast: 150ms ease;
+  --transition-normal: 220ms ease;
+  --transition-swipe: 320ms ease;
+
+  --container-width: 1280px;
+  --swipe-card-width: 420px;
+  --button-height: 48px;
+  --icon-stroke: 1.75;
+}
+
+/* ===================================
+   LIGHT: WARM GENEROSITY
+   =================================== */
+
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --background: #FAF6EF;
+  --surface: #FFFFFF;
+  --surface-raised: #FFFDF9;
+  --surface-muted: #F2ECE4;
+
+  --primary: #B94734;
+  --primary-hover: #A23D2D;
+  --primary-active: #8E3427;
+  --on-primary: #FFFFFF;
+
+  --secondary: #27202C;
+  --accent: #E9C5AF;
+  --accent-subtle: #F7E5D9;
+
+  --text-primary: #27202C;
+  --text-secondary: #746D70;
+  --text-disabled: #A59C96;
+
+  --border: #E7DED6;
+  --border-strong: #8D8179;
+
+  --success: #27664F;
+  --success-bg: #E5F2E8;
+
+  --warning: #946200;
+  --warning-bg: #F8ECD4;
+
+  --error: #B42318;
+  --error-bg: #FCE8E6;
+
+  --focus-ring: #B94734;
+  --overlay: rgba(39, 32, 44, 0.48);
+
+  --shadow-sm: 0 2px 8px rgba(39, 32, 44, 0.05);
+  --shadow-card: 0 12px 40px rgba(39, 32, 44, 0.08);
+  --shadow-modal: 0 24px 80px rgba(39, 32, 44, 0.15);
+}
+
+/* ===================================
+   DARK: BILLIONAIRE'S CLUB
+   =================================== */
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --background: #171717;
+  --surface: #292929;
+  --surface-raised: #303030;
+  --surface-muted: #222222;
+
+  --primary: #C9A76B;
+  --primary-hover: #D9B982;
+  --primary-active: #B79559;
+  --on-primary: #171717;
+
+  --secondary: #F4EFE6;
+  --accent: #812D43;
+  --accent-subtle: #42272B;
+
+  --text-primary: #F4EFE6;
+  --text-secondary: #B5AEA5;
+  --text-disabled: #77736D;
+
+  --border: #403A32;
+  --border-strong: #81786C;
+
+  --success: #8DD4AC;
+  --success-bg: #203B2D;
+
+  --warning: #E3BD78;
+  --warning-bg: #382D1D;
+
+  --error: #F0A1AC;
+  --error-bg: #42272B;
+
+  --focus-ring: #C9A76B;
+  --overlay: rgba(0, 0, 0, 0.70);
+
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.16);
+  --shadow-card: 0 12px 40px rgba(0, 0, 0, 0.25);
+  --shadow-modal: 0 24px 80px rgba(0, 0, 0, 0.40);
+}
+
+.appearance-setting {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px;
+  color: var(--text-secondary);
+  font: 600 12px/1.25 var(--font-body);
+}
+
+.appearance-setting select {
+  min-height: var(--button-height);
+  width: 100%;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-input);
+  padding: 0 8px;
+  background: var(--surface);
+  color: var(--text-primary);
+}
+
+/* Form fields can sit on the muted surface. Keep placeholder contrast there. */
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-primary);
+  opacity: 1;
+}
+
+:root[data-theme='dark'] input::placeholder,
+:root[data-theme='dark'] textarea::placeholder {
+  color: var(--text-secondary);
+}
+
+.welcome-appearance {
+  position: fixed;
+  z-index: 91;
+  top: max(8px, env(safe-area-inset-top));
+  right: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-input);
+  background: var(--surface-raised);
+}
+
+.welcome-yacht {
+  filter: sepia(.14);
+}
+
+:root[data-theme='dark'] .welcome-yacht {
+  filter: grayscale(.65) brightness(.43) sepia(.24);
+}
+
+.welcome-wordmark {
+  color: var(--primary);
+  font: 800 clamp(28px, 4vw, 43px)/1 var(--font-body);
+  letter-spacing: -.045em;
+}
+
+:root[data-theme='dark'] .welcome-ticket {
+  filter: sepia(.25) brightness(.84);
+}
+
+@media (max-width: 639px) {
+  .welcome-appearance {
+    position: absolute;
+    top: max(4px, env(safe-area-inset-top));
+    right: 8px;
+  }
+}
