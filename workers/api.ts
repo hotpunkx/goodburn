@@ -708,6 +708,19 @@ export default {
         return json({ ok: true, request: updated ? mapRequestRow(updated) : undefined })
       }
 
+      // Opaque request ID lets a no-wallet requester check progress without exposing the bill or contact details.
+      if (path.startsWith('/api/requests/') && path.endsWith('/status') && request.method === 'GET') {
+        const id = path.slice('/api/requests/'.length, -'/status'.length)
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) return json({ error: 'Invalid request ID' }, 400)
+        const row = await env.DB.prepare(
+          'SELECT id, status, verification_status, fulfillment_status, amount_usdc, funded_usdc, donor_tx_hash, fulfillment_proof FROM requests WHERE id = ?',
+        ).bind(id).first<Pick<RequestRow, 'id' | 'status' | 'verification_status' | 'fulfillment_status' | 'amount_usdc' | 'funded_usdc' | 'donor_tx_hash' | 'fulfillment_proof'>>()
+        if (!row) return json({ error: 'Request not found' }, 404)
+        return json({ id: row.id, status: row.status, verificationStatus: row.verification_status,
+          fulfillmentStatus: row.fulfillment_status, amountUsdc: row.amount_usdc, fundedUsdc: row.funded_usdc,
+          donorTxHash: row.donor_tx_hash, fulfillmentProof: row.fulfillment_proof })
+      }
+
       // List Public Requests (omits private contact_email & admin_note; returns camelCase StoredRequest)
       if (path === '/api/requests' && request.method === 'GET') {
         const chainId = Number(url.searchParams.get('chainId') || ARC_TESTNET_ID)

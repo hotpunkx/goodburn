@@ -547,10 +547,10 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
                       )}
                       {isManualPending && (
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 6, background: '#ffedd5', color: '#c2410c' }}>
-                          <Clock size={11} /> Donor Paid — Pay Link Now
+                          <Clock size={11} /> Donor USDC Funded — Pay Bill Link Now
                         </span>
                       )}
-                      {isVerified && (
+                      {isVerified && !isManualPending && (
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 6, background: '#dcfce7', color: '#166534' }}>
                           <CheckCircle2 size={11} /> {r.status === 'Paid' ? 'Verified & Paid' : 'Live on Swipe Deck'}
                         </span>
