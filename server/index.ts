@@ -344,6 +344,18 @@ app.get('/api/requests', (req, res) => {
   res.json({ requests: listPublicRequests(chainId, category, limit, offset), limit, offset })
 })
 
+app.get('/api/requests/:id/status', (req, res) => {
+  const id = req.params.id
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+    res.status(400).json({ error: 'Invalid request ID' }); return
+  }
+  const row = findRequestRecord(id)
+  if (!row) { res.status(404).json({ error: 'Request not found' }); return }
+  res.json({ id: row.id, status: row.status, verificationStatus: row.verificationStatus,
+    fulfillmentStatus: row.fulfillmentStatus, amountUsdc: row.amountUsdc, fundedUsdc: row.fundedUsdc,
+    donorTxHash: row.donorTxHash, fulfillmentProof: row.fulfillmentProof })
+})
+
 app.patch('/api/requests/:id/onchain', async (req, res) => {
   const { onchainBillId, txHash } = req.body as { onchainBillId?: string; txHash?: string }
   if (!onchainBillId || !txHash) { res.status(400).json({ error: 'onchainBillId and txHash required' }); return }

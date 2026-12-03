@@ -187,6 +187,16 @@ async function run() {
       }>()
       assert.equal(pubBefore.requests.some(r => r.id === createdRequestId), false)
 
+      const privateStatus = await invokeApp(app, 'GET', `/api/requests/${createdRequestId}/status`)
+      assert.equal(privateStatus.status, 200)
+      const statusBody = privateStatus.json<Record<string, unknown>>()
+      assert.equal(statusBody.verificationStatus, 'pending_review')
+      assert.equal(statusBody.fulfillmentStatus, 'awaiting_donor')
+      assert.equal('contactEmail' in statusBody, false)
+      assert.equal('externalUrl' in statusBody, false)
+      assert.equal('title' in statusBody, false)
+      assert.equal((await invokeApp(app, 'GET', '/api/requests/not-a-uuid/status')).status, 400)
+
       const unverifiedLink = await invokeApp(app, 'PATCH', `/api/requests/${createdRequestId}/onchain`, {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ onchainBillId: '12' }),
