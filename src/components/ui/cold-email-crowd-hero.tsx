@@ -1,3 +1,4 @@
+import { GoodBurnLogo } from '../GoodBurnLogo'
 "use client";
 
 /* GoodBurn / BillSwipe — Human Crowd Requester Hero
@@ -8,10 +9,9 @@
 import React, { useEffect, useRef } from "react";
 import { animate, stagger } from "motion";
 import { ArrowRight, FileText, Receipt, Sparkles } from "lucide-react";
+import { BEACON_DEMO_REQUESTS } from "./beacon-demo-requests";
 import { PEEP_COUNT, placePeep, stepPeep } from "./peep-movement";
 
-const DEFAULT_MARK = "/goodburn-icon-white.svg";
-const DEFAULT_LOGO = "/goodburn-icon-primary.svg";
 
 export type Reach = {
   tag: string;
@@ -24,184 +24,25 @@ export type Reach = {
   reply: string;
 };
 
-export const GOODBURN_REQUESTER_DATA: Reach[] = [
-  {
-    tag: "Rent",
-    tc: "caution",
-    signal: "Past-due lease notice — $650 due",
-    lab: "280-char story · Pitch",
-    line: "Single mother of two, waiting on overtime check before eviction notice —",
-    rtag: "100% Cleared",
-    rc: "route",
-    reply: "Full 650 USDC sent via Arc Blockchain direct settlement!",
-  },
-  {
-    tag: "Medical",
-    tc: "route",
-    signal: "Maple Vet emergency dog surgery — $340",
-    lab: "280-char story · Pitch",
-    line: "Rescue pup swallowed a rubber toy, urgent surgery required today —",
-    rtag: "Funded",
-    rc: "route",
-    reply: "340 USDC funded! Receipt verified on-chain.",
-  },
-  {
-    tag: "Tuition",
-    tc: "caution",
-    signal: "Final semester nursing tuition hold — $480",
-    lab: "280-char story · Pitch",
-    line: "Senior student finishing clinical hours, financial aid gap —",
-    rtag: "Relief",
-    rc: "caution",
-    reply: "Settled by @whale_0x7b · 480 USDC disbursed",
-  },
-  {
-    tag: "Utilities",
-    tc: "route",
-    signal: "Winter heating & electric shutoff — $185",
-    lab: "280-char story · Pitch",
-    line: "Freeze warning tonight, heat shutoff notice arrived yesterday —",
-    rtag: "Settled",
-    rc: "route",
-    reply: "185 USDC transfer confirmed on Arc block #49281!",
-  },
-  {
-    tag: "Groceries",
-    tc: "plain",
-    signal: "Family pantry & infant formula — $120",
-    lab: "280-char story · Pitch",
-    line: "Diapers and infant formula for newborn twins for the week —",
-    rtag: "Paid",
-    rc: "plain",
-    reply: "120 USDC cleared directly with zero custody fees.",
-  },
-  {
-    tag: "Dental",
-    tc: "caution",
-    signal: "Emergency molar extraction — $220",
-    lab: "280-char story · Pitch",
-    line: "Severe tooth infection, uninsured freelancer needing extraction —",
-    rtag: "Relief",
-    rc: "route",
-    reply: "Settled on Arc Testnet · Zero platform cut",
-  },
-];
+const INTERACTIVE_BILLS = BEACON_DEMO_REQUESTS.map(([tag, title, amount, pitch]) => ({
+  tag,
+  title,
+  amount: `$${amount}`,
+  pitch,
+  tc: tag === "AI" || tag === "Gaming" || tag === "Social media" ? "route" as const : "plain" as const,
+  settledMsg: `Demo funded · ${amount} USDC.`,
+}));
 
-/* ── Rich Bill Requests for the Walking Crowd (Interactive Demo) ── */
-export const INTERACTIVE_BILLS = [
-  {
-    tag: "Vet",
-    tc: "route" as const,
-    title: "Emergency surgery for rescue dog",
-    amount: "$340",
-    pitch: "Rescue terrier swallowed a squeaker toy, emergency clinic surgery needed tonight.",
-    settledMsg: "340 USDC received! Maple Vet clinic confirms surgery funded.",
-  },
-  {
-    tag: "Rent",
-    tc: "caution" as const,
-    title: "Past-due apartment lease notice",
-    amount: "$650",
-    pitch: "Single mother of two, waiting on delayed paycheck before eviction deadline.",
-    settledMsg: "650 USDC beamed! Landlord direct payment verified on Arc.",
-  },
-  {
-    tag: "Tuition",
-    tc: "caution" as const,
-    title: "Nursing final semester exam fee",
-    amount: "$420",
-    pitch: "Clinical hours completed, tuition balance hold blocking graduation diploma.",
-    settledMsg: "420 USDC cleared! Graduation clearance unlocked.",
-  },
-  {
-    tag: "Utilities",
-    tc: "route" as const,
-    title: "Winter heating & electric shutoff",
-    amount: "$185",
-    pitch: "Subzero warning tonight, emergency disconnect notice arrived yesterday.",
-    settledMsg: "185 USDC direct settle! Heat stays on tonight.",
-  },
-  {
-    tag: "Groceries",
-    tc: "plain" as const,
-    title: "Infant formula & pantry staples",
-    amount: "$120",
-    pitch: "Special dietary formula for newborn twins, budget exhausted after layoff.",
-    settledMsg: "120 USDC disbursed! Baby formula secured.",
-  },
-  {
-    tag: "Dental",
-    tc: "caution" as const,
-    title: "Infected root canal emergency",
-    amount: "$290",
-    pitch: "Severe dental abscess causing fever, uninsured freelancer needing urgent extraction.",
-    settledMsg: "290 USDC paid! Dental clinic confirmed appointment.",
-  },
-  {
-    tag: "Car repair",
-    tc: "route" as const,
-    title: "Brake pads & rotor replacement",
-    amount: "$260",
-    pitch: "Only vehicle to get to hospital nursing shifts, grinding metal on front brakes.",
-    settledMsg: "260 USDC sent! Commute safe for evening shift.",
-  },
-  {
-    tag: "Medical",
-    tc: "route" as const,
-    title: "Monthly insulin copay refill",
-    amount: "$150",
-    pitch: "Type-1 diabetic, insurance coverage gap between freelance design contracts.",
-    settledMsg: "150 USDC covered! Pharmacy prescription pickup ready.",
-  },
-  {
-    tag: "Childcare",
-    tc: "caution" as const,
-    title: "Daycare balance before shift",
-    amount: "$310",
-    pitch: "Night shift nurse needing childcare deposit to keep hospital schedule.",
-    settledMsg: "310 USDC paid! Daycare spot preserved.",
-  },
-  {
-    tag: "Internet",
-    tc: "plain" as const,
-    title: "Broadband for remote school",
-    amount: "$85",
-    pitch: "Two kids taking remote classes, internet shutoff scheduled for tomorrow.",
-    settledMsg: "85 USDC transferred! High-speed link active.",
-  },
-  {
-    tag: "Vet",
-    tc: "route" as const,
-    title: "Senior cat kidney medication",
-    amount: "$195",
-    pitch: "12-year-old rescue cat diagnosed with kidney infection, medicine needed.",
-    settledMsg: "195 USDC funded! Prescription meds picked up.",
-  },
-  {
-    tag: "Books",
-    tc: "plain" as const,
-    title: "Engineering textbooks & lab code",
-    amount: "$175",
-    pitch: "First-gen college sophomore needing Pearson lab access code for midterm.",
-    settledMsg: "175 USDC settled! Lab access enabled.",
-  },
-  {
-    tag: "Hospital",
-    tc: "caution" as const,
-    title: "Emergency room triage copay",
-    amount: "$500",
-    pitch: "Stitched up deep cut from kitchen prep job, hospital copay due.",
-    settledMsg: "500 USDC sent directly to hospital billing office.",
-  },
-  {
-    tag: "Plumbing",
-    tc: "route" as const,
-    title: "Burst kitchen pipe emergency",
-    amount: "$230",
-    pitch: "Water valve flooded apartment floor, emergency plumber called.",
-    settledMsg: "230 USDC covered! Pipe repaired.",
-  },
-];
+export const GOODBURN_REQUESTER_DATA: Reach[] = INTERACTIVE_BILLS.map(bill => ({
+  tag: bill.tag,
+  tc: bill.tc,
+  signal: `${bill.title} — ${bill.amount}`,
+  lab: "Request pitch",
+  line: bill.pitch,
+  rtag: "Demo funded",
+  rc: "route",
+  reply: bill.settledMsg,
+}));
 
 const CSS = `/* Hallmark v2.0.0 | requester | Warm Generosity / Billionaires Club */
 /* Critique: let copy and controls determine the scene position. */
@@ -434,8 +275,8 @@ const CSS = `/* Hallmark v2.0.0 | requester | Warm Generosity / Billionaires Clu
 .rch .requester-donor {
   position: absolute;
   z-index: 4;
-  top: calc(var(--beacon-top) - 105px);
-  right: calc(50% + 131px);
+  top: calc(var(--beacon-top) - 125px);
+  right: calc(50% + 210px);
   width: 260px;
   pointer-events: none;
 }
@@ -454,11 +295,18 @@ const CSS = `/* Hallmark v2.0.0 | requester | Warm Generosity / Billionaires Clu
   position: absolute;
   left: 68%;
   top: 34%;
-  width: 34%;
+  width: 46.5%;
   overflow: visible;
-  color: var(--route);
+  color: var(--success);
+  stroke-width: 1.65;
 }
-.rch .requester-donor-ray { stroke-dasharray: 3 4; }
+.rch .requester-donor-ray {
+  stroke-dasharray: 0 5;
+  animation: requester-ray-flow 1.25s linear infinite;
+}
+@keyframes requester-ray-flow {
+  to { stroke-dashoffset: -10; }
+}
 .rch .requester-donor-route-narrow { display: none; }
 
 /* ── The Billionaire's Luxury Handheld Console / Device ── */
@@ -472,7 +320,7 @@ const CSS = `/* Hallmark v2.0.0 | requester | Warm Generosity / Billionaires Clu
   margin-left: -142px;
   pointer-events: auto;
   cursor: pointer;
-  transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .rch .beacon:hover {
   transform: translateY(-2px);
@@ -559,11 +407,6 @@ const CSS = `/* Hallmark v2.0.0 | requester | Warm Generosity / Billionaires Clu
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
-.rch .phone-net-badge {
-  color: #4ade80;
-  font-size: 9.5px;
-}
-
 .rch .phone-content-row {
   display: flex;
   align-items: center;
@@ -595,6 +438,7 @@ const CSS = `/* Hallmark v2.0.0 | requester | Warm Generosity / Billionaires Clu
   min-width: 0;
   text-align: left;
 }
+.rch .phone-bill-title { overflow-wrap: anywhere; min-width: 0; }
 .rch .phone-owner {
   font-family: var(--font-display);
   font-size: 16px;
@@ -699,7 +543,7 @@ const CSS = `/* Hallmark v2.0.0 | requester | Warm Generosity / Billionaires Clu
   display: block;
   width: 100%;
   height: 100%;
-  transition: filter 0.35s ease, transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+  transition: filter 0.35s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .rch .pe:hover img {
   filter: drop-shadow(0 0 16px rgba(234, 106, 50, 0.95)) drop-shadow(0 0 4px #181715) !important;
@@ -717,7 +561,7 @@ const CSS = `/* Hallmark v2.0.0 | requester | Warm Generosity / Billionaires Clu
   display: grid;
   place-items: center;
   transform: scale(0);
-  transition: transform 0.45s cubic-bezier(0.3, 1.7, 0.5, 1);
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .rch .ok svg { width: 13px; height: 13px; }
 .rch .pw.done .ok { transform: scale(1); }
@@ -1043,6 +887,7 @@ const CSS = `/* Hallmark v2.0.0 | requester | Warm Generosity / Billionaires Clu
     right: calc(50% - 47px);
     width: 144px;
   }
+  .rch .requester-donor-route { left: 48%; width: 45%; }
   .rch .requester-donor-route-wide { display: none; }
   .rch .requester-donor-route-narrow { display: initial; }
 }
@@ -1297,6 +1142,7 @@ export function ColdEmailCrowdHero({
       p.isSettled = true;
 
       bump(1.28);
+      if (phoneBillTitle) phoneBillTitle.textContent = p.bill.title;
       if (phoneStatusText) phoneStatusText.textContent = `${p.bill.tag} · Demo Settle!`;
       if (phoneSwipeChip) phoneSwipeChip.textContent = "SWIPE RIGHT ➔";
       if (phoneIndicator) (phoneIndicator as HTMLElement).style.background = "#ea6a32";
@@ -1377,6 +1223,7 @@ export function ColdEmailCrowdHero({
 
     const btile = $(".beacon"),
       phoneStatusText = $(".phone-status-text"),
+      phoneBillTitle = $(".phone-bill-title"),
       phoneSwipeChip = $(".phone-swipe-text"),
       phoneIndicator = $(".phone-indicator"),
       cbox = $(".cbox"),
@@ -1469,7 +1316,9 @@ export function ColdEmailCrowdHero({
         return;
       }
       s.p = p;
-      s.d = data[di++ % data.length];
+      const billIndex = di++ % data.length;
+      s.d = data[billIndex];
+      if (data === GOODBURN_REQUESTER_DATA) p.bill = INTERACTIVE_BILLS[billIndex];
       s.t0 = now;
       s.st = 0;
       s.ly = 0;
@@ -1686,6 +1535,7 @@ export function ColdEmailCrowdHero({
           clab.textContent = d.lab;
           ctxt.textContent = "";
           pop(cbox, true);
+          if (phoneBillTitle) phoneBillTitle.textContent = d.signal;
           if (phoneStatusText) phoneStatusText.textContent = `${d.tag} · Reviewing`;
           if (phoneSwipeChip) phoneSwipeChip.textContent = "TARGETING ➔";
           if (phoneIndicator) (phoneIndicator as HTMLElement).style.background = "var(--route)";
@@ -1984,7 +1834,7 @@ export function ColdEmailCrowdHero({
         <header className="nav">
           <div className="in">
             <a className="brand" href="#">
-              <img src={DEFAULT_LOGO} alt="" />
+              <GoodBurnLogo symbol />
               {brand}
             </a>
             <nav className="links">
@@ -2070,14 +1920,14 @@ export function ColdEmailCrowdHero({
 
       <div className="requester-donor" aria-hidden="true">
         <img src="/goodburn_elon_notion.svg" alt="" width="1536" height="1024" decoding="async" />
-        <svg className="requester-donor-route" viewBox="0 0 56 36" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <svg className="requester-donor-route" viewBox="0 0 56 60" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
           <g className="requester-donor-route-wide">
-            <path className="requester-donor-ray" d="M4 1C53 -3 106 -5 136 26" />
-            <path d="M126 23L136 26L132 16" />
+            <path className="requester-donor-ray" d="M4 1C53 2 106 8 136 30" />
+            <path d="M126 27L136 30L132 20" />
           </g>
           <g className="requester-donor-route-narrow">
-            <path className="requester-donor-ray" d="M3 1C42 7 48 52 0 68" />
-            <path d="M6 60L0 68L10 69" />
+            <path className="requester-donor-ray" d="M28 1C21 16 14 34 2 52" />
+            <path d="M10 44L2 52L0 41" />
           </g>
         </svg>
       </div>
@@ -2091,13 +1941,12 @@ export function ColdEmailCrowdHero({
 
           <div className="phone-screen">
             <div className="phone-status-row">
-              <span className="phone-brand-tag"><span className="phone-avatar-box" aria-hidden="true" />Arc Testnet</span>
-              <span className="phone-net-badge">● Live demo</span>
+              <span className="phone-brand-tag"><span className="phone-avatar-box" aria-hidden="true" />GoodBurn</span>
             </div>
 
             <div className="phone-content-row">
               <div className="phone-info">
-                <div className="phone-owner">GoodBurn Beacon</div>
+                <div className="phone-owner phone-bill-title" title="Current demo request">{INTERACTIVE_BILLS[0].title}</div>
                 <div className="phone-status-pill">
                   <span className="phone-indicator" />
                   <span className="phone-status-text">Swipe Active</span>

@@ -1,6 +1,7 @@
 import fs from 'fs'
 import path from 'path'
 import crypto from 'crypto'
+import { formatUnits, parseUnits } from 'viem'
 
 const DATA_DIR = path.resolve(process.cwd(), 'server', 'data')
 const UPLOADS_DIR = path.join(DATA_DIR, 'uploads')
@@ -24,6 +25,7 @@ export interface StoredRequest {
   payoutAddress: string
   payoutMode: 'direct' | 'external'
   externalUrl: string | null
+  trackingTokenHash?: string
   title: string
   pitch: string
   category: string
@@ -188,29 +190,30 @@ export function linkOnchainBillRecord(
 }
 
 export function recordDonorPayment(
-  idOrBillId: string,
-  opts: { paidBy: string; amountUsdc: string; txHash?: string; fullPay?: boolean },
+  id: string,
+  opts: { paidBy: string; fundedUsdc?: string; txHash: string; fullPay: boolean },
 ): StoredRequest | null {
   const db = readDb()
-  const rec = db.requests.find(r => r.id === idOrBillId || r.onchainBillId === idOrBillId)
+  const rec = db.requests.find(r => r.id === id)
   if (!rec) return null
+  if (rec.donorTxHash?.toLowerCase() === opts.txHash.toLowerCase()) return rec
+
+  const prevFunded = parseUnits(rec.fundedUsdc || '0', 6)
+  const totalAmount = parseUnits(rec.amountUsdc, 6)
+  const nextFunded = opts.fullPay ? totalAmount : parseUnits(opts.fundedUsdc || '0', 6)
+  if (nextFunded <= prevFunded || nextFunded > totalAmount) return null
 
   const now = Date.now()
-  const prevFunded = parseFloat(rec.fundedUsdc || '0') || 0
-  const added = parseFloat(opts.amountUsdc || '0') || 0
-  const totalAmount = parseFloat(rec.amountUsdc || '0') || 0
-  const nextFunded = opts.fullPay ? Math.max(totalAmount, prevFunded + added) : prevFunded + added
-  const isFull = opts.fullPay || (totalAmount > 0 && nextFunded >= totalAmount)
-
-  rec.fundedUsdc = nextFunded.toFixed(2).replace(/\.00$/, '')
+  const isFull = nextFunded === totalAmount
+  rec.fundedUsdc = formatUnits(nextFunded, 6)
   rec.paidBy = opts.paidBy.toLowerCase()
-  if (opts.txHash) rec.donorTxHash = opts.txHash
+  rec.donorTxHash = opts.txHash.toLowerCase()
   rec.paidAt = Math.floor(now / 1000)
 
   if (isFull) {
     if (rec.payoutMode === 'external') {
       rec.fulfillmentStatus = 'donor_paid_pending_manual'
-      rec.status = 'Open'
+      rec.status = 'Paid'
     } else {
       rec.fulfillmentStatus = 'verified'
       rec.verificationStatus = 'verified'
@@ -266,6 +269,11 @@ export function adminUpdateRequestRecord(
   return rec
 }
 
+export function toPublicRequest(record: StoredRequest) {
+  const { contactEmail, adminNote, verifiedBy, verifiedAt, externalUrl, fulfillmentProof, trackingTokenHash, ...publicFields } = record
+  return publicFields
+}
+
 export function listPublicRequests(chainId: number, category?: string, limit = 50, offset = 0) {
   const db = readDb()
   const filtered = db.requests.filter(r => {
@@ -274,7 +282,7 @@ export function listPublicRequests(chainId: number, category?: string, limit = 5
     if (category && category !== 'All' && r.category !== category) return false
     return true
   })
-  return filtered.slice(offset, offset + limit).map(({ contactEmail: _private, adminNote: _note, ...pub }) => pub)
+  return filtered.slice(offset, offset + limit).map(toPublicRequest)
 }
 
 export function listAdminRequests(chainId?: number) {
@@ -295,10 +303,11 @@ export function getProfileRecord(address: string): StoredProfile {
   }
 }
 
-export function upsertProfileRecord(input: Omit<StoredProfile, 'updatedAt'>): StoredProfile {
+export function upsertProfileRecord(input: StoredProfile): StoredProfile | null {
   const db = readDb()
   const norm = input.address.toLowerCase()
-  const rec: StoredProfile = { ...input, address: norm, updatedAt: Date.now() }
+  if ((db.profiles[norm]?.updatedAt ?? 0) >= input.updatedAt) return null
+  const rec: StoredProfile = { ...input, address: norm }
   db.profiles[norm] = rec
   writeDb(db)
   return rec

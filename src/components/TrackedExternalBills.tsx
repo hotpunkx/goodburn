@@ -21,7 +21,7 @@ export function TrackedExternalBills() {
     const refresh = async () => {
       const results = await Promise.all(tracked.map(async item => {
         try {
-          const res = await fetch(`/api/requests/${encodeURIComponent(item.id)}/status`, { cache: 'no-store' })
+          const res = await fetch(`/api/requests/${encodeURIComponent(item.id)}/status`, { cache: 'no-store', headers: item.token ? { Authorization: `Bearer ${item.token}` } : undefined })
           return [item.id, res.ok ? await res.json() as RequestStatus : null] as const
         } catch { return [item.id, null] as const }
       }))
@@ -33,10 +33,12 @@ export function TrackedExternalBills() {
   }, [tracked])
 
   const addReference = () => {
-    const id = reference.trim()
-    if (!validRequestId(id)) { setError('Enter the request ID shown after submission.'); return }
+    const [id, token, extra] = reference.trim().split('.')
+    if (!validRequestId(id) || extra !== undefined || (token !== undefined && !validRequestId(token))) {
+      setError('Enter the tracking reference shown after submission.'); return
+    }
     try {
-      saveTrackedRequest(localStorage, { id, title: 'External bill' })
+      saveTrackedRequest(localStorage, { id, token, title: 'External bill' })
       setReference(''); setError('')
     } catch { setError('Browser storage is unavailable. Try again later.') }
   }
@@ -61,7 +63,7 @@ export function TrackedExternalBills() {
         </div>
       })}
       <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-        <input aria-label="Tracking reference" placeholder="Paste request ID" value={reference} onChange={event => setReference(event.target.value)} style={{ flex: 1, minWidth: 0, padding: 9, border: '1px solid var(--line)', borderRadius: 8 }} />
+        <input aria-label="Tracking reference" placeholder="Paste tracking reference" value={reference} onChange={event => setReference(event.target.value)} style={{ flex: 1, minWidth: 0, padding: 9, border: '1px solid var(--line)', borderRadius: 8 }} />
         <button type="button" onClick={addReference} style={{ padding: '9px 14px', border: '1px solid var(--line)', borderRadius: 8, fontWeight: 700 }}>Track</button>
       </div>
       {error && <p role="alert" style={{ fontSize: 12, color: 'var(--danger)', marginTop: 6 }}>{error}</p>}

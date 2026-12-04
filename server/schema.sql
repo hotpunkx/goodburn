@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS requests (
   payout_address TEXT NOT NULL,
   payout_mode TEXT NOT NULL DEFAULT 'direct',
   external_url TEXT,
+  tracking_token_hash TEXT,
   title TEXT NOT NULL,
   pitch TEXT NOT NULL,
   category TEXT NOT NULL,
@@ -98,4 +99,13 @@ CREATE TABLE IF NOT EXISTS indexer_state (
   last_block TEXT NOT NULL DEFAULT '0',
   ready INTEGER NOT NULL DEFAULT 0,
   updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS request_payment_events (
+  chain_id INTEGER NOT NULL,
+  tx_hash TEXT NOT NULL,
+  log_index TEXT NOT NULL,
+  request_id TEXT NOT NULL,
+  write_id TEXT NOT NULL,
+  PRIMARY KEY (chain_id, tx_hash, log_index)
 );

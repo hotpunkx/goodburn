@@ -1,3 +1,4 @@
+import { readBillMetadata, resolveBillMetadataUrl } from '../metadata-response'
 /**
  * useBillEvents — fetches bills and activity from the backend REST API
  * instead of calling RPC directly. The backend indexer handles all on-chain
@@ -89,17 +90,16 @@ function fromIndexedActivity(a: IndexedActivity): ActivityItem {
 async function fetchMetadata(uri: string): Promise<Partial<Bill>> {
   if (!uri || uri.startsWith('\x00')) return {}
   try {
-    const url = uri.startsWith('ipfs://') ? `https://ipfs.io/ipfs/${uri.slice(7)}` : uri
-    const res = await fetch(url, { signal: AbortSignal.timeout(4000) })
-    if (!res.ok) return {}
-    const j = await res.json() as { title?: string; pitch?: string; category?: string; imageUrl?: string }
-    return { title: j.title, pitch: j.pitch, category: j.category, imageUrl: j.imageUrl }
+    const url = resolveBillMetadataUrl(uri)
+    if (!url) return {}
+    const res = await fetch(url, { signal: AbortSignal.timeout(4000), redirect: 'error' })
+    return res.ok ? await readBillMetadata(res) : {}
   } catch {
     return {}
   }
 }
 
-async function fetchDirectFromChain(chainId: number): Promise<{ bills: Bill[]; activity: ActivityItem[] }> {
+async function fetchDirectFromChain(chainId: number): Promise<{ bills: Bill[]; activity: ActivityItem[] } | null> {
   const chain = chainId === ARC_MAINNET_ID ? arcMainnet : arcTestnet
   const client = createPublicClient({ chain, transport: http() })
   const address = getBillSwipeAddress(chainId)
@@ -153,7 +153,7 @@ async function fetchDirectFromChain(chainId: number): Promise<{ bills: Bill[]; a
     return { bills, activity: [] }
   } catch (e) {
     console.warn('[onchain-fallback] RPC read error:', e)
-    return { bills: [], activity: [] }
+    return null
   }
 }
 
@@ -219,6 +219,9 @@ function mergeChainAndDbBills(chainBills: Bill[], dbRequests: StoredRequest[]): 
       if (match.verificationStatus === 'rejected') return null
       return {
         ...b,
+        title:              b.title?.trim() || match.title?.trim(),
+        pitch:              b.pitch?.trim() || match.pitch?.trim(),
+        category:           b.category?.trim() || match.category?.trim(),
         imageUrl:           b.imageUrl || match.imageUrl || undefined,
         requestId:          match.id,
         contractAddress:    match.onchainContractAddress && /^0x[0-9a-fA-F]{40}$/.test(match.onchainContractAddress)
@@ -244,6 +247,7 @@ export function useBillEvents() {
   const [bills,       setBills]       = useState<Bill[]>([])
   const [activity,    setActivity]    = useState<ActivityItem[]>([])
   const [leaderboard, setLeaderboard] = useState<LeaderEntry[]>([])
+  const [loadFailed, setLoadFailed] = useState(false)
   const [loading,     setLoading]     = useState(true)
   const [syncing,     setSyncing]     = useState(true)  // true while indexer initial load is running
 
@@ -274,6 +278,7 @@ export function useBillEvents() {
   const fetchAll = useCallback(async (signal?: AbortSignal, clearFirst = false) => {
     if (clearFirst) {
       setBills([]); setActivity([]); setLeaderboard([])
+      setLoadFailed(false)
       setLoading(true)
     }
     try {
@@ -293,6 +298,8 @@ export function useBillEvents() {
       const convertedBills    = mergeChainAndDbBills(rawBills.map(fromIndexed), rawRequests)
       const convertedActivity = rawActivity.map(fromIndexedActivity)
 
+      if (signal?.aborted) return
+      setLoadFailed(!reqRes?.ok)
       setBills(convertedBills)
       setActivity(convertedActivity)
       setSyncing(false)
@@ -316,11 +323,15 @@ export function useBillEvents() {
       if (e instanceof Error && e.name === 'AbortError') return
       // Fallback to direct on-chain reading
       const fallback = await fetchDirectFromChain(chainId)
-      setBills(fallback.bills)
-      setActivity(fallback.activity)
+      if (signal?.aborted) return
+      setLoadFailed(true)
+      if (fallback) {
+        setBills(fallback.bills)
+        setActivity(fallback.activity)
+      }
       setSyncing(false)
     } finally {
-      setLoading(false)
+      if (!signal?.aborted) setLoading(false)
     }
   }, [chainId])
 
@@ -338,14 +349,12 @@ export function useBillEvents() {
   }, [fetchAll])
   /* eslint-enable react/set-state-in-effect */
 
-  // Manual refetch — triggers a backend force-refresh (re-runs billCount + getBill)
+  // Refetch cached data without starting an indexer job.
   const refetch = useCallback(async () => {
+    setLoading(true)
     setSyncing(true)
-    try { await fetch(`${API_BASE}/api/refresh?chainId=${chainId}`, { method: 'POST', signal: AbortSignal.timeout(2000) }) } catch { /* ok */ }
-    // Give time to complete re-load, then pull fresh data
-    await new Promise<void>(r => setTimeout(r, 1500))
-    void fetchAll()
-  }, [chainId, fetchAll])
+    await fetchAll(abortRef.current?.signal)
+  }, [fetchAll])
 
-  return { bills, activity, leaderboard, loading, syncing, refetch, chainId }
+  return { bills, activity, leaderboard, loading, loadFailed, syncing, refetch, chainId }
 }

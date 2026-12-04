@@ -191,3 +191,29 @@ textarea::placeholder {
     right: 8px;
   }
 }
+
+
+.appearance-setting--compact {
+  display: inline-flex;
+  padding: 0;
+  flex-shrink: 0;
+}
+.appearance-setting--compact select {
+  width: auto;
+  min-height: 44px;
+  font-weight: 600;
+}
+
+.goodburn-brand { display: inline-flex; align-items: center; flex: none; }
+.goodburn-brand-lockup { display: block; width: 160px; }
+.goodburn-brand-mark { display: none; width: 28px; }
+.goodburn-brand--symbol .goodburn-brand-mark { display: block; }
+.goodburn-brand img { width: 100%; height: auto; display: block; }
+.goodburn-brand img.goodburn-brand-dark { display: none; }
+:root[data-theme="dark"] .goodburn-brand img.goodburn-brand-light { display: none; }
+:root[data-theme="dark"] .goodburn-brand img.goodburn-brand-dark { display: block; }
+@media (max-width: 520px) {
+  .goodburn-brand--compact .goodburn-brand-lockup { display: none; }
+  .goodburn-brand--compact .goodburn-brand-mark { display: block; }
+  .welcome-cover-header .goodburn-brand-lockup { width: clamp(105px, 35vw, 160px); }
+}

@@ -3,6 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="theme-color" content="#FAF6EF" />
+    <link id="goodburn-favicon" rel="icon" type="image/svg+xml" href="/goodburn/brand/light-favicon.svg" />
+    <link id="goodburn-touch-icon" rel="apple-touch-icon" sizes="180x180" href="/goodburn/brand/light-icon-180.png" />
+    <link rel="manifest" href="/goodburn/brand/site.webmanifest" />
     <script>
       (() => {
         let choice
@@ -10,10 +13,11 @@
         const theme = choice === 'light' || choice === 'dark'
           ? choice : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
         document.documentElement.dataset.theme = theme
+        document.getElementById('goodburn-favicon').href = '/goodburn/brand/' + theme + '-favicon.svg'
+        document.getElementById('goodburn-touch-icon').href = '/goodburn/brand/' + theme + '-icon-180.png'
         document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#171717' : '#FAF6EF'
       })()
     </script>
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />

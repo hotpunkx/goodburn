@@ -1,6 +1,6 @@
 export const TRACKED_REQUESTS_KEY = 'goodburn-external-requests-v1'
 
-export interface TrackedRequest { id: string; title: string }
+export interface TrackedRequest { id: string; title: string; token?: string }
 export interface RequestStatus {
   id: string
   status: string
@@ -29,7 +29,9 @@ export function readTrackedRequests(storage: StorageReader): TrackedRequest[] {
 
 export function saveTrackedRequest(storage: StorageWriter, request: TrackedRequest): void {
   if (!validRequestId(request.id)) return
-  const next = [request, ...readTrackedRequests(storage).filter(r => r.id !== request.id)].slice(0, 50)
+  const current = readTrackedRequests(storage)
+  const token = request.token ?? current.find(r => r.id === request.id)?.token
+  const next = [{ ...request, token }, ...current.filter(r => r.id !== request.id)].slice(0, 50)
   storage.setItem(TRACKED_REQUESTS_KEY, JSON.stringify(next))
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('goodburn:requests-changed'))
 }

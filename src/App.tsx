@@ -1,9 +1,10 @@
-import { AppearanceSelect, useAppearance } from './components/AppearanceSelect'
+import { GoodBurnLogo } from './components/GoodBurnLogo'
+import { AppearanceSelect, AppearanceToggle, useAppearance } from './components/AppearanceSelect'
 /**
  * BillSwipe — Upload bills. Bored billionaires pay them.
  * Built with Arc Studio · Arc Testnet + Mainnet · USDC
  */
-import { useState, useCallback, useEffect, useRef } from 'react'
+import { useState, useCallback, useEffect } from 'react'
 import { ConnectKitButton } from 'connectkit'
 import { useSwitchChain, useDisconnect } from 'wagmi'
 import { useEffectiveAccount, WALLET_CONNECT_FROZEN } from './hooks/useDevAccount'
@@ -37,28 +38,13 @@ import { isDonorEligible } from './donorEligibility'
 import {
   ARC_TESTNET_ID, ARC_MAINNET_ID,
   BILLSWIPE_ADDRESS_BY_CHAIN, EXPLORER_BASE_BY_CHAIN,
-  USDC_DECIMALS, isArcChain, isMainnetReady, getBillSwipeAddress,
+  isArcChain, isMainnetReady, getBillSwipeAddress,
   formatAddress, txUrl, addressUrl,
 } from './contract'
 import { ARC_MAINNET_CHAIN_ID } from './config'
-import { formatUnits } from 'viem'
 
 // suppress unused import warnings — re-exported for consumers
 void txUrl; void addressUrl; void getBillSwipeAddress
-
-// ── mark ◆ ────────────────────────────────────────────────────────────────
-function Mark() {
-  return (
-    <div style={{
-      width: 28, height: 28, borderRadius: 4, flexShrink: 0,
-      background: 'var(--primary)',
-      border: '1px solid var(--border-strong)',
-      boxShadow: 'var(--shadow-sm)',
-      display: 'grid', placeItems: 'center',
-      color: 'var(--text-primary)', fontSize: 13, fontWeight: 800,
-    }}>◆</div>
-  )
-}
 
 // ── network label pill ────────────────────────────────────────────────────
 function NetworkPill({ chainId }: { chainId: number | undefined }) {
@@ -106,19 +92,19 @@ export default function App() {
   const [verifiedMatch, setVerifiedMatch] = useState<{ bill: Bill; txHash?: string } | null>(null)
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const [copied,       setCopied]       = useState(false)
-  const menuRef = useRef<HTMLDivElement>(null)
+
 
   const { address, chainId, isConnected, isDevBypass } = useEffectiveAccount()
   const { switchChain }          = useSwitchChain()
   const { disconnect }           = useDisconnect()
-  const { bills: chainBills, activity, leaderboard, loading, syncing, refetch } = useBillEvents()
+  const { bills: chainBills, activity, leaderboard, loading, loadFailed, syncing, refetch } = useBillEvents()
   const [devBills, setDevBills] = useState<Bill[]>([])
   const bills = devBills.length > 0 ? [...devBills, ...chainBills] : chainBills
   const profile = useProfile(address, bills, activity)
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+      if (e.target instanceof Element && !e.target.closest('[data-account-menu]')) {
         setDropdownOpen(false)
       }
     }
@@ -143,14 +129,7 @@ export default function App() {
   const triggerConfetti = useCallback(() => setConfetti(true), [])
 
   // ── global stats ──────────────────────────────────────────────────────────
-  const totalPaidUSD = leaderboard.reduce((s, e) => s + e.totalPaid, 0n)
-  const billsCleared = leaderboard.reduce((s, e) => s + e.billCount, 0)
   const billsOpen    = bills.filter(isDonorEligible).length
-
-  const statVal = (v: bigint | number) =>
-    typeof v === 'bigint'
-      ? '$' + parseFloat(formatUnits(v, USDC_DECIMALS)).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })
-      : v
 
   // ── styles ─────────────────────────────────────────────────────────────────
   const btn: React.CSSProperties = {
@@ -162,7 +141,7 @@ export default function App() {
   if (showWelcome) {
     return (
       <WelcomeCover
-        appearance={<AppearanceSelect {...appearance} />}
+        appearance={<AppearanceToggle {...appearance} />}
         onComplete={({ role, viewMode: pickedView }) => {
           setUserRole(role)
           setViewMode(pickedView)
@@ -203,7 +182,7 @@ export default function App() {
         }
 
         return (
-          <div style={{ position: 'relative' }} ref={menuRef}>
+          <div style={{ position: 'relative' }} data-account-menu>
             <button
               onClick={() => setDropdownOpen(o => !o)}
               style={{
@@ -218,7 +197,7 @@ export default function App() {
                 boxShadow: '0 4px 14px rgba(0,0,0,0.3)',
                 transition: 'all .15s',
               }}
-              aria-label="Account menu"
+              aria-label="Account menu" aria-expanded={dropdownOpen}
             >
               <span style={{ fontSize: 13 }}>{profile.patronTier.badge}</span>
               <span style={{ font: '600 12px var(--mono)', color: 'var(--gold)', letterSpacing: '-0.2px' }}>
@@ -373,23 +352,18 @@ export default function App() {
       {tab === 'home' && (
         <ErrorBoundary fallbackTitle="Overview Error">
           <HomePage
-            role={userRole}
             onSwitchRole={setUserRole}
             onNavigate={setTab}
-            totalPaid={String(statVal(totalPaidUSD))}
-            billsCleared={billsCleared}
-            billsOpen={billsOpen}
-            bills={bills}
-            activity={activity}
-            isMobileFrame={viewMode === 'mobile'}
           />
         </ErrorBoundary>
       )}
       {tab === 'swipe' && (
         <ErrorBoundary fallbackTitle="Philanthropic Deck Error">
           <SwipeTab
+            key={activeChainId}
             bills={bills}
             loading={loading}
+            loadFailed={loadFailed}
             refetch={() => { void refetch() }}
             initialFilter={swipeCategory}
             focusBillId={focusBillId}
@@ -611,7 +585,7 @@ export default function App() {
 
         {/* ── HEADER ─────────────────────────────────────────────────────── */}
         <header
-          className={tab === 'home' && userRole === 'requester' ? 'requester-home-header' : undefined}
+          className={tab === 'home' && userRole === 'requester' ? 'requester-home-header' : tab === 'upload' ? 'request-form-header' : undefined}
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -630,10 +604,7 @@ export default function App() {
           {/* logo + network pill */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flexShrink: 1 }}>
             <button type="button" onClick={() => setTab('home')} aria-label="GoodBurn home" style={{ display: 'flex', alignItems: 'center', gap: 7, flexShrink: 0, background: 'none', border: 0, padding: 0 }}>
-              {tab === 'swipe' ? <span className="welcome-wordmark" style={{ fontSize: 22 }}>goodburn.</span> : <>
-              <Mark />
-              <span style={{ font: '700 clamp(16px, 4.5vw, 22px) var(--serif)', letterSpacing: '-.4px', whiteSpace: 'nowrap' }}>GoodBurn</span>
-              </>}
+              <GoodBurnLogo compact />
             </button>
             <NetworkPill chainId={activeChainId} />
           </div>
@@ -641,7 +612,9 @@ export default function App() {
             <span className="requester-home-network">{isMainnet ? 'Arc Mainnet' : 'Arc Testnet'}</span>
           )}
 
-          {/* controls — hidden on landing pages (tab === 'home') */}
+          {tab === 'home' && <AppearanceSelect {...appearance} compact />}
+
+          {/* Account and network controls */}
           {tab !== 'home' && (
             <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexShrink: 0 }}>
               {isConnected && (

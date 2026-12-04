@@ -125,6 +125,17 @@ async function run() {
       assert.equal(r.status, 400)
     }
 
+    // Metadata limits apply even without a Content-Length header.
+    {
+      const { readBillMetadata, resolveBillMetadataUrl } = await import('../src/metadata-response')
+      const title = 'Example bill'
+      const uri = 'data:application/json,' + encodeURIComponent(JSON.stringify({ title }))
+      const resolved = resolveBillMetadataUrl(uri)
+      assert.ok(resolved)
+      assert.equal((await readBillMetadata(await fetch(resolved))).title, title)
+      assert.deepEqual(await readBillMetadata(new Response(JSON.stringify({ title: 'x'.repeat(65536) }))), {})
+    }
+
     // 3. Media upload + serve + validation
     {
       const png1x1 =
@@ -145,6 +156,11 @@ async function run() {
         body: JSON.stringify({ dataUrl: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=' }),
       })
       assert.equal(badMime.status, 400)
+      const mismatched = await invokeApp(app, 'POST', '/api/media/upload', {
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dataUrl: png1x1.replace('image/png', 'image/jpeg') }),
+      })
+      assert.equal(mismatched.status, 400)
     }
 
     // 4. Request creation + XSS/SSRF validation + privacy check
@@ -157,10 +173,23 @@ async function run() {
           pitch: 'Testing javascript url rejection',
           amountUsdc: '100',
           payoutMode: 'external',
+          organization: 'Sample provider',
           externalUrl: 'javascript:alert(1)',
         }),
       })
       assert.equal(badUrl.status, 400)
+      for (const missingField of ['organization', 'externalUrl'] as const) {
+        const externalBill = {
+          title: 'Example external bill', pitch: 'Example request for testing', amountUsdc: '25',
+          payoutMode: 'external', organization: 'Example provider', externalUrl: 'https://example.com/bill',
+          [missingField]: '  ',
+        }
+        const response = await invokeApp(app, 'POST', '/api/requests', {
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(externalBill),
+        })
+        assert.equal(response.status, 400)
+      }
 
       const cr = await invokeApp(app, 'POST', '/api/requests', {
         headers: { 'Content-Type': 'application/json' },
@@ -177,7 +206,7 @@ async function run() {
         }),
       })
       assert.equal(cr.status, 201)
-      const created = cr.json<{ id: string; request: { onchainBillId: string | null; txHash: string | null } }>()
+      const created = cr.json<{ id: string; trackingToken: string; request: { onchainBillId: string | null; txHash: string | null } }>()
       createdRequestId = created.id
       assert.equal(created.request.onchainBillId, null, 'request creation must not trust a claimed chain ID')
       assert.equal(created.request.txHash, null, 'request creation must not trust a claimed transaction')
@@ -187,13 +216,18 @@ async function run() {
       }>()
       assert.equal(pubBefore.requests.some(r => r.id === createdRequestId), false)
 
-      const privateStatus = await invokeApp(app, 'GET', `/api/requests/${createdRequestId}/status`)
+      const statusUrl = `/api/requests/${createdRequestId}/status`
+      assert.equal((await invokeApp(app, 'GET', statusUrl)).status, 404)
+      const privateStatus = await invokeApp(app, 'GET', statusUrl, {
+        headers: { Authorization: `Bearer ${created.trackingToken}` },
+      })
       assert.equal(privateStatus.status, 200)
       const statusBody = privateStatus.json<Record<string, unknown>>()
       assert.equal(statusBody.verificationStatus, 'pending_review')
       assert.equal(statusBody.fulfillmentStatus, 'awaiting_donor')
       assert.equal('contactEmail' in statusBody, false)
       assert.equal('externalUrl' in statusBody, false)
+      assert.equal('fulfillmentProof' in statusBody, false)
       assert.equal('title' in statusBody, false)
       assert.equal((await invokeApp(app, 'GET', '/api/requests/not-a-uuid/status')).status, 400)
 
@@ -244,6 +278,9 @@ async function run() {
       assert.ok(found)
       assert.equal(found.contactEmail, undefined)
       assert.equal(found.adminNote, undefined)
+      assert.equal('externalUrl' in found, false)
+      assert.equal('fulfillmentProof' in found, false)
+      assert.equal('verifiedBy' in found, false)
     }
 
     // 6. Fake txHash rejected by /pay (with mocked fetch returning null receipt)
@@ -275,10 +312,12 @@ async function run() {
         '0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d',
       )
       const issuedAt = Date.now()
-      const msg = `GoodBurn Profile Update\nAddress: ${userAccount.address.toLowerCase()}\nTimestamp: ${issuedAt}`
+      const { profileUpdateMessage } = await import('../src/profile-signature')
+      const profile = { moniker: 'Lazy Whale', bio: 'Clearing vet bills' }
+      const msg = profileUpdateMessage(userAccount.address, issuedAt, profile)
       const signature = await userAccount.signMessage({ message: msg })
 
-      assert.equal(await verifyProfileSignature({ address: userAccount.address, signature, issuedAt }), true)
+      assert.equal(await verifyProfileSignature({ address: userAccount.address, signature, issuedAt, profile }), true)
 
       const badPut = await invokeApp(app, 'PUT', '/api/profile', {
         headers: { 'Content-Type': 'application/json' },
@@ -286,7 +325,7 @@ async function run() {
           address: userAccount.address,
           moniker: 'Tampered',
           signature,
-          issuedAt: issuedAt - 999,
+          issuedAt,
         }),
       })
       assert.equal(badPut.status, 401)
@@ -302,25 +341,27 @@ async function run() {
         }),
       })
       assert.equal(okPut.status, 200)
+      const replay = await invokeApp(app, 'PUT', '/api/profile', {
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ address: userAccount.address, ...profile, signature, issuedAt }),
+      })
+      assert.equal(replay.status, 409)
 
       const got = (await invokeApp(app, 'GET', `/api/profile/${userAccount.address}`)).json<{ moniker: string }>()
       assert.equal(got.moniker, 'Lazy Whale')
     }
 
-    // 8. Bookmarks validation + toggle
+    // 8. Bookmark sync is closed until it has wallet authentication
     {
-      const badAddr = await invokeApp(app, 'GET', '/api/bookmarks/not-an-address')
-      assert.equal(badAddr.status, 400)
+      const wallet = '0x1111111111111111111111111111111111111111'
+      const read = await invokeApp(app, 'GET', `/api/bookmarks/${wallet}`)
+      assert.equal(read.status, 503)
 
-      const wallet = '0x4444444444444444444444444444444444444444'
-      const t1 = (await invokeApp(app, 'POST', '/api/bookmarks/toggle', {
+      const write = await invokeApp(app, 'POST', '/api/bookmarks/toggle', {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ address: wallet, billId: '7' }),
-      })).json<{ bookmarked: boolean }>()
-      assert.equal(t1.bookmarked, true)
-
-      const list = (await invokeApp(app, 'GET', `/api/bookmarks/${wallet}`)).json<{ bookmarks: string[] }>()
-      assert.deepEqual(list.bookmarks, ['7'])
+      })
+      assert.equal(write.status, 503)
     }
 
     // 9. On-chain BillPaid & BillCreated log decoding tests (mocked receipt logs)
@@ -500,8 +541,17 @@ async function run() {
         [{ type: 'uint256' }, { type: 'string' }, { type: 'uint256' }],
         [parseUnits('25', 6), '', 1796000000n],
       )
+      const partialHash = `0x${'ab'.repeat(32)}` as `0x${string}`
+      const partialTopics = encodeEventTopics({
+        abi: GOODBURN_EVENT_ABI, eventName: 'BillContribution', args: { id: 77n, contributor: payer },
+      })
+      const partialData = encodeAbiParameters(
+        [{ type: 'uint256' }, { type: 'uint256' }, { type: 'uint256' }],
+        [parseUnits('0.000001', 6), parseUnits('0.000001', 6), parseUnits('25', 6)],
+      )
       const receiptByHash = new Map<string, unknown>([
         [createHash, { status: '0x1', logs: [{ address: DEFAULT_TESTNET_CONTRACT, topics: createdTopics, data: createdData }] }],
+        [partialHash, { status: '0x1', logs: [{ address: DEFAULT_TESTNET_CONTRACT, topics: partialTopics, data: partialData }] }],
         [payHash, { status: '0x1', logs: [{ address: DEFAULT_TESTNET_CONTRACT, topics: paidTopics, data: paidData }] }],
       ])
       const originalFetch = globalThis.fetch
@@ -529,10 +579,17 @@ async function run() {
           fetcher: routeFetch,
         })
         assert.equal(billId, '77')
+        const partialPayment = { requestId: billId, paidBy: payer, amountUsdc: '0.000001', txHash: partialHash, fullPay: false, fetcher: routeFetch }
+        await recordPaidRequest(partialPayment)
+        const { findRequestRecord } = await import('./localStore')
+        const partial = findRequestRecord(requestId)
+        assert.equal(partial?.fundedUsdc, '0.000001')
+
         await recordPaidRequest({
           requestId: billId, paidBy: payer, amountUsdc: '25', txHash: payHash, fullPay: true,
           fetcher: routeFetch,
         })
+        await assert.rejects(() => recordPaidRequest(partialPayment), /does not advance/)
         const paid = (await invokeApp(app, 'GET', `/api/requests?chainId=5042002`)).json<{
           requests: Array<{ id: string; onchainBillId: string; fundedUsdc: string; status: string }>
         }>().requests.find(r => r.id === requestId)

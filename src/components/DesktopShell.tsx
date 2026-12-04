@@ -1,3 +1,4 @@
+import { GoodBurnLogo } from './GoodBurnLogo'
 import type { ReactNode } from 'react'
 import './goodburn-discover.css'
 import { DiscoverCrowd } from './ui/DiscoverCrowd'
@@ -7,12 +8,10 @@ import {
   ChevronsUpDown,
   Compass,
   FileText,
-  Flame,
   KeyRound,
   Layers,
   Receipt,
   ShieldCheck,
-  Sparkles,
   Trophy,
   Wallet,
 } from 'lucide-react'
@@ -74,35 +73,21 @@ export function DesktopShell({
     { id: 'admin',       label: 'Admin Verify',    icon: ShieldCheck },
   ]
 
-  const requesterNav: NavItem[] = [
-    { id: 'upload',  label: 'Submit a Bill', icon: FileText },
-    { id: 'mybills', label: 'My Bills',      icon: Receipt },
-    { id: 'home',    label: 'Overview',      icon: Sparkles },
-    { id: 'admin',   label: 'Admin Verify',  icon: ShieldCheck },
-  ]
-
-  const navItems = role === 'requester' ? requesterNav : donorNav
-
-  function handleRoleToggle() {
-    if (role === 'donor') {
-      onSwitchRole('requester')
-      onSelectTab('upload')
-    } else {
-      onSwitchRole('donor')
-      onSelectTab('swipe')
-    }
+  function openRequesterWorkspace() {
+    onSwitchRole('requester')
+    onSelectTab('upload')
   }
 
   return (
     <div
       className="hidden lg:grid min-h-dvh"
       style={{
-        gridTemplateColumns: '234px minmax(0, 1fr)',
+        gridTemplateColumns: role === 'requester' ? 'minmax(0, 1fr)' : '234px minmax(0, 1fr)',
         background: 'var(--bg)',
       }}
     >
       {/* ── Left Sticky Sidebar ─────────────────────────────────────────────── */}
-      <aside
+      {role === 'donor' && <aside
         aria-label="Desktop navigation"
         style={{
           position: 'sticky',
@@ -132,12 +117,12 @@ export function DesktopShell({
             textAlign: 'left',
           }}
         >
-          <span className="welcome-wordmark" style={{ fontSize: 27 }}>goodburn.</span>
+          <GoodBurnLogo />
         </button>
 
         {/* Primary Sidebar Nav */}
         <nav className="flex flex-col gap-1.5 flex-1">
-          {navItems.map(item => {
+          {donorNav.map(item => {
             const Icon = item.icon
             const active = currentTab === item.id
             return (
@@ -193,7 +178,7 @@ export function DesktopShell({
         <div style={{ marginTop: 'auto', display: 'grid', gap: 10 }}>
           <button
             type="button"
-            onClick={handleRoleToggle}
+            onClick={openRequesterWorkspace}
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -210,15 +195,15 @@ export function DesktopShell({
               textAlign: 'left',
             }}
           >
-            {role === 'donor' ? <FileText size={15} /> : <Flame size={15} color="var(--primary)" />}
+            <FileText size={15} />
             <span style={{ flex: 1 }}>
-              {role === 'donor' ? 'Apply for funding' : 'Open Donor Deck'}
+              Apply for funding
             </span>
           </button>
 
           <button
             type="button"
-            onClick={handleRoleToggle}
+            onClick={openRequesterWorkspace}
             title="Switch between Donor and Requester workspaces"
             style={{
               display: 'flex',
@@ -240,7 +225,7 @@ export function DesktopShell({
                 width: 34,
                 height: 34,
                 borderRadius: '50%',
-                background: role === 'donor' ? 'var(--accent-subtle)' : 'var(--success-bg)',
+                background: 'var(--accent-subtle)',
                 border: '1px solid var(--border-strong)',
                 display: 'grid',
                 placeItems: 'center',
@@ -249,11 +234,11 @@ export function DesktopShell({
                 flexShrink: 0,
               }}
             >
-              {role === 'donor' ? 'D' : 'R'}
+              D
             </span>
             <span style={{ flex: 1, minWidth: 0 }}>
               <b style={{ display: 'block', fontSize: 13, fontWeight: 700, lineHeight: 1.2 }}>
-                {role === 'donor' ? 'Donor' : 'Requester'}
+                Donor
               </b>
               <small style={{ display: 'block', fontSize: 11, color: 'var(--text-secondary)' }}>
                 {isMainnet ? 'Arc Mainnet' : 'Arc Testnet'}
@@ -262,7 +247,7 @@ export function DesktopShell({
             <ChevronsUpDown size={15} color="var(--text-secondary)" />
           </button>
         </div>
-      </aside>
+      </aside>}
 
       {/* ── Right Workspace ─────────────────────────────────────────────────── */}
       <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>
@@ -282,29 +267,14 @@ export function DesktopShell({
             zIndex: 15,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                fontSize: 12,
-                fontWeight: 700,
-                fontFamily: 'var(--mono)',
-                color: 'var(--ink2)',
-              }}
-            >
-              <span
-                style={{
-                  width: 8,
-                  height: 8,
-                  borderRadius: '50%',
-                  background: isMainnet ? 'var(--ok)' : 'var(--primary)',
-                  border: '1px solid var(--border-strong)',
-                }}
-              />
-              {isMainnet ? 'ARC MAINNET' : 'ARC TESTNET'}
-            </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+            {role === 'requester' && (
+              <button type="button" aria-label="GoodBurn home" onClick={() => onSelectTab('home')}
+                style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, padding: 0, border: 0, background: 'transparent' }}>
+                <GoodBurnLogo />
+              </button>
+            )}
+            {!isConnected && <span>{isMainnet ? 'Arc Mainnet' : 'Arc Testnet'}</span>}
 
             {isConnected && (
               <div

@@ -1,4 +1,5 @@
-import { ArrowRight, CircleDollarSign, Diamond, FileText, Heart, Link, ShieldCheck } from 'lucide-react'
+import { GoodBurnLogo } from './GoodBurnLogo'
+import { ArrowRight, CircleDollarSign, Diamond, Link, ShieldCheck } from 'lucide-react'
 import type { ReactNode } from 'react'
 import './welcome-cover.css'
 
@@ -9,11 +10,6 @@ interface WelcomeCoverProps {
   appearance: ReactNode
   onComplete: (opts: { role: UserRole; viewMode: ViewMode }) => void
 }
-
-const roles = [
-  { role: 'donor', title: 'Donor', description: 'Browse requests', Icon: Heart },
-  { role: 'requester', title: 'Requester', description: 'Submit a request', Icon: FileText },
-] as const
 
 const benefits = [
   { label: 'Arc-based', Icon: Link },
@@ -30,34 +26,27 @@ export function WelcomeCover({ appearance, onComplete }: WelcomeCoverProps) {
         <img className="welcome-cover-art" src="/richman-welcome.jpg" alt="" fetchPriority="high" />
       </picture>
       <header className="welcome-cover-header">
-        <div className="welcome-wordmark" aria-label="GoodBurn">goodburn.</div>
+        <GoodBurnLogo />
         {appearance}
       </header>
       <div className="welcome-cover-content">
-        <h1>Feeling relaxed.<em>Let me pay your bills.</em></h1>
+        <h1>Good giving starts<em className="welcome-second-line">with a <span className="welcome-accent">choice</span></em></h1>
         <p>One bored patron. Real overdue invoices.<br className="welcome-desktop-break" /> Instant USDC settlement on Arc Blockchain with zero custody.</p>
-        <div className="welcome-role-grid">
-          {roles.map(({ role, title, description, Icon }) => (
-            <button
-              key={role}
-              type="button"
-              className={`welcome-role welcome-role--${role}`}
-              aria-label={`${title} - ${description}`}
-              onClick={() => onComplete({ role, viewMode: 'desktop' })}
-            >
-              <Icon className="welcome-role-icon" aria-hidden="true" strokeWidth={1.65} />
-              <span>
-                <strong>{title}</strong>
-                <span className="welcome-role-description">{description} <ArrowRight aria-hidden="true" size={20} /></span>
-              </span>
-            </button>
-          ))}
-        </div>
-        <ul className="welcome-benefits" aria-label="GoodBurn features">
-          {benefits.map(({ label, Icon }) => (
-            <li key={label}><Icon aria-hidden="true" strokeWidth={1.8} />{label}</li>
-          ))}
-        </ul>
+        <footer className="welcome-cover-footer">
+          <button
+            type="button"
+            className="welcome-join"
+            onClick={() => onComplete({ role: 'requester', viewMode: 'desktop' })}
+          >
+            <span>Join the Burning program</span>
+            <ArrowRight aria-hidden="true" />
+          </button>
+          <ul className="welcome-benefits" aria-label="GoodBurn features">
+            {benefits.map(({ label, Icon }) => (
+              <li key={label}><Icon aria-hidden="true" strokeWidth={1.8} />{label}</li>
+            ))}
+          </ul>
+        </footer>
       </div>
     </main>
   )

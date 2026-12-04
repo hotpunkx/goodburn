@@ -16,6 +16,7 @@ export const GOODBURN_EVENT_ABI = parseAbi([
 
 export interface RpcReceiptLog {
   address?: string
+  logIndex?: string
   topics: string[]
   data: string
 }
@@ -34,6 +35,7 @@ export interface VerifiedPaymentResult {
   amountUsdc?: string
   fundedUsdc?: string
   isFullPay?: boolean
+  logIndex?: string
 }
 
 export interface VerifiedCreatedResult {
@@ -91,7 +93,7 @@ export function verifyPaymentReceiptLogs(
   }
   const logs = receipt.logs ?? []
 
-  for (const log of logs) {
+  for (const log of [...logs].reverse()) {
     if (expectedContract && log.address?.toLowerCase() !== expectedContract) {
       continue
     }
@@ -109,11 +111,12 @@ export function verifyPaymentReceiptLogs(
         const payer = decoded.args.payer.toLowerCase()
         if (opts.expectedBillId && billId !== opts.expectedBillId) continue
         if (opts.expectedPayer && payer !== opts.expectedPayer.toLowerCase()) {
-          return { ok: false, reason: 'Transaction payer does not match paidBy' }
+          continue
         }
         return {
           ok: true,
           billId,
+          logIndex: log.logIndex,
           payer,
           amountUsdc: formatUnits(decoded.args.amount, USDC_DECIMALS),
           isFullPay: true,
@@ -125,11 +128,12 @@ export function verifyPaymentReceiptLogs(
         const contributor = decoded.args.contributor.toLowerCase()
         if (opts.expectedBillId && billId !== opts.expectedBillId) continue
         if (opts.expectedPayer && contributor !== opts.expectedPayer.toLowerCase()) {
-          return { ok: false, reason: 'Transaction contributor does not match paidBy' }
+          continue
         }
         return {
           ok: true,
           billId,
+          logIndex: log.logIndex,
           payer: contributor,
           amountUsdc: formatUnits(decoded.args.amount, USDC_DECIMALS),
           fundedUsdc: formatUnits(decoded.args.funded, USDC_DECIMALS),
@@ -216,17 +220,20 @@ export function verifyCreatedReceiptLogs(
   return { ok: false, reason: 'No matching BillCreated event found in transaction logs' }
 }
 
+import { profileUpdateMessage } from '../src/profile-signature'
+
 export async function verifyProfileSignature(opts: {
   address: string
   signature: `0x${string}`
   issuedAt: number
   maxAgeMs?: number
+  profile: Parameters<typeof profileUpdateMessage>[2]
 }): Promise<boolean> {
   const age = Math.abs(Date.now() - opts.issuedAt)
-  if (!Number.isFinite(opts.issuedAt) || age > (opts.maxAgeMs ?? 5 * 60_000)) {
+  if (!Number.isSafeInteger(opts.issuedAt) || age > (opts.maxAgeMs ?? 5 * 60_000)) {
     return false
   }
-  const message = `GoodBurn Profile Update\nAddress: ${opts.address.toLowerCase()}\nTimestamp: ${opts.issuedAt}`
+  const message = profileUpdateMessage(opts.address, opts.issuedAt, opts.profile)
   return verifyMessage({
     address: opts.address as `0x${string}`,
     message,

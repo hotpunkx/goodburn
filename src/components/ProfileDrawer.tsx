@@ -1,3 +1,4 @@
+import { profileUpdateMessage } from '../profile-signature'
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useAccount, useSignMessage } from 'wagmi'
@@ -71,22 +72,24 @@ export function ProfileDrawer({
 
   async function handleSaveProfile(e: React.FormEvent) {
     e.preventDefault()
+    const patch = {
+      ...metadata,
+      moniker: editName.trim(),
+      bio: editBio.trim(),
+      socialHandle: editSocial.trim(),
+    }
     let auth: { signature?: string; issuedAt?: number } | undefined
     if (isConnected && address) {
       try {
         const issuedAt = Date.now()
-        const message = `GoodBurn Profile Update\nAddress: ${address.toLowerCase()}\nTimestamp: ${issuedAt}`
+        const message = profileUpdateMessage(address, issuedAt, patch)
         const signature = await signMessageAsync({ message })
         auth = { signature, issuedAt }
       } catch {
         // User rejected or wallet unavailable — local update still succeeds
       }
     }
-    updateProfile({
-      moniker: editName.trim(),
-      bio: editBio.trim(),
-      socialHandle: editSocial.trim(),
-    }, auth)
+    updateProfile(patch, auth)
     setIsEditing(false)
   }
 

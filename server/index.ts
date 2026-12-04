@@ -5,7 +5,6 @@
  *   GET  /api/health            — liveness check
  *   GET  /api/bills?chainId=N   — indexed bill list (from in-memory indexer)
  *   GET  /api/activity?chainId=N — indexed activity feed
- *   POST /api/refresh?chainId=N — force a re-index tick
  *   POST /api/review            — x402 Pitch Review (0.10 USDC via Gateway Nanopayments)
  *   POST /api/webhooks/circle   — Circle SCP event webhook
  *
@@ -14,8 +13,10 @@
 
 import express from 'express'
 import crypto from 'crypto'
+import { hashTrackingToken, matchesTrackingToken } from './requestTracking'
+import { matchesImageType } from './imageType'
 import { verifyMessage } from 'viem'
-import { startIndexer, forceRefresh, getBills, getActivity, isReady } from './indexer'
+import { startIndexer, getBills, getActivity, isReady } from './indexer'
 import {
   DEFAULT_TESTNET_CONTRACT,
   fetchTxReceipt,
@@ -33,11 +34,10 @@ import {
   recordDonorPayment,
   adminUpdateRequestRecord,
   listPublicRequests,
+  toPublicRequest,
   listAdminRequests,
   getProfileRecord,
   upsertProfileRecord,
-  getBookmarksRecord,
-  toggleBookmarkRecord,
 } from './localStore'
 
 export const app = express()
@@ -83,11 +83,7 @@ app.get('/api/activity', (req, res) => {
 // ── Force refresh ─────────────────────────────────────────────────────────────
 // Called by the frontend after a successful createBill() tx so the new bill
 // shows up without waiting for the next poll tick.
-app.post('/api/refresh', (req, res) => {
-  const chainId = req.query.chainId ? Number(req.query.chainId) : 5042002
-  forceRefresh(chainId)
-  res.json({ ok: true, chainId })
-})
+
 
 // ── x402 Pitch Review ─────────────────────────────────────────────────────────
 function scorePitch(pitch: string): { score: number; verdict: string; tips: string[] } {
@@ -165,9 +161,7 @@ app.post('/api/onramp/session', async (req, res) => {
   }
 })
 
-function escapeHtml(s: string): string {
-  return s.replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]!))
-}
+
 
 function isSafeHttpUrl(raw: unknown, allowRelativeMedia = false): boolean {
   if (raw == null || raw === '') return true
@@ -195,69 +189,8 @@ function resolveChainVerifyConfig(chainId: number) {
 
 // ── Circle SCP Webhook — Feature 8 ───────────────────────────────────────────
 // Register this URL in Circle Console → Smart Contract Platform → Event Monitors.
-// Extend the notifyRequester function to send email/push via Resend or similar.
-async function notifyRequester(billId: string, payer: string, requester: string, txHash: string) {
-  console.log(`[webhook] BillPaid bill=${billId} payer=${payer} requester=${requester} tx=${txHash}`)
-
-  const resendKey = process.env.RESEND_API_KEY
-  if (!resendKey) return  // no email configured — log only
-
-  const safeBill = escapeHtml(billId)
-  const safePayer = escapeHtml(payer)
-  const safeTx = /^0x[0-9a-fA-F]{64}$/.test(txHash) ? txHash : ''
-
-  // Resend email stub — replace with your real email lookup / template
-  try {
-    await fetch('https://api.resend.com/emails', {
-      method:  'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${resendKey}` },
-      body:    JSON.stringify({
-        from:    'BillSwipe <noreply@billswipe.app>',
-        to:      [requester],   // replace with real email from your user DB
-        subject: `Your bill #${safeBill} was paid!`,
-        html:    `<p>Great news — bill <b>#${safeBill}</b> was just paid by <code>${safePayer}</code>.</p>
-                  ${safeTx ? `<p>Tx: <a href="https://explorer.testnet.arc.io/tx/${safeTx}">${safeTx}</a></p>` : ''}`,
-      }),
-    })
-    console.log(`[webhook] email sent for bill ${safeBill}`)
-  } catch (e) {
-    console.error('[webhook] email failed:', e)
-  }
-}
-
-app.post('/api/webhooks/circle', (req, res) => {
-  try {
-    const body = req.body as {
-      notificationType?: string
-      notification?: { contractAddress?: string; txHash?: string; eventName?: string; topics?: string[]; data?: string }
-      timestamp?: string
-    }
-    if (body.notificationType === 'contracts.eventLog') {
-      const ev = body.notification?.eventName ?? ''
-      if (ev.startsWith('BillPaid(')) {
-        const { txHash = '', topics = [] } = body.notification ?? {}
-        const billId    = topics[1] ? BigInt(topics[1]).toString() : 'unknown'
-        const payer     = topics[2] ? `0x${topics[2].slice(-40)}` : 'unknown'
-        const requester = topics[3] ? `0x${topics[3].slice(-40)}` : 'unknown'
-        void notifyRequester(billId, payer, requester, txHash)
-        // Force indexer to pick up the new paid status quickly
-        forceRefresh(5042002); forceRefresh(5042)
-      } else if (ev.startsWith('BillCreated(')) {
-        const { topics = [] } = body.notification ?? {}
-        const billId = topics[1] ? BigInt(topics[1]).toString() : '?'
-        console.log(`[webhook] BillCreated bill=${billId}`)
-        forceRefresh(5042002); forceRefresh(5042)
-      } else {
-        console.log(`[webhook] ${ev}`)
-      }
-    } else {
-      console.log(`[webhook] ${body.notificationType ?? 'unknown'} @ ${body.timestamp ?? ''}`)
-    }
-    res.json({ received: true })
-  } catch (e) {
-    console.error('[webhook] error:', e)
-    res.status(500).json({ error: 'webhook processing failed' })
-  }
+app.post('/api/webhooks/circle', (_req, res) => {
+  res.status(503).json({ error: 'Circle webhook is disabled until signature verification is configured' })
 })
 
 // ── Media Storage (Local disk -> maps 1:1 to Cloudflare R2 in production) ─────
@@ -277,6 +210,9 @@ app.post('/api/media/upload', (req, res) => {
     if (buf.byteLength > MAX_IMAGE_BYTES) {
       res.status(413).json({ error: 'Image exceeds 5 MB limit' }); return
     }
+    if (!matchesImageType(buf, mime)) {
+      res.status(400).json({ error: 'Image bytes do not match the declared type' }); return
+    }
     const saved = saveMediaFile(buf, mime, uploader)
     res.status(201).json(saved)
   } catch (e) {
@@ -293,7 +229,7 @@ app.get('/api/media/:key', (req, res) => {
 })
 
 // ── Off-chain Requests (Local JSON -> maps 1:1 to Cloudflare D1 in production) ─
-app.post('/api/requests', (req, res) => {
+app.post('/api/requests', async (req, res) => {
   try {
     const body = req.body as Record<string, unknown>
     const title = String(body.title || '').trim()
@@ -306,10 +242,15 @@ app.post('/api/requests', (req, res) => {
     if (payoutMode === 'external' && !String(body.externalUrl || '').trim()) {
       res.status(400).json({ error: 'externalUrl is required when payoutMode is external' }); return
     }
+    if (payoutMode === 'external' && (typeof body.organization !== 'string' || !body.organization.trim())) {
+      res.status(400).json({ error: 'Organization name is required for external bills' }); return
+    }
     if (!isSafeHttpUrl(body.externalUrl)) { res.status(400).json({ error: 'Invalid externalUrl scheme (http/https only)' }); return }
     if (!isSafeHttpUrl(body.imageUrl, true)) { res.status(400).json({ error: 'Invalid imageUrl scheme' }); return }
 
+    const trackingToken = crypto.randomUUID()
     const rec = createRequestRecord({
+      trackingTokenHash: await hashTrackingToken(trackingToken),
       chainId: Number(body.chainId || 5042002),
       onchainBillId: null,
       txHash: null,
@@ -330,7 +271,7 @@ app.post('/api/requests', (req, res) => {
       fundsUse: body.fundsUse ? String(body.fundsUse) : null,
       urgent: Boolean(body.urgent),
     })
-    res.status(201).json({ id: rec.id, status: rec.status, request: rec })
+    res.status(201).json({ id: rec.id, trackingToken, status: rec.status, request: toPublicRequest(rec) })
   } catch (e) {
     res.status(500).json({ error: e instanceof Error ? e.message : 'Failed to save request' })
   }
@@ -344,16 +285,20 @@ app.get('/api/requests', (req, res) => {
   res.json({ requests: listPublicRequests(chainId, category, limit, offset), limit, offset })
 })
 
-app.get('/api/requests/:id/status', (req, res) => {
+app.get('/api/requests/:id/status', async (req, res) => {
   const id = req.params.id
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
     res.status(400).json({ error: 'Invalid request ID' }); return
   }
   const row = findRequestRecord(id)
   if (!row) { res.status(404).json({ error: 'Request not found' }); return }
+  res.setHeader('Cache-Control', 'no-store')
+  if (row.trackingTokenHash && !await matchesTrackingToken(req.get('Authorization'), row.trackingTokenHash)) {
+    res.status(404).json({ error: 'Request not found' }); return
+  }
   res.json({ id: row.id, status: row.status, verificationStatus: row.verificationStatus,
     fulfillmentStatus: row.fulfillmentStatus, amountUsdc: row.amountUsdc, fundedUsdc: row.fundedUsdc,
-    donorTxHash: row.donorTxHash, fulfillmentProof: row.fulfillmentProof })
+    donorTxHash: row.donorTxHash })
 })
 
 app.patch('/api/requests/:id/onchain', async (req, res) => {
@@ -372,19 +317,17 @@ app.patch('/api/requests/:id/onchain', async (req, res) => {
   if (!verified.ok) { res.status(409).json({ error: verified.reason || 'Invalid BillCreated tx' }); return }
   const updated = linkOnchainBillRecord(req.params.id, String(onchainBillId), txHash)
   if (!updated) { res.status(404).json({ error: 'Request not found' }); return }
-  res.json({ ok: true, request: updated })
+  res.json({ ok: true, request: toPublicRequest(updated) })
 })
 
 app.post('/api/requests/:id/pay', async (req, res) => {
-  const { paidBy, amountUsdc, txHash, fullPay = true } = req.body as {
-    paidBy?: string; amountUsdc?: string; txHash?: string; fullPay?: boolean
-  }
+  const { paidBy, txHash } = req.body as { paidBy?: string; txHash?: string }
   if (!paidBy || !txHash) { res.status(400).json({ error: 'paidBy and txHash required' }); return }
   const existing = findRequestRecord(req.params.id)
   if (!existing) { res.status(404).json({ error: 'Request not found' }); return }
 
   if (existing.donorTxHash?.toLowerCase() === txHash.toLowerCase()) {
-    res.json({ ok: true, idempotent: true, request: existing }); return
+    res.json({ ok: true, idempotent: true, request: toPublicRequest(existing) }); return
   }
   if (hasDonorTxHash(txHash, existing.id)) {
     res.status(409).json({ error: 'Transaction hash already applied to another bill' }); return
@@ -399,22 +342,18 @@ app.post('/api/requests/:id/pay', async (req, res) => {
   })
   if (!verified.ok) { res.status(409).json({ error: verified.reason || 'On-chain payment event not verified' }); return }
 
-  const verifiedAmt = verified.amountUsdc || amountUsdc || '0'
-  const amtNum = Number(verifiedAmt)
-  if (!Number.isFinite(amtNum) || amtNum <= 0) { res.status(400).json({ error: 'Invalid payment amount' }); return }
-
-  const updated = recordDonorPayment(req.params.id, {
+  const updated = recordDonorPayment(existing.id, {
     paidBy: verified.payer || paidBy,
-    amountUsdc: verifiedAmt,
+    fundedUsdc: verified.fundedUsdc,
     txHash,
-    fullPay: verified.isFullPay ?? fullPay,
+    fullPay: verified.isFullPay === true,
   })
-  if (!updated) { res.status(404).json({ error: 'Request not found' }); return }
-  res.json({ ok: true, request: updated })
+  if (!updated) { res.status(409).json({ error: 'Payment does not advance this bill on-chain' }); return }
+  res.json({ ok: true, request: toPublicRequest(updated) })
 })
 
 // ── Admin Auth (SIWE Wallet Signature + HMAC Token) ───────────────────────────
-const ADMIN_TOKEN_SECRET = process.env.ADMIN_JWT_SECRET || 'local-dev-admin-hmac-secret-change-in-prod'
+const ADMIN_TOKEN_SECRET = process.env.ADMIN_JWT_SECRET
 const ADMIN_WALLETS = new Set(
   (process.env.ADMIN_WALLETS || '')
     .split(',')
@@ -424,12 +363,14 @@ const ADMIN_WALLETS = new Set(
 const pendingNonces = new Map<string, number>()
 
 function signAdminToken(adminId: string): string {
+  if (!ADMIN_TOKEN_SECRET) throw new Error('Admin authentication is not configured')
   const payload = Buffer.from(JSON.stringify({ sub: adminId, exp: Date.now() + 12 * 3600_000 })).toString('base64url')
   const sig = crypto.createHmac('sha256', ADMIN_TOKEN_SECRET).update(payload).digest('base64url')
   return `${payload}.${sig}`
 }
 
 function verifyAdminToken(token: string): string | null {
+  if (!ADMIN_TOKEN_SECRET) return null
   const parts = token.split('.')
   if (parts.length !== 2) return null
   const [payload, sig] = parts
@@ -479,8 +420,10 @@ app.post('/api/admin/login', async (req, res) => {
   }
 
   // Option A: Admin secret login (constant-time digest compare)
-  const expectedSecret = process.env.ADMIN_SECRET || 'goodburn-admin-dev'
+  if (!ADMIN_TOKEN_SECRET) { res.status(503).json({ error: 'Admin authentication is not configured' }); return }
+  const expectedSecret = process.env.ADMIN_SECRET
   if (secret) {
+    if (!expectedSecret) { res.status(503).json({ error: 'Admin passkey login is not configured' }); return }
     const h1 = crypto.createHash('sha256').update(secret).digest()
     const h2 = crypto.createHash('sha256').update(expectedSecret).digest()
     if (!crypto.timingSafeEqual(h1, h2)) {
@@ -532,7 +475,7 @@ app.post('/api/admin/requests/:id/verify', requireAdmin, (req, res) => {
   const adminId = (req as express.Request & { adminId?: string }).adminId || 'admin'
   const updated = adminUpdateRequestRecord(req.params.id, { action, fulfillmentProof, adminNote, verifiedBy: adminId })
   if (!updated) { res.status(404).json({ error: 'Request not found' }); return }
-  res.json({ ok: true, request: updated })
+  res.json({ ok: true, request: toPublicRequest(updated) })
 })
 
 // ── Profiles & Bookmarks ──────────────────────────────────────────────────────
@@ -551,14 +494,11 @@ app.put('/api/profile', async (req, res) => {
   if (!/^0x[0-9a-f]{40}$/.test(address)) { res.status(400).json({ error: 'Valid wallet address required' }); return }
   if (!isSafeHttpUrl(body.avatarUrl, true)) { res.status(400).json({ error: 'Invalid avatarUrl scheme' }); return }
 
-  const requireSig = process.env.REQUIRE_PROFILE_SIGNATURE === 'true'
-  if (body.signature || body.issuedAt !== undefined || requireSig) {
-    if (!body.signature || typeof body.issuedAt !== 'number') {
-      res.status(401).json({ error: 'Wallet signature and issuedAt timestamp required' }); return
-    }
-    const sigOk = await verifyProfileSignature({ address, signature: body.signature, issuedAt: body.issuedAt })
-    if (!sigOk) { res.status(401).json({ error: 'Invalid or expired profile signature' }); return }
+  if (!body.signature || typeof body.issuedAt !== 'number') {
+    res.status(401).json({ error: 'Wallet signature and issuedAt timestamp required' }); return
   }
+  const sigOk = await verifyProfileSignature({ address, signature: body.signature, issuedAt: body.issuedAt, profile: body })
+  if (!sigOk) { res.status(401).json({ error: 'Invalid or expired profile signature' }); return }
 
   const saved = upsertProfileRecord({
     address,
@@ -566,39 +506,27 @@ app.put('/api/profile', async (req, res) => {
     bio: (body.bio || '').slice(0, 280),
     avatarUrl: (body.avatarUrl || '').slice(0, 500),
     socialHandle: (body.socialHandle || '').slice(0, 80),
+    updatedAt: body.issuedAt,
   })
+  if (!saved) { res.status(409).json({ error: 'Profile update is stale or already used' }); return }
   res.json({ ok: true, profile: saved })
 })
 
-app.get('/api/bookmarks/:address', (req, res) => {
-  const address = req.params.address.toLowerCase()
-  if (!/^0x[0-9a-f]{40}$/.test(address)) { res.status(400).json({ error: 'Valid wallet address required' }); return }
-  res.json({ bookmarks: getBookmarksRecord(address) })
-})
-
-app.post('/api/bookmarks/toggle', (req, res) => {
-  const { address, billId } = req.body as { address?: string; billId?: string }
-  const norm = (address || '').toLowerCase()
-  if (!/^0x[0-9a-f]{40}$/.test(norm) || !billId) {
-    res.status(400).json({ error: 'Valid address and billId required' }); return
-  }
-  const bookmarked = toggleBookmarkRecord(norm, String(billId))
-  res.json({ bookmarked, billId: String(billId) })
+app.use('/api/bookmarks', (_req, res) => {
+  res.status(503).json({ error: 'Bookmark sync requires wallet authentication' })
 })
 
 if (process.env.GOODBURN_DISABLE_LISTEN !== '1') {
-  app.listen(PORT, () => {
+  app.listen(PORT, '127.0.0.1', () => {
     console.log(`[server] BillSwipe backend on http://localhost:${PORT}`)
     console.log(`         POST /api/media/upload  (Local disk -> R2 ready)`)
     console.log(`         GET  /api/media/:key`)
     console.log(`         POST /api/requests      (Local JSON -> D1 ready)`)
     console.log(`         GET  /api/requests`)
     console.log(`         GET  /api/profile/:address & PUT /api/profile`)
-    console.log(`         GET  /api/bookmarks/:address & POST /api/bookmarks/toggle`)
     console.log(`         GET  /api/bills?chainId=5042002`)
     console.log(`         GET  /api/activity?chainId=5042002`)
     console.log(`         GET  /api/ready?chainId=5042002`)
-    console.log(`         POST /api/refresh?chainId=5042002`)
     console.log(`         POST /api/onramp/session`)
     console.log(`         POST /api/review`)
     console.log(`         POST /api/webhooks/circle`)

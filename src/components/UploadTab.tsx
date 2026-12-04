@@ -1,5 +1,6 @@
+import './request-form.css'
 import { useState, useEffect, useRef } from 'react'
-import { Check, Loader2, Sparkles, Upload, ArrowLeft } from 'lucide-react'
+import { Check, Loader2, ArrowLeft, Eye } from 'lucide-react'
 import { useEffectiveAccount } from '../hooks/useDevAccount'
 import { ConnectWalletButton } from './ConnectWalletButton'
 import { MyBillsTab } from './MyBillsTab'
@@ -14,8 +15,15 @@ import { parseUnits } from 'viem'
 import { ARC_TESTNET_ID, getBillSwipeAddress, isArcChain, txUrl, USDC_DECIMALS } from '../contract'
 
 const today = new Date().toISOString().slice(0, 10)
-const AMOUNT_PRESETS = ['25', '50', '100', '250', '500']
 const APPLICANT_TYPES = ['Individual', 'Nonprofit', 'Volunteer group', 'Startup / Builder'] as const
+const TEST_BILLS = [
+  { category: 'Rent', title: 'Rent balance', use: 'Cover the remaining balance on this month’s rent.' },
+  { category: 'Medical', title: 'Prescription copay', use: 'Cover the copay for a routine prescription refill.' },
+  { category: 'Groceries', title: 'Pantry staples', use: 'Buy rice, vegetables and other pantry staples.' },
+  { category: 'Utilities', title: 'Electricity balance', use: 'Cover the remaining balance on a household electricity bill.' },
+  { category: 'Education', title: 'School supplies', use: 'Buy notebooks and supplies for a classroom.' },
+] as const
+const APPLICATION_STEPS = ['Settlement method', 'Applicant details', 'Bill details', 'Settlement details', 'Review & submit'] as const
 const DRAFT_STORAGE_KEY = 'goodburn-bill-draft-v1'
 
 async function uploadMetadata(data: {
@@ -106,7 +114,7 @@ interface UploadTabProps {
 }
 
 export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false, initialView = 'submit', isMobileFrame = false }: UploadTabProps) {
-  const { isConnected, address: connectedAddress, isDevBypass } = useEffectiveAccount()
+  const { isConnected, address: connectedAddress, chainId: walletChainId, isDevBypass } = useEffectiveAccount()
   const { createBill, isPending, isConfirming, hash, error, reset, wrongChain } = useCreateBill()
   const publicClient = usePublicClient()
 
@@ -120,6 +128,9 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
   const [fundsUse,      setFundsUse]      = useState('')
   const [amount,        setAmount]        = useState('')
   const [category,      setCategory]      = useState<typeof CATEGORIES[number]>(CATEGORIES[0])
+  const [applicationStep, setApplicationStep] = useState(0)
+  const [methodSelected, setMethodSelected] = useState(false)
+  const stepHeadingRef = useRef<HTMLHeadingElement>(null)
   const [payoutMode,    setPayoutMode]    = useState<'direct' | 'external'>('direct')
   const [externalUrl,   setExternalUrl]   = useState('')
   const [imageUrl,      setImageUrl]      = useState('')
@@ -127,10 +138,8 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
   const [mediaError, setMediaError] = useState('')
   const [payoutAddress, setPayoutAddress] = useState('')
   const [urgent,        setUrgent]        = useState(false)
-  const [consent,       setConsent]       = useState(true)
+  const [consent,       setConsent]       = useState(false)
   const [draftSaved,    setDraftSaved]    = useState(false)
-  const [pitchReview,   setPitchReview]   = useState<{ score: number; verdict: string; tips: string[] } | null>(null)
-  const [reviewing,     setReviewing]     = useState(false)
   const [deadline, setDeadline] = useState(() => {
     const d = new Date(); d.setDate(d.getDate() + 30); return d.toISOString().slice(0, 10)
   })
@@ -138,7 +147,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [linkedRequestId, setLinkedRequestId] = useState<string | null>(null)
   const calledRef = useRef(false)
-  const requestDraftRef = useRef<{ key: string; id: string } | null>(null)
+  const requestDraftRef = useRef<{ key: string; id: string; token?: string } | null>(null)
   const pendingLinkRef = useRef<{
     key: string; requestId: string; txHash: `0x${string}`; receipt: CreatedReceipt; chainId: number
   } | null>(null)
@@ -160,7 +169,13 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
       if (typeof draft.category === 'string' && (CATEGORIES as readonly string[]).includes(draft.category)) {
         setCategory(draft.category as typeof CATEGORIES[number])
       }
-      if (draft.payoutMode === 'direct' || draft.payoutMode === 'external') setPayoutMode(draft.payoutMode)
+      if (draft.payoutMode === 'direct' || draft.payoutMode === 'external') {
+        setPayoutMode(draft.payoutMode)
+        setMethodSelected(draft.methodSelected !== false)
+        if (typeof draft.applicationStep === 'number' && Number.isInteger(draft.applicationStep) && draft.applicationStep >= 0 && draft.applicationStep < APPLICATION_STEPS.length) {
+          setApplicationStep(draft.applicationStep)
+        }
+      }
       if (typeof draft.externalUrl === 'string') setExternalUrl(draft.externalUrl)
       if (typeof draft.payoutAddress === 'string') setPayoutAddress(draft.payoutAddress)
       if (typeof draft.deadline === 'string' && draft.deadline) setDeadline(draft.deadline)
@@ -171,6 +186,8 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
   function handleSaveDraft() {
     try {
       localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify({
+        applicationStep,
+        methodSelected,
         applicantType,
         organization,
         contactEmail,
@@ -191,7 +208,10 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
   }
 
   function handleNewApplication() {
+    if (isBusy || pendingLinkRef.current) return
     setView('submit')
+    setApplicationStep(0)
+    setMethodSelected(false)
     setApplicantType('Individual')
     setOrganization('')
     setContactEmail('')
@@ -205,8 +225,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
     setImageUrl('')
     setPayoutAddress('')
     setUrgent(false)
-    setConsent(true)
-    setPitchReview(null)
+    setConsent(false)
     const d = new Date(); d.setDate(d.getDate() + 30); setDeadline(d.toISOString().slice(0, 10))
     try { localStorage.removeItem(DRAFT_STORAGE_KEY) } catch { /* ignore */ }
   }
@@ -214,12 +233,42 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
   const parsedAmt = parseFloat(amount)
   const amountValid = !isNaN(parsedAmt) && parsedAmt >= 5
   const payoutIsValid = payoutMode === 'external'
-    ? /^https?:\/\/.+/.test(externalUrl.trim())
+    ? Boolean(organization.trim()) && /^https?:\/\/.+/.test(externalUrl.trim())
     : (payoutAddress === '' || /^0x[0-9a-fA-F]{40}$/.test(payoutAddress))
 
   const submissionPolicy = resolveSubmissionPolicy({ payoutMode, isConnected, isDevBypass })
-  const canSubmit = Boolean(title.trim() && pitch.trim().length <= 280 && amountValid && deadline && payoutIsValid && consent && submissionPolicy.canSubmit)
+  const canSubmit = Boolean(methodSelected && (!contactEmail || /^[^\s@]+@[^\s@]+$/.test(contactEmail)) && title.trim() && pitch.trim() && pitch.trim().length <= 280 && amountValid && deadline && payoutIsValid && consent && submissionPolicy.canSubmit)
   const isBusy = uploading || mediaUploading || isPending || isConfirming
+
+  const isTestnet = (walletChainId ?? publicClient?.chain.id) === ARC_TESTNET_ID
+
+  function autofillTestBill() {
+    if (!isTestnet || isBusy || pendingLinkRef.current) return
+
+    const candidates = TEST_BILLS.filter(bill => title !== `[TEST] ${bill.title}`)
+    const sample = candidates[Math.floor(Math.random() * candidates.length)]
+    const reference = crypto.randomUUID().slice(0, 8)
+    const testAmount = 5 + Math.floor(Math.random() * 26)
+    const due = new Date()
+    due.setDate(due.getDate() + 7 + Math.floor(Math.random() * 24))
+
+    setApplicantType('Individual')
+    setOrganization(`Test Applicant ${reference}`)
+    setContactEmail(`test-${reference}@example.com`)
+    setTitle(`[TEST] ${sample.title}`)
+    setPitch(`Arc Testnet sample request for ${testAmount} USDC. ${sample.use}`)
+    setFundsUse(sample.use)
+    setCategory(sample.category)
+    setAmount(String(testAmount))
+    setDeadline(due.toISOString().slice(0, 10))
+    setPayoutAddress(payoutMode === 'direct' ? connectedAddress ?? '' : '')
+    setExternalUrl(payoutMode === 'external' ? `https://example.com/test-bills/${reference}` : '')
+    setImageUrl('')
+    setUrgent(Math.random() < 0.25)
+    setConsent(false)
+    setMediaError('')
+    setSubmitError(null)
+  }
 
   useEffect(() => {
     setView(initialView)
@@ -241,34 +290,6 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
   const myBillsCount = bills.filter(
     b => b.requester && connectedAddress && b.requester.toLowerCase() === connectedAddress.toLowerCase(),
   ).length + (() => { try { return readTrackedRequests(localStorage).length } catch { return 0 } })()
-
-  async function handleScorePitch() {
-    if (!pitch.trim()) return
-    setReviewing(true)
-    try {
-      const res = await fetch('/api/review', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pitch }),
-      })
-      if (res.ok) {
-        const data = (await res.json()) as { score: number; verdict: string; tips: string[] }
-        setPitchReview(data)
-        return
-      }
-    } catch { /* fallback below */ }
-    finally {
-      setReviewing(false)
-    }
-    // Local fallback score if backend is offline
-    const len = pitch.trim().length
-    const score = len >= 80 ? 8 : len >= 35 ? 6 : 4
-    setPitchReview({
-      score,
-      verdict: score >= 8 ? 'Strong, specific story' : 'Add a concrete detail or timeline',
-      tips: len < 80 ? ['Mention what the USDC covers and your deadline'] : ['Clear and ready to publish'],
-    })
-  }
 
   async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
@@ -297,8 +318,30 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
     }
   }
 
+  function goToApplicationStep(step: number) {
+    if (isBusy || pendingLinkRef.current) return
+    setApplicationStep(step)
+    setSubmitError(null)
+    requestAnimationFrame(() => stepHeadingRef.current?.focus())
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    if (applicationStep < APPLICATION_STEPS.length - 1) {
+      const validStep = applicationStep === 0 ? methodSelected
+        : applicationStep === 2 ? Boolean(title.trim() && pitch.trim() && amountValid && deadline)
+        : applicationStep === 3 ? payoutIsValid : true
+      if (validStep) {
+        setSubmitError(null)
+        goToApplicationStep(applicationStep + 1)
+      } else {
+        setSubmitError(applicationStep === 3
+          ? 'Enter the required settlement details.'
+          : 'Enter a title, a short pitch, a deadline and at least 5 USDC.')
+      }
+      return
+    }
+
     if (!canSubmit || isBusy) return
     setUploading(true)
     setSubmitError(null)
@@ -344,14 +387,14 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
           const payload = await response.json().catch(() => null) as { error?: string } | null
           throw new Error(payload?.error || `Could not save request (HTTP ${response.status})`)
         }
-        const payload = await response.json() as { id?: string }
+        const payload = await response.json() as { id?: string; trackingToken?: string }
         if (!payload.id) throw new Error('Request API did not return a draft ID')
         requestId = payload.id
-        requestDraftRef.current = { key: requestKey, id: requestId }
+        requestDraftRef.current = { key: requestKey, id: requestId, token: payload.trackingToken }
       }
 
       if (submissionPolicy.success === 'pending_review') {
-        try { saveTrackedRequest(localStorage, { id: requestId, title: title.trim() }) } catch { /* requester can still copy the reference below */ }
+        try { saveTrackedRequest(localStorage, { id: requestId, title: title.trim(), token: requestDraftRef.current?.token }) } catch { /* requester can still copy the reference below */ }
         setSubmissionSuccess('pending_review')
         return
       }
@@ -432,7 +475,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
   }
 
   const viewSwitcher = (
-    <div className="max-w-[520px] lg:max-w-[820px] mx-auto mb-3.5 flex justify-between items-center flex-wrap gap-2">
+    <div className="request-form-nav max-w-[520px] lg:max-w-[820px] mx-auto mb-3.5 flex justify-between items-center flex-wrap gap-2">
       {onBackHome ? (
         <button
           type="button"
@@ -520,7 +563,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
             : 'On-chain bill created. It will appear to donors after admin approval.'}
       </p>
       {submissionSuccess === 'pending_review' && requestDraftRef.current?.id && (
-        <p style={{ color: 'var(--mute)', fontSize: 12 }}>Tracking reference: <code>{requestDraftRef.current.id}</code>. Save this to check status on another device.</p>
+        <p style={{ color: 'var(--mute)', fontSize: 12 }}>Tracking reference: <code style={{ overflowWrap: 'anywhere' }}>{[requestDraftRef.current.id, requestDraftRef.current.token].filter(Boolean).join('.')}</code>. Save this to check status on another device.</p>
       )}
       {hash && (
         <a href={txUrl(hash)} target="_blank" rel="noreferrer" style={{ color: 'var(--primary)', fontSize: 13, fontWeight: 700, textDecoration: 'underline' }}>
@@ -534,7 +577,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
       >View bill status</button>
       <button
         type="button"
-        onClick={() => { reset(); setSubmissionSuccess(null); setLinkedRequestId(null); setSubmitError(null); requestDraftRef.current = null; pendingLinkRef.current = null; calledRef.current = false; setTitle(''); setPitch(''); setAmount(''); setExternalUrl('') }}
+        onClick={() => { reset(); setSubmissionSuccess(null); setLinkedRequestId(null); setSubmitError(null); requestDraftRef.current = null; pendingLinkRef.current = null; calledRef.current = false; setTitle(''); setPitch(''); setAmount(''); setExternalUrl(''); setConsent(false); setApplicationStep(0); setMethodSelected(false) }}
         style={{ background: 'var(--primary)', color: 'var(--on-primary)', border: '1px solid var(--border-strong)', boxShadow: 'var(--shadow-sm)', borderRadius: 8, padding: '12px 28px', fontSize: 14, fontWeight: 700, cursor: 'pointer', marginTop: 8 }}
       >
         Submit another
@@ -599,7 +642,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
         </div>
       )}
 
-      <form onSubmit={e => { void handleSubmit(e) }}>
+      <form className="request-form" onSubmit={e => { void handleSubmit(e) }}>
         <div style={{
           background: 'var(--card)',
           border: '1px solid var(--border-strong)',
@@ -607,103 +650,58 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
           overflow: 'hidden',
           boxShadow: 'var(--shadow-sm)',
         }}>
-          <div style={{ height: 4, background: 'var(--primary)', borderBottom: '1px solid var(--border-strong)' }} />
 
           <div className="p-4 sm:p-6 flex flex-col gap-5">
+            <nav aria-label="Application progress">
+              <p className="application-progress-caption">Step {applicationStep + 1} of {APPLICATION_STEPS.length} · {APPLICATION_STEPS[applicationStep]}</p>
+              <ol className="application-progress">
+                {APPLICATION_STEPS.map((label, index) => (
+                  <li key={label} aria-current={index === applicationStep ? 'step' : undefined} data-complete={index < applicationStep}>
+                    <span>{label}</span>
+                  </li>
+                ))}
+              </ol>
+            </nav>
             <div>
-              <h2 style={{ font: '700 var(--text-h2)/1.2 var(--font-body)', letterSpacing: '-0.02em', color: 'var(--ink)' }}>
-                Request support
-              </h2>
-              <p style={{ fontSize: 13, color: 'var(--mute)', marginTop: 2 }}>
-                Publish your bill for direct USDC settlement by bored patrons on Arc Blockchain.
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 ref={stepHeadingRef} tabIndex={-1} className="application-heading">
+                  {applicationStep === 0 ? 'Submit a bill' : APPLICATION_STEPS[applicationStep]}
+                </h2>
+                {isTestnet && applicationStep > 0 && applicationStep < 4 && (
+                  <button type="button" onClick={autofillTestBill} disabled={isBusy || Boolean(pendingLinkRef.current)}
+                    className="rounded-lg border px-3 text-sm font-semibold disabled:opacity-50"
+                    style={{ color: 'var(--ink)', background: 'var(--surface)', borderColor: 'var(--border-strong)' }}>
+                    Fill test data
+                  </button>
+                )}
+              </div>
+              {applicationStep === 0 && <p className="request-form-hint">Choose how you want this bill to be paid.</p>}
             </div>
 
-            {/* ── Settlement Pathway Selection (Step 01 & Step 02) ── */}
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink)' }}>Choose Settlement Pathway</span>
-                <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--mute)' }}>Select how funds should be disbursed</span>
+            {applicationStep === 0 && (<>
+            <fieldset>
+              <legend className="mb-2 text-sm font-semibold">How should we settle this bill?</legend>
+              <div className="grid grid-cols-2 gap-2 sm:gap-3">
+                {([
+                  { mode: 'direct', label: 'Direct wallet', fee: '5% fee', detail: 'USDC goes directly to your payout address on Arc.' },
+                  { mode: 'external', label: 'External bill', fee: '10% fee', detail: 'GoodBurn reviews the bill link and pays the provider after funding arrives. A requester wallet is optional.' },
+                ] as const).map(option => (
+                  <div className="request-settlement-option" key={option.mode}>
+                    <button type="button" aria-pressed={methodSelected && payoutMode === option.mode} onClick={() => { setPayoutMode(option.mode); setMethodSelected(true); setConsent(false) }}>
+                      <strong>{option.label}</strong>
+                      <span>{option.fee}</span>
+                    </button>
+                    <details>
+                      <summary aria-label={`About ${option.label.toLowerCase()} settlement`}><Eye size={16} aria-hidden="true" /></summary>
+                      <p>{option.detail}</p>
+                    </details>
+                  </div>
+                ))}
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {/* Pathway 1: Direct Wallet */}
-                <button
-                  type="button"
-                  onClick={() => setPayoutMode('direct')}
-                  style={{
-                    textAlign: 'left',
-                    background: payoutMode === 'direct' ? 'rgba(234, 106, 50, 0.08)' : 'var(--bg)',
-                    border: payoutMode === 'direct' ? '2px solid var(--primary)' : '1px solid var(--border-strong)',
-                    borderRadius: 10,
-                    padding: '12px 14px',
-                    boxShadow: payoutMode === 'direct' ? 'var(--shadow-sm)' : 'var(--shadow-sm)',
-                    cursor: 'pointer',
-                    transition: 'all 0.15s ease',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 4 }}>
-                    <span style={{
-                      font: '700 10.5px var(--mono)',
-                      background: payoutMode === 'direct' ? 'var(--primary)' : 'rgba(24, 23, 21, 0.08)',
-                      color: payoutMode === 'direct' ? 'var(--on-primary)' : 'var(--ink)',
-                      padding: '2px 7px',
-                      borderRadius: 99,
-                      border: '1px solid var(--border-strong)',
-                    }}>
-                      STEP 01 · DIRECT WALLET
-                    </span>
-                    <span style={{ font: '700 11px var(--mono)', color: 'var(--success)' }}>
-                      5% platform fee
-                    </span>
-                  </div>
-                  <div style={{ fontFamily: 'var(--font-body)', fontWeight: 700, fontSize: 15, color: 'var(--ink)', marginTop: 4 }}>
-                    Direct Wallet Settlement
-                  </div>
-                  <p style={{ fontSize: 11.5, color: 'var(--mute)', marginTop: 4, lineHeight: 1.45 }}>
-                    USDC goes straight to your payout address on Arc Blockchain with zero custodial delay.
-                  </p>
-                </button>
+            </fieldset>
 
-                {/* Pathway 2: External Bill Link */}
-                <button
-                  type="button"
-                  onClick={() => setPayoutMode('external')}
-                  style={{
-                    textAlign: 'left',
-                    background: payoutMode === 'external' ? 'rgba(234, 106, 50, 0.08)' : 'var(--bg)',
-                    border: payoutMode === 'external' ? '2px solid var(--primary)' : '1px solid var(--border-strong)',
-                    borderRadius: 10,
-                    padding: '12px 14px',
-                    boxShadow: payoutMode === 'external' ? 'var(--shadow-sm)' : 'var(--shadow-sm)',
-                    cursor: 'pointer',
-                    transition: 'all 0.15s ease',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 4 }}>
-                    <span style={{
-                      font: '700 10.5px var(--mono)',
-                      background: payoutMode === 'external' ? 'var(--primary)' : 'rgba(24, 23, 21, 0.08)',
-                      color: payoutMode === 'external' ? 'var(--on-primary)' : 'var(--ink)',
-                      padding: '2px 7px',
-                      borderRadius: 99,
-                      border: '1px solid var(--border-strong)',
-                    }}>
-                      STEP 02 · EXTERNAL LINK
-                    </span>
-                    <span style={{ font: '700 11px var(--mono)', color: 'var(--mute)' }}>
-                      10% manual fee
-                    </span>
-                  </div>
-                  <div style={{ fontFamily: 'var(--font-body)', fontWeight: 700, fontSize: 15, color: 'var(--ink)', marginTop: 4 }}>
-                    External Bill Link
-                  </div>
-                  <p style={{ fontSize: 11.5, color: 'var(--mute)', marginTop: 4, lineHeight: 1.45 }}>
-                    No crypto wallet? Paste a utility portal, vet clinic, or GoFundMe link and our team verifies and settles it directly.
-                  </p>
-                </button>
-              </div>
-            </div>
-
+            </>)}
+            {applicationStep === 1 && (<>
             {/* Row 1: Applicant type | Applicant or organization */}
             <div className={twoCol}>
               <div>
@@ -719,6 +717,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
                   ))}
                 </select>
               </div>
+              {payoutMode === 'direct' && (
               <div>
                 <label htmlFor="bill-organization" style={lbl}>Applicant or organization</label>
                 <input
@@ -731,6 +730,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
                   style={inp}
                 />
               </div>
+              )}
             </div>
 
             {/* Row 2: Contact email | Category */}
@@ -746,6 +746,12 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
                   style={inp}
                 />
               </div>
+
+            </div>
+
+            </>)}
+            {applicationStep === 2 && (<>
+            <div className={twoCol}>
               <div>
                 <label htmlFor="bill-category" style={lbl}>Category</label>
                 <select
@@ -760,7 +766,6 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
                 </select>
               </div>
             </div>
-
             {/* Row 3: Cause title | Funding goal in USDC */}
             <div className={twoCol}>
               <div>
@@ -793,31 +798,6 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
                     <span style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', fontSize: 11, fontWeight: 700, color: 'var(--primary)' }}>USDC</span>
                   </div>
                 </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
-                  {AMOUNT_PRESETS.map(p => {
-                    const active = amount === p
-                    return (
-                      <button
-                        key={p}
-                        type="button"
-                        onClick={() => setAmount(p)}
-                        style={{
-                          padding: '3px 9px',
-                          borderRadius: 6,
-                          fontSize: 11.5,
-                          fontWeight: 700,
-                          fontVariantNumeric: 'tabular-nums',
-                          border: '1px solid var(--border-strong)',
-                          background: active ? 'var(--primary)' : 'var(--surface)',
-                          color: active ? 'var(--on-primary)' : 'var(--text-primary)',
-                          cursor: 'pointer',
-                        }}
-                      >
-                        ${p}
-                      </button>
-                    )
-                  })}
-                </div>
                 {amount !== '' && !amountValid && (
                   <p style={{ fontSize: 11.5, color: 'var(--danger)', marginTop: 4 }}>Minimum bill amount is $5 USDC.</p>
                 )}
@@ -842,114 +822,15 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
                   id="bill-pitch"
                   value={pitch}
                   onChange={e => setPitch(e.target.value)}
-                  placeholder="Make it honest or entertaining (max 280 chars)."
+                  placeholder="What needs to be paid, and when is it due?"
+                  aria-describedby="bill-pitch-hint"
                   maxLength={280}
                   rows={3}
                   style={{ ...inp, resize: 'vertical', minHeight: 88 }}
                   required
                 />
 
-                {/* ── STEP 03 · AI Pitch Coach Widget ── */}
-                <div style={{
-                  marginTop: 10,
-                  padding: '12px 14px',
-                  borderRadius: 10,
-                  background: 'var(--bg)',
-                  border: '1px solid var(--border-strong)',
-                  boxShadow: 'var(--shadow-sm)',
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 5 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <span style={{
-                        font: '700 10px var(--mono)',
-                        color: 'var(--gold)',
-                        background: 'rgba(234, 106, 50, 0.12)',
-                        padding: '2px 7px',
-                        borderRadius: 99,
-                        border: '1px solid rgba(234, 106, 50, 0.3)',
-                      }}>
-                        STEP 03 · AI COACH
-                      </span>
-                      <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--ink)' }}>
-                        Instant Pitch Feedback
-                      </span>
-                    </div>
-
-                    <button
-                      type="button"
-                      disabled={!pitch.trim() || reviewing}
-                      onClick={() => { void handleScorePitch() }}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 4,
-                        background: pitch.trim() ? 'var(--primary)' : 'var(--surface)',
-                        border: '1px solid var(--border-strong)',
-                        borderRadius: 6,
-                        padding: '3px 8px',
-                        fontSize: 11,
-                        fontWeight: 700,
-                        color: pitch.trim() ? 'var(--on-primary)' : 'var(--text-primary)',
-                        cursor: pitch.trim() ? 'pointer' : 'not-allowed',
-                        boxShadow: 'var(--shadow-sm)',
-                      }}
-                    >
-                      <Sparkles size={11} />
-                      <span>{reviewing ? 'Evaluating…' : 'Deep Analysis'}</span>
-                    </button>
-                  </div>
-
-                  <p style={{ fontSize: 11.5, color: 'var(--mute)', lineHeight: 1.4, margin: '2px 0 6px' }}>
-                    Score your 280-char story before publishing so bored billionaires stop scrolling and tap Pay.
-                  </p>
-
-                  {/* Real-time live pitch heuristics */}
-                  {pitch.trim().length > 0 ? (
-                    <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px dashed var(--line-soft)' }}>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
-                        <span style={{
-                          fontSize: 10.5,
-                          fontFamily: 'var(--mono)',
-                          padding: '2px 6px',
-                          borderRadius: 4,
-                          background: pitch.length >= 70 ? 'rgba(43, 122, 75, 0.12)' : 'rgba(24, 23, 21, 0.06)',
-                          color: pitch.length >= 70 ? 'var(--success)' : 'var(--mute)',
-                          border: pitch.length >= 70 ? '1px solid rgba(43, 122, 75, 0.3)' : '1px solid rgba(24, 23, 21, 0.1)',
-                          fontWeight: 700,
-                        }}>
-                          {pitch.length >= 70 ? '✓ Story Length OK' : '• Keep typing (70+ chars)'}
-                        </span>
-                        <span style={{
-                          fontSize: 10.5,
-                          fontFamily: 'var(--mono)',
-                          padding: '2px 6px',
-                          borderRadius: 4,
-                          background: /\$|\d+|due|today|tonight|urgent|rent|surgery|bill/i.test(pitch) ? 'rgba(43, 122, 75, 0.12)' : 'rgba(24, 23, 21, 0.06)',
-                          color: /\$|\d+|due|today|tonight|urgent|rent|surgery|bill/i.test(pitch) ? 'var(--success)' : 'var(--mute)',
-                          border: /\$|\d+|due|today|tonight|urgent|rent|surgery|bill/i.test(pitch) ? '1px solid rgba(43, 122, 75, 0.3)' : '1px solid rgba(24, 23, 21, 0.1)',
-                          fontWeight: 700,
-                        }}>
-                          {/\$|\d+|due|today|tonight|urgent|rent|surgery|bill/i.test(pitch) ? '✓ Urgency & Specifics' : '• Add specific urgency/amount'}
-                        </span>
-                      </div>
-
-                      {pitchReview && (
-                        <div style={{
-                          marginTop: 8,
-                          padding: '8px 10px',
-                          borderRadius: 6,
-                          background: 'var(--accent-subtle)',
-                          border: '1px solid var(--border-strong)',
-                          fontSize: 11.5,
-                          color: 'var(--text-primary)',
-                        }}>
-                          <b>AI Pitch Score: {pitchReview.score}/10</b> — {pitchReview.verdict}
-                          {pitchReview.tips[0] && <div style={{ fontSize: 11, marginTop: 2, color: 'var(--text-primary)' }}>💡 Tip: {pitchReview.tips[0]}</div>}
-                        </div>
-                      )}
-                    </div>
-                  ) : null}
-                </div>
+                <p id="bill-pitch-hint" className="request-form-hint">Mention what the funds cover and when they’re needed. Leave out account numbers and contact details.</p>
               </div>
 
               <div>
@@ -966,100 +847,14 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
               </div>
             </div>
 
-            {/* Row 5: Payout Destination Details (Connected to Selected Pathway) */}
-            <div className={twoCol}>
-              {payoutMode === 'direct' ? (
-                <>
-                  <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <label htmlFor="bill-payout" style={lbl}>Arc wallet address (Payout destination)</label>
-                      {payoutAddress === '' && connectedAddress && (
-                        <button
-                          type="button"
-                          onClick={() => setPayoutAddress(connectedAddress)}
-                          style={{ background: 'none', border: 0, color: 'var(--primary)', fontSize: 11, fontWeight: 700, cursor: 'pointer', padding: 0, marginBottom: 6 }}
-                        >
-                          Fill my wallet
-                        </button>
-                      )}
-                    </div>
-                    <input
-                      id="bill-payout"
-                      type="text"
-                      value={payoutAddress}
-                      onChange={e => setPayoutAddress(e.target.value)}
-                      placeholder={connectedAddress ? `0x… (defaults to ${connectedAddress.slice(0, 6)}…${connectedAddress.slice(-4)})` : '0x…'}
-                      style={{ ...inp, fontFamily: 'var(--mono)', fontSize: 13, borderColor: payoutAddress && !payoutIsValid ? 'var(--danger)' : '#181715' }}
-                    />
-                    <p style={{ fontSize: 11.5, color: 'var(--mute)', marginTop: 4 }}>
-                      Direct settlement: 5% protocol fee deducted upon right-swipe payout.
-                    </p>
-                  </div>
-                  <div>
-                    <label style={lbl}>Payout timeline</label>
-                    <div style={{ ...inp, display: 'flex', alignItems: 'center', background: 'rgba(43, 122, 75, 0.08)', borderColor: 'var(--border-strong)', fontSize: 13, color: 'var(--success)', fontWeight: 600 }}>
-                      ⚡ Instant on-chain USDC transfer upon donor swipe
-                    </div>
-                    <p style={{ fontSize: 11.5, color: 'var(--mute)', marginTop: 4 }}>
-                      Settles with zero custodial delays on Arc Blockchain.
-                    </p>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div>
-                    <label htmlFor="bill-ext-url" style={lbl}>External bill, portal, or campaign link</label>
-                    <input
-                      id="bill-ext-url"
-                      type="url"
-                      value={externalUrl}
-                      onChange={e => setExternalUrl(e.target.value)}
-                      placeholder="https://hospital-portal.com/pay/... or GoFundMe"
-                      style={inp}
-                      required
-                    />
-                    <p style={{ fontSize: 11.5, color: 'var(--mute)', marginTop: 4 }}>
-                      10% manual verification fee. Donor desk pays invoice link directly.
-                    </p>
-                  </div>
-                  <div>
-                    <label style={lbl}>Verification & fulfillment</label>
-                    <div style={{ ...inp, display: 'flex', alignItems: 'center', background: 'rgba(234, 106, 50, 0.08)', borderColor: 'var(--border-strong)', fontSize: 13, color: 'var(--ink)', fontWeight: 600 }}>
-                      🔗 Verified manual invoice settlement
-                    </div>
-                    <p style={{ fontSize: 11.5, color: 'var(--mute)', marginTop: 4 }}>
-                      Receipt uploaded to on-chain proof feed once settled.
-                    </p>
-                  </div>
-                </>
-              )}
-            </div>
-
             {/* Row 6: Private evidence (optional) | Deadline */}
             <div className={twoCol}>
               <div>
                 <label htmlFor="bill-image" style={lbl}>Public request image (optional)</label>
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                  <label
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      background: 'var(--surface)',
-                      border: '1px solid var(--border-strong)',
-                      borderRadius: 8,
-                      padding: '9px 12px',
-                      fontSize: 12,
-                      fontWeight: 700,
-                      color: 'var(--text-primary)',
-                      cursor: 'pointer',
-                      flexShrink: 0,
-                    }}
-                  >
-                    <Upload size={14} />
-                    <span>{mediaUploading ? 'Uploading…' : 'Choose File'}</span>
-                    <input aria-label="Upload request image" type="file" accept="image/png,image/jpeg,image/webp" disabled={isBusy} onChange={e => { void handleFileUpload(e) }} style={{ display: 'none' }} />
-                  </label>
+                <div className="request-image-inputs">
+                  <input className="request-file-input" aria-label="Upload request image" type="file"
+                    accept="image/png,image/jpeg,image/webp" disabled={isBusy || mediaUploading}
+                    onChange={e => { void handleFileUpload(e) }} />
                   <input
                     id="bill-image"
                     type="url"
@@ -1089,6 +884,55 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
               </div>
             </div>
 
+            </>)}
+            {applicationStep === 3 && (<>
+            {payoutMode === 'direct' ? (
+              <section aria-label="Direct wallet settlement">
+                <h3 className="request-form-section">Direct wallet settlement</h3>
+                <p className="request-form-hint">Funding goes to your payout address on Arc.</p>
+                <div className={twoCol}>
+                  <div>
+                    <div className="flex flex-wrap items-center justify-between gap-x-2">
+                      <label htmlFor="bill-payout" style={lbl}>Arc payout wallet</label>
+                      {connectedAddress && !payoutAddress && (
+                        <button type="button" className="text-xs font-semibold" style={{ color: 'var(--primary)' }}
+                          onClick={() => setPayoutAddress(connectedAddress)}>Fill my wallet</button>
+                      )}
+                    </div>
+                    <input id="bill-payout" value={payoutAddress} onChange={event => setPayoutAddress(event.target.value)}
+                      placeholder={connectedAddress ? `Defaults to ${connectedAddress.slice(0, 6)}…${connectedAddress.slice(-4)}` : '0x…'}
+                      style={{ ...inp, borderColor: payoutAddress && !payoutIsValid ? 'var(--danger)' : undefined }} />
+                  </div>
+                </div>
+              </section>
+            ) : (
+              <section aria-label="External bill settlement">
+                <h3 className="request-form-section">External bill settlement</h3>
+                <p className="request-form-hint">GoodBurn reviews the link and pays the provider after funding arrives.</p>
+                <div className={twoCol}>
+                  <div>
+                    <label htmlFor="bill-organization-external" style={lbl}>Organization name (required)</label>
+                    <input id="bill-organization-external" value={organization} onChange={event => setOrganization(event.target.value)}
+                      placeholder="Name of the organization" maxLength={80} style={inp} required />
+                  </div>
+                  <div>
+                    <label htmlFor="bill-ext-url" style={lbl}>External bill link (required)</label>
+                    <input id="bill-ext-url" type="url" value={externalUrl} onChange={event => setExternalUrl(event.target.value)}
+                      placeholder="https://provider.example/bill" style={inp} required />
+                  </div>
+                </div>
+              </section>
+            )}
+
+            </>)}
+            {applicationStep === 4 && (<>
+            <dl className="application-receipt">
+              <div><dt>Applicant</dt><dd>{organization.trim() || applicantType}</dd><button type="button" onClick={() => goToApplicationStep(1)}>Edit applicant</button></div>
+              <div><dt>Bill details</dt><dd>{title} · {amount} USDC · Due {deadline}</dd><button type="button" onClick={() => goToApplicationStep(2)}>Edit bill</button></div>
+              <div><dt>Settlement</dt><dd>{payoutMode === 'direct' ? (payoutAddress.trim() || connectedAddress || 'Connect your Arc wallet') : externalUrl}</dd><button type="button" onClick={() => goToApplicationStep(3)}>Edit settlement</button></div>
+              <div><dt>Fee</dt><dd>{payoutMode === 'direct' ? '5% · Direct Wallet' : '10% · External Bill'}</dd></div>
+              <div><dt>Visible to donors</dt><dd>Title, category, funding goal, deadline, pitch and public image if attached.</dd></div>
+            </dl>
             {/* Checkboxes */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 4 }}>
               <label style={{ display: 'flex', alignItems: 'center', gap: 9, fontSize: 13, color: 'var(--ink)', cursor: 'pointer' }}>
@@ -1116,7 +960,10 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
             {error && <p style={{ fontSize: 13, color: 'var(--danger)' }}>{error.message.includes('User rejected') ? 'Transaction cancelled.' : 'Transaction failed. Please try again.'}</p>}
             {submitError && <p role="alert" style={{ fontSize: 13, color: 'var(--danger)' }}>{submitError}{pendingLinkRef.current && ' Your transaction is confirmed; retry to link this bill without another wallet payment.'}</p>}
 
-            {/* Bottom Actions: Save draft + Submit */}
+            </>)}
+            <div className="application-actions">
+              {applicationStep > 0 && <button type="button" className="application-secondary"
+                disabled={isBusy || Boolean(pendingLinkRef.current)} onClick={() => goToApplicationStep(applicationStep - 1)}>Back</button>}
             <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 10, paddingTop: 6, flexWrap: 'wrap' }}>
               <button
                 type="button"
@@ -1138,7 +985,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
 
               <button
                 type="submit"
-                disabled={!canSubmit || isBusy}
+                disabled={isBusy || (applicationStep === 4 ? !canSubmit : applicationStep === 0 && !methodSelected)}
                 style={{
                   background: 'var(--primary)',
                   color: 'var(--on-primary)',
@@ -1148,8 +995,8 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
                   fontSize: 14,
                   fontWeight: 700,
                   boxShadow: canSubmit && !isBusy ? 'var(--shadow-sm)' : 'none',
-                  cursor: canSubmit && !isBusy ? 'pointer' : 'not-allowed',
-                  opacity: canSubmit && !isBusy ? 1 : 0.45,
+                  cursor: 'pointer',
+                  opacity: (applicationStep < 4 ? applicationStep > 0 || methodSelected : canSubmit) && !isBusy ? 1 : 0.45,
                   display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -1158,9 +1005,10 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
               >
                 {isBusy && <Loader2 size={15} className="animate-spin" />}
                 <span>
-                  {uploading ? 'Publishing & linking…' : isConfirming ? 'Confirming on-chain…' : isPending ? 'Confirm in wallet…' : 'Publish to Arc Blockchain ↗'}
+                  {applicationStep < 4 ? 'Continue' : uploading ? 'Publishing & linking…' : isConfirming ? 'Confirming on-chain…' : isPending ? 'Confirm in wallet…' : payoutMode === 'external' ? 'Submit for review' : 'Publish to Arc'}
                 </span>
               </button>
+            </div>
             </div>
           </div>
         </div>

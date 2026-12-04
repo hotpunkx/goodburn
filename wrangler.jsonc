@@ -13,6 +13,7 @@
   },
   // Serve the built React + Vite SPA from ./dist with Workers Static Assets,
   // routing /api/* through workers/api.ts first.
+  "ai": { "binding": "AI" },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
@@ -23,6 +24,7 @@
   "triggers": {
     "crons": ["*/2 * * * *"]
   },
+  "ratelimits": [{ "name": "ABUSE_LIMIT", "namespace_id": "60831211", "simple": { "limit": 12, "period": 60 } }],
   "vars": {
     "ARC_TESTNET_RPC": "https://rpc.testnet.arc.io",
     "ARC_MAINNET_RPC": "https://rpc.mainnet.arc.io",
@@ -32,6 +34,8 @@
   // Cloudflare's branch previews do not inherit production resources.
   // These bindings isolate test requests and uploads from the live D1/R2 data.
   "previews": {
+    "ai": { "binding": "AI" },
+    "ratelimits": [{ "name": "ABUSE_LIMIT", "namespace_id": "60831212", "simple": { "limit": 12, "period": 60 } }],
     "vars": {
       "ARC_TESTNET_RPC": "https://rpc.testnet.arc.io",
       "ARC_MAINNET_RPC": "https://rpc.mainnet.arc.io",

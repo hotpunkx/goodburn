@@ -1,3 +1,4 @@
+import { readBillMetadata, resolveBillMetadataUrl } from '../src/metadata-response'
 /**
  * BillSwipe on-chain indexer
  *
@@ -147,40 +148,15 @@ async function pMap<T, R>(
   return results
 }
 
-function isSafeMetadataUrl(rawUrl: string): boolean {
-  if (rawUrl.startsWith('data:application/json')) return true
-  try {
-    const u = new URL(rawUrl)
-    if (u.protocol !== 'https:') return false
-    const h = u.hostname.toLowerCase()
-    if (
-      h === 'localhost' ||
-      h === '127.0.0.1' ||
-      h === '::1' ||
-      h === '169.254.169.254' ||
-      h.startsWith('10.') ||
-      h.startsWith('192.168.') ||
-      /^172\.(1[6-9]|2\d|3[01])\./.test(h) ||
-      h.endsWith('.local') ||
-      h.endsWith('.internal')
-    ) return false
-    return true
-  } catch {
-    return false
-  }
-}
-
 async function fetchMeta(uri: string): Promise<Partial<IndexedBill>> {
   if (!uri || uri.startsWith('\x00')) return {}
   if (metaCache.has(uri)) return metaCache.get(uri)!
   try {
-    const url = uri.startsWith('ipfs://')
-      ? `https://ipfs.io/ipfs/${uri.slice(7)}`
-      : uri
-    if (!isSafeMetadataUrl(url)) { metaCache.set(uri, {}); return {} }
+    const url = resolveBillMetadataUrl(uri)
+    if (!url) return {}
     const res = await fetch(url, { signal: AbortSignal.timeout(6000), redirect: 'error' })
-    if (!res.ok) { metaCache.set(uri, {}); return {} }
-    const j = await res.json() as { title?: string; pitch?: string; category?: string; imageUrl?: string }
+    if (!res.ok) return {}
+    const j = await readBillMetadata(res)
     const parsed: Partial<IndexedBill> = { title: j.title, pitch: j.pitch, category: j.category, imageUrl: j.imageUrl }
     metaCache.set(uri, parsed)
     return parsed

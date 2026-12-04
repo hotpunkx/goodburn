@@ -48,6 +48,7 @@ const CATEGORY_IMAGES: Record<string, string> = {
 interface SwipeTabProps {
   bills:            Bill[]
   loading:          boolean
+  loadFailed:       boolean
   refetch:          () => void
   initialFilter?:   Category | 'All'
   focusBillId?:     string | null
@@ -74,6 +75,7 @@ function formatDeadlineDays(deadline: bigint | undefined): string {
 export function SwipeTab({
   bills,
   loading,
+  loadFailed,
   refetch,
   initialFilter = 'All',
   focusBillId,
@@ -183,16 +185,26 @@ export function SwipeTab({
       return 0
     })
 
+  const resetFilters = () => { setFilter('All'); setMaxFilter('') }
+  const emptyState = loadFailed
+    ? { title: 'Couldn’t load requests', detail: 'Check your connection and try again.', action: 'Try again', onAction: refetch }
+    : filter === 'Starred'
+      ? { title: 'No starred requests here', detail: 'Star a request to save it for later, or browse all open requests.', action: 'Browse requests', onAction: resetFilters }
+      : filter !== 'All' || Number(maxFilter) > 0
+        ? { title: 'No matching requests', detail: 'Clear your filters to see all open requests.', action: 'Clear filters', onAction: resetFilters }
+        : { title: 'No open requests', detail: 'New requests will appear here after review.', action: 'Check again', onAction: refetch }
+
   const billSlides: Slide[] = deck.map((b, i) => {
     const amtUSD = Number(b.amount) / 1e6
+    const category = b.category?.trim() || undefined
     const palettes: ('dawn' | 'alpine' | 'dusk' | 'mist')[] = ['dawn', 'alpine', 'dusk', 'mist']
     return {
-      image: b.imageUrl || CATEGORY_IMAGES[b.category ?? ''] || undefined,
-      title: b.title || `${b.category} Invoice`,
-      caption: b.pitch || `${b.category} bill awaiting settlement on Arc.`,
+      image: b.imageUrl || CATEGORY_IMAGES[category ?? ''],
+      title: b.title?.trim() || (category ? `${category} bill` : `Bill #${b.id}`),
+      caption: b.pitch?.trim() || 'This bill is open for funding on Arc.',
       palette: palettes[i % palettes.length],
       seed: Number((b.id ?? 1n) % 100n) + 1,
-      category: b.category,
+      category,
       amountUSD: amtUSD,
       billId: b.id.toString(),
       requester: b.requester,
@@ -900,16 +912,14 @@ export function SwipeTab({
                     />
                   </div>
                   <h3 style={{ font: '600 var(--text-h3)/1.3 var(--font-body)', color: 'var(--ink)' }}>
-                    {filter === 'Starred' ? 'No starred bills' : 'Queue clear'}
+                    {emptyState.title}
                   </h3>
                   <p style={{ fontSize: 13, color: 'var(--mute)', maxWidth: 260 }}>
-                    {filter === 'Starred'
-                      ? 'Tap the star button on any bill to save it here.'
-                      : 'Reset active filters to browse all open bills.'}
+                    {emptyState.detail}
                   </p>
                   <button
                     type="button"
-                    onClick={() => { setFilter('All'); setMaxFilter('') }}
+                    onClick={emptyState.onAction}
                     style={{
                       background: 'var(--primary)',
                       color: 'var(--on-primary)',
@@ -917,12 +927,13 @@ export function SwipeTab({
                       boxShadow: 'var(--shadow-sm)',
                       borderRadius: 99,
                       padding: '8px 20px',
+                      minHeight: 44,
                       fontSize: 13,
                       fontWeight: 700,
                       cursor: 'pointer',
                     }}
                   >
-                    Reset filters
+                    {emptyState.action}
                   </button>
                 </div>
               ) : (
@@ -1387,24 +1398,22 @@ export function SwipeTab({
           </div>
           <div>
             <p style={{ font: '600 var(--text-h3)/1.3 var(--font-body)', color: 'var(--ink)', marginBottom: 6 }}>
-              {filter === 'Starred' ? 'No Starred Bills' : 'Queue Clear'}
+              {emptyState.title}
             </p>
             <p style={{ color: 'var(--mute)', fontSize: 13, maxWidth: 260, margin: '0 auto' }}>
-              {filter === 'Starred'
-                ? 'Tap the blue star button on any bill to save it here.'
-                : 'Reset active filters to browse all open bills.'}
+              {emptyState.detail}
             </p>
           </div>
           <button
             type="button"
-            onClick={() => { setFilter('All'); setMaxFilter('') }}
+            onClick={emptyState.onAction}
             style={{
               background: 'var(--ink)',
               color: 'var(--bg2)', border: 0, borderRadius: 99,
-              padding: '10px 24px', fontSize: 13, fontWeight: 600, cursor: 'pointer', marginTop: 6,
+              minHeight: 44, padding: '10px 24px', fontSize: 13, fontWeight: 600, cursor: 'pointer', marginTop: 6,
             }}
           >
-            Reset filters
+            {emptyState.action}
           </button>
         </div>
       ) : currentSlide && currentCarouselBill ? (() => {
