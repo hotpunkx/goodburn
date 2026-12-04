@@ -45,7 +45,8 @@
       {
         "binding": "DB",
         "database_name": "goodburn-preview-db",
-        "database_id": "4f0385b5-51de-44b5-9f05-0da52b087329"
+        "database_id": "4f0385b5-51de-44b5-9f05-0da52b087329",
+        "migrations_dir": "server/migrations"
       }
     ],
     "r2_buckets": [
@@ -62,7 +63,8 @@
     {
       "binding": "DB",
       "database_name": "goodburn-db",
-      "database_id": "53c1e94f-2fc1-4c14-bd42-3152a84aa98d"
+      "database_id": "53c1e94f-2fc1-4c14-bd42-3152a84aa98d",
+      "migrations_dir": "server/migrations"
     }
   ],
   // 2. Create R2 Bucket (10 GB Free + Zero Egress):

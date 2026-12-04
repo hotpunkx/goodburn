@@ -20,6 +20,7 @@ import {
 import { formatUnits } from 'viem'
 import { USDC_DECIMALS, formatAddress, txUrl } from '../contract'
 import type { Bill, ActivityItem, PatronTier, ProfileMetadata } from '../types'
+import './profile-surfaces.css'
 
 interface ProfileDrawerProps {
   isOpen:             boolean
@@ -121,6 +122,7 @@ export function ProfileDrawer({
 
           {/* Drawer Body */}
           <motion.aside
+            className="profile-drawer"
             initial={{ x: '100%' }}
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
@@ -131,8 +133,8 @@ export function ProfileDrawer({
               maxWidth: 480,
               height: '100dvh',
               background: 'var(--bg)',
-              borderLeft: '2px solid #181715',
-              boxShadow: '-6px 0 0 #181715',
+              borderLeft: '1px solid var(--line)',
+              boxShadow: 'var(--shadow-modal)',
               display: 'flex',
               flexDirection: 'column',
               overflow: 'hidden',
@@ -141,19 +143,19 @@ export function ProfileDrawer({
             onClick={e => e.stopPropagation()}
           >
             {/* Top Bar */}
-            <div style={{
+            <div className="profile-drawer-header" style={{
               display: 'flex', alignItems: 'center', justifyContent: 'space-between',
               padding: '16px 20px', borderBottom: '1px solid var(--line)',
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--gold)', letterSpacing: '0.04em' }}>
-                  EXECUTIVE PROFILE
+                  Executive Profile
                 </span>
                 <span style={{
                   background: 'var(--s1)', border: '1px solid var(--line)',
                   borderRadius: 6, fontSize: 10, padding: '2px 7px', color: 'var(--ink2)', fontFamily: 'var(--mono)',
                 }}>
-                  ARC // 5042002
+                  Arc / 5042002
                 </span>
               </div>
               <button
@@ -175,13 +177,13 @@ export function ProfileDrawer({
               
               {/* Profile Card Summary */}
               <div
-                className="guilloche-pattern"
+                className="profile-summary-card"
                 style={{
                   background: 'var(--card-top)',
                   border: '1px solid var(--line-gold)',
                   borderRadius: 18,
                   padding: '18px 20px',
-                  boxShadow: '0 8px 28px rgba(0,0,0,0.4)',
+                  boxShadow: 'var(--shadow-sm)',
                   position: 'relative',
                   marginBottom: 20,
                 }}
@@ -192,10 +194,10 @@ export function ProfileDrawer({
                     <div style={{
                       width: 52, height: 52, borderRadius: 14,
                       background: '#f7f5ee',
-                      border: '1.5px solid #181715',
+                      border: '1px solid var(--line)',
                       overflow: 'hidden',
                       flexShrink: 0,
-                      boxShadow: '2px 2px 0 #181715',
+                      boxShadow: 'none',
                     }}>
                       <img
                         src="/richman-avatar.jpg"
@@ -208,12 +210,12 @@ export function ProfileDrawer({
                         <h3 style={{ font: '600 18px var(--serif)', color: 'var(--ink)' }}>
                           {displayMoniker}
                         </h3>
-                        <span style={{
+                        <span className="profile-tier-badge" style={{
                           background: 'rgba(212,175,55,0.14)', border: '1px solid var(--line-gold)',
                           color: 'var(--gold)', fontSize: 10, fontWeight: 700,
                           padding: '2px 7px', borderRadius: 6, display: 'inline-flex', alignItems: 'center', gap: 4,
                         }}>
-                          <span>{patronTier.badge}</span>
+                          <ShieldCheck size={12} aria-hidden="true" />
                           <span>{patronTier.name}</span>
                         </span>
                       </div>
@@ -232,7 +234,7 @@ export function ProfileDrawer({
                     }}
                     style={{
                       padding: '6px 10px', borderRadius: 8,
-                      background: isEditing ? 'rgba(212,175,55,0.18)' : 'var(--s1)',
+                      background: isEditing ? 'var(--accent-subtle)' : 'var(--s1)',
                       border: '1px solid var(--line)',
                       color: isEditing ? 'var(--gold)' : 'var(--mute)',
                       fontSize: 11, fontWeight: 600, cursor: 'pointer',
@@ -341,8 +343,8 @@ export function ProfileDrawer({
                   <button
                     type="submit"
                     style={{
-                      background: 'linear-gradient(140deg, #d4af37, #b88f32)',
-                      color: '#0c0d10', border: 0, borderRadius: 8, padding: '9px 0',
+                    background: 'var(--primary)',
+                    color: 'var(--on-primary)', border: 0, borderRadius: 8, padding: '9px 0',
                       fontSize: 13, fontWeight: 700, cursor: 'pointer', marginTop: 4,
                     }}
                   >
@@ -352,7 +354,7 @@ export function ProfileDrawer({
               )}
 
               {/* Dual Tab Segmented Bar */}
-              <div style={{
+              <div className="profile-tabs" style={{
                 display: 'flex', background: 'var(--s1)', border: '1px solid var(--line)',
                 borderRadius: 12, padding: 3, marginBottom: 18,
               }}>
@@ -365,7 +367,7 @@ export function ProfileDrawer({
                     color: activeTab === 'patron' ? 'var(--gold)' : 'var(--mute)',
                     boxShadow: activeTab === 'patron' ? '0 1px 4px rgba(0,0,0,0.3)' : 'none',
                     display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-                    transition: 'all .15s',
+                    transition: 'background-color .15s ease, color .15s ease, box-shadow .15s ease',
                   }}
                 >
                   <ShieldCheck size={15} />
@@ -380,7 +382,7 @@ export function ProfileDrawer({
                     color: activeTab === 'applicant' ? 'var(--gold)' : 'var(--mute)',
                     boxShadow: activeTab === 'applicant' ? '0 1px 4px rgba(0,0,0,0.3)' : 'none',
                     display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-                    transition: 'all .15s',
+                    transition: 'background-color .15s ease, color .15s ease, box-shadow .15s ease',
                   }}
                 >
                   <Receipt size={15} />
@@ -392,13 +394,13 @@ export function ProfileDrawer({
               {/* TAB 1: PATRON PORTFOLIO                                        */}
               {/* ══════════════════════════════════════════════════════════════ */}
               {activeTab === 'patron' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+                <div className="profile-portfolio" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
                   
                   {/* Wealth Impact Grid */}
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10 }}>
-                    <div style={{
-                      background: 'var(--card)', border: '1px solid var(--line)',
-                      borderRadius: 14, padding: '14px 16px',
+                  <div className="profile-metrics" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10 }}>
+                    <div className="profile-metric" style={{
+                      background: 'transparent', border: 0,
+                      borderRadius: 0, padding: '8px 12px 8px 0',
                     }}>
                       <span style={{ fontSize: 11, color: 'var(--mute)', display: 'block', marginBottom: 2 }}>
                         Total Settled
@@ -411,9 +413,9 @@ export function ProfileDrawer({
                       </span>
                     </div>
 
-                    <div style={{
-                      background: 'var(--card)', border: '1px solid var(--line)',
-                      borderRadius: 14, padding: '14px 16px',
+                    <div className="profile-metric profile-metric--divided" style={{
+                      background: 'transparent', border: 0,
+                      borderRadius: 0, padding: '8px 0 8px 16px',
                     }}>
                       <span style={{ fontSize: 11, color: 'var(--mute)', display: 'block', marginBottom: 2 }}>
                         Bills Cleared
@@ -422,14 +424,15 @@ export function ProfileDrawer({
                         {billsClearedCount}
                       </b>
                       <span style={{ fontSize: 10, color: 'var(--ok)', display: 'block', marginTop: 2, fontWeight: 600 }}>
-                        {patronTier.badge} {patronTier.name}
+                        <ShieldCheck size={12} aria-hidden="true" style={{ verticalAlign: '-2px', marginRight: 4 }} />
+                        {patronTier.name}
                       </span>
                     </div>
                   </div>
 
                   {/* Starred / Bookmarked Bills Section */}
                   <div>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                    <div className="profile-section-heading" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                         <Star size={15} fill="var(--gold)" color="var(--gold)" />
                         <h4 style={{ fontSize: 14, fontWeight: 700, color: 'var(--ink)' }}>
@@ -440,15 +443,15 @@ export function ProfileDrawer({
                     </div>
 
                     {bookmarkedBills.length === 0 ? (
-                      <div style={{
-                        background: 'var(--s1)', border: '1px dashed var(--line)',
+                      <div className="profile-empty-state" style={{
+                        background: 'var(--s1)', border: '1px solid var(--line)',
                         borderRadius: 12, padding: '24px 18px', textAlign: 'center',
                       }}>
                         <p style={{ fontSize: 13, color: 'var(--ink2)', fontWeight: 600, marginBottom: 4 }}>
                           No Starred Bills
                         </p>
                         <p style={{ fontSize: 11, color: 'var(--mute)', maxWidth: 260, margin: '0 auto', lineHeight: 1.4 }}>
-                          Tap the star ⭐ icon on any bill while browsing the deck to bookmark it here for later settlement.
+                          Use the star on a bill in Discover to save it for later settlement.
                         </p>
                       </div>
                     ) : (
@@ -525,7 +528,7 @@ export function ProfileDrawer({
 
                   {/* Settlement Receipts Ledger */}
                   <div>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                    <div className="profile-section-heading" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                         <CreditCard size={15} color="var(--gold)" />
                         <h4 style={{ fontSize: 14, fontWeight: 700, color: 'var(--ink)' }}>
@@ -536,8 +539,8 @@ export function ProfileDrawer({
                     </div>
 
                     {receipts.length === 0 ? (
-                      <div style={{
-                        background: 'var(--s1)', border: '1px dashed var(--line)',
+                      <div className="profile-empty-state" style={{
+                        background: 'var(--s1)', border: '1px solid var(--line)',
                         borderRadius: 12, padding: '24px 18px', textAlign: 'center',
                       }}>
                         <p style={{ fontSize: 13, color: 'var(--ink2)', fontWeight: 600, marginBottom: 4 }}>

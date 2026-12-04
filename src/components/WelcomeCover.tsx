@@ -21,17 +21,19 @@ const benefits = [
 export function WelcomeCover({ appearance, onComplete }: WelcomeCoverProps) {
   return (
     <main className="welcome-cover">
-      <picture>
-        <source media="(max-width: 760px)" srcSet="/goodburn/welcome-yacht-mobile.png" />
-        <img className="welcome-cover-art" src="/richman-welcome.jpg" alt="" fetchPriority="high" />
-      </picture>
+      <div className="welcome-cover-artwork" aria-hidden="true">
+        <img className="welcome-cover-art welcome-cover-art--light" src="/goodburn/welcome/goodburn_daylight_yacht.webp" alt="" fetchPriority="high" />
+        <img className="welcome-cover-art welcome-cover-art--dark" src="/goodburn/welcome/goodburn_night_yacht.webp" alt="" />
+      </div>
       <header className="welcome-cover-header">
         <GoodBurnLogo />
         {appearance}
       </header>
       <div className="welcome-cover-content">
-        <h1>Good giving starts<em className="welcome-second-line">with a <span className="welcome-accent">choice</span></em></h1>
-        <p>One bored patron. Real overdue invoices.<br className="welcome-desktop-break" /> Instant USDC settlement on Arc Blockchain with zero custody.</p>
+        <section className="welcome-cover-copy" aria-labelledby="welcome-title">
+          <h1 id="welcome-title">Good giving starts <span>with a <em>choice</em></span></h1>
+          <p>One bored patron. Real overdue invoices.<br className="welcome-desktop-break" /> Instant USDC settlement on Arc Blockchain with zero custody.</p>
+        </section>
         <footer className="welcome-cover-footer">
           <button
             type="button"

@@ -136,6 +136,14 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
 }
+.mobile-campaign--text-led {
+  display: flex;
+  min-height: 330px;
+  flex-direction: column;
+  justify-content: center;
+  padding: 24px 20px 20px;
+}
+.mobile-campaign--text-led > .mobile-campaign-meta:first-of-type { margin: 0 0 18px; }
 .mobile-campaign-photo {
   display: block;
   width: 100%;
@@ -166,6 +174,12 @@
   overflow: hidden;
 }
 .mobile-campaign h2 { -webkit-line-clamp: 2; }
+.mobile-campaign--text-led h2 {
+  font: 500 clamp(32px, 8vw, 40px)/1.06 var(--font-display);
+  letter-spacing: -.025em;
+  -webkit-line-clamp: 3;
+}
+.mobile-campaign--text-led .mobile-campaign-pitch { margin-block: 14px 18px; }
 .mobile-campaign-pitch { -webkit-line-clamp: 3; }
 .mobile-campaign-amount strong { font: 700 28px/1.15 var(--font-body); font-variant-numeric: lining-nums tabular-nums; letter-spacing: -.04em; }
 .mobile-campaign-amount span { color: var(--text-secondary); font: 500 var(--text-body-sm)/1.4 var(--font-body); text-align: end; }

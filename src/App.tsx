@@ -215,6 +215,7 @@ export default function App() {
             <AnimatePresence>
               {dropdownOpen && (
                 <motion.div
+                  className="account-menu-dropdown"
                   initial={{ opacity: 0, y: 8, scale: 0.96 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 6, scale: 0.96 }}
@@ -223,27 +224,29 @@ export default function App() {
                     position: 'absolute',
                     top: 'calc(100% + 8px)',
                     right: 0,
-                    width: 'min(260px, calc(100vw - 24px))',
+                    width: 'min(300px, calc(100vw - 24px))',
                     background: 'linear-gradient(170deg, var(--card) 0%, var(--card2) 100%)',
                     border: '1px solid var(--line-gold)',
                     borderRadius: 16,
                     padding: 8,
                     boxShadow: '0 18px 44px rgba(0,0,0,0.7)',
                     zIndex: 60,
+                    maxHeight: 'calc(100dvh - 72px)',
+                    overflowY: 'auto',
                     backdropFilter: 'blur(16px)',
                   }}
                 >
                   <div style={{ padding: '8px 10px 10px', borderBottom: '1px solid var(--line)' }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--gold)' }}>
+                      <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--gold)' }}>
                         {profile.patronTier.badge} {profile.patronTier.name}
                       </span>
-                      <span style={{ fontSize: 10, color: isDevBypass ? 'var(--gold)' : 'var(--ok)', fontFamily: 'var(--mono)', fontWeight: 600 }}>
+                      <span style={{ fontSize: 11, color: isDevBypass ? 'var(--gold)' : 'var(--ok)', fontFamily: 'var(--mono)', fontWeight: 600 }}>
                         {isDevBypass ? 'DEV MODE' : 'Arc Blockchain'}
                       </span>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
-                      <span style={{ fontSize: 11, fontFamily: 'var(--mono)', color: 'var(--ink2)' }}>
+                      <span style={{ fontSize: 12, fontFamily: 'var(--mono)', color: 'var(--ink2)' }}>
                         {address ? formatAddress(address) : ''}
                       </span>
                       <button
@@ -257,7 +260,7 @@ export default function App() {
                         style={{
                           background: 'none', border: 0,
                           color: copied ? 'var(--ok)' : 'var(--mute)',
-                          cursor: 'pointer', fontSize: 11, fontWeight: 600,
+                          cursor: 'pointer', fontSize: 12, fontWeight: 600,
                         }}
                         title="Copy address"
                       >
@@ -273,13 +276,13 @@ export default function App() {
                         display: 'flex', alignItems: 'center', gap: 10,
                         width: '100%', padding: '9px 12px', borderRadius: 9,
                         background: 'transparent', border: 0, color: 'var(--ink)',
-                        fontSize: 12, cursor: 'pointer', textAlign: 'left',
+                        fontSize: 14, cursor: 'pointer', textAlign: 'left',
                       }}
                     >
-                      <span style={{ fontSize: 14 }}>🏛️</span>
+                      <span style={{ fontSize: 16 }}>🏛️</span>
                       <div style={{ flex: 1 }}>
                         <span style={{ display: 'block', fontWeight: 600 }}>Executive Profile Hub</span>
-                        <span style={{ display: 'block', fontSize: 10, color: 'var(--mute)' }}>Portfolio, receipts &amp; impact</span>
+                        <span style={{ display: 'block', fontSize: 12, color: 'var(--mute)' }}>Portfolio, receipts &amp; impact</span>
                       </div>
                     </button>
 
@@ -289,13 +292,13 @@ export default function App() {
                         display: 'flex', alignItems: 'center', gap: 10,
                         width: '100%', padding: '9px 12px', borderRadius: 9,
                         background: 'transparent', border: 0, color: 'var(--ink)',
-                        fontSize: 12, cursor: 'pointer', textAlign: 'left',
+                        fontSize: 14, cursor: 'pointer', textAlign: 'left',
                       }}
                     >
-                      <span style={{ fontSize: 14 }}>⭐</span>
+                      <span style={{ fontSize: 16 }}>⭐</span>
                       <div style={{ flex: 1 }}>
                         <span style={{ display: 'block', fontWeight: 600 }}>Starred Bills</span>
-                        <span style={{ display: 'block', fontSize: 10, color: 'var(--mute)' }}>
+                        <span style={{ display: 'block', fontSize: 12, color: 'var(--mute)' }}>
                           {profile.bookmarks.size} saved to pay later
                         </span>
                       </div>
@@ -313,7 +316,7 @@ export default function App() {
                           display: 'flex', alignItems: 'center', gap: 10,
                           width: '100%', padding: '9px 12px', borderRadius: 9,
                           background: 'transparent', border: 0, color: 'var(--ink)',
-                          fontSize: 12, cursor: 'pointer', textDecoration: 'none',
+                          fontSize: 14, cursor: 'pointer', textDecoration: 'none',
                         }}
                       >
                         <span style={{ fontSize: 14 }}>↗</span>
@@ -330,7 +333,7 @@ export default function App() {
                           display: 'flex', alignItems: 'center', gap: 10,
                           width: '100%', padding: '9px 12px', borderRadius: 9,
                           background: 'transparent', border: 0, color: 'var(--danger)',
-                          fontSize: 12, cursor: 'pointer', textAlign: 'left', fontWeight: 600,
+                          fontSize: 14, cursor: 'pointer', textAlign: 'left', fontWeight: 600,
                         }}
                       >
                         <span style={{ fontSize: 13 }}>✕</span>
@@ -682,8 +685,6 @@ export default function App() {
                 billsOpenCount={billsOpen}
                 activeChainId={activeChainId}
                 onSwitchChain={(id) => switchChain({ chainId: id })}
-                appearance={appearance}
-                onOpenProfile={() => setProfileOpen(true)}
               />
             </div>
           )}
@@ -760,8 +761,6 @@ export default function App() {
           billsOpenCount={billsOpen}
           activeChainId={activeChainId}
           onSwitchChain={(id) => switchChain({ chainId: id })}
-          appearance={appearance}
-          onOpenProfile={() => setProfileOpen(true)}
         />
         </div>
       )}

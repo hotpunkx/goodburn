@@ -1,7 +1,7 @@
 -- BillSwipe / GoodBurn Cloudflare D1 (SQLite) Schema
--- Apply locally:  npx wrangler d1 execute goodburn-db --local --file=server/schema.sql
--- Apply to a NEW remote database: npx wrangler d1 execute <database-name> --remote --file=server/schema.sql
--- Existing production databases need server/migrations/0002_request_contract.sql instead.
+-- Bootstrap a new D1 database with this current schema, then use
+-- `wrangler d1 migrations apply DB --remote` for future schema changes.
+-- Do not run this snapshot over an existing database; use the versioned migrations.
 
 CREATE TABLE IF NOT EXISTS requests (
   id TEXT PRIMARY KEY,
@@ -109,3 +109,15 @@ CREATE TABLE IF NOT EXISTS request_payment_events (
   write_id TEXT NOT NULL,
   PRIMARY KEY (chain_id, tx_hash, log_index)
 );
+
+-- The schema snapshot above already includes migrations 0002-0004. Record them so
+-- Wrangler only applies migrations added after this bootstrap.
+CREATE TABLE IF NOT EXISTS d1_migrations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT UNIQUE,
+  applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+INSERT OR IGNORE INTO d1_migrations (name) VALUES ('0002_request_contract.sql');
+INSERT OR IGNORE INTO d1_migrations (name) VALUES ('0003_request_payment_events.sql');
+INSERT OR IGNORE INTO d1_migrations (name) VALUES ('0004_request_tracking.sql');

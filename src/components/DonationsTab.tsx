@@ -7,6 +7,7 @@ import { txUrl, USDC_DECIMALS, BILLSWIPE_ABI, getBillSwipeAddress, ARC_TESTNET_I
 import { usePayBill, useDonorVault } from '../hooks/useBillActions'
 import { useEffectiveAccount } from '../hooks/useDevAccount'
 import { externalBillStage } from '../request-status'
+import './donations-tab.css'
 
 function TeamProofPill({ billId }: { billId: bigint }) {
   const { data: proof } = useReadContract({
@@ -320,10 +321,10 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
   }), [items])
 
   return (
-    <div style={{ maxWidth: 480, margin: '0 auto', width: '100%', paddingBottom: selectedBills.length > 0 ? 86 : 24 }}>
+    <div className="donations-ledger" style={{ maxWidth: 480, margin: '0 auto', width: '100%', paddingBottom: selectedBills.length > 0 ? 86 : 24 }}>
       {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14, gap: 8 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+      <div className="donations-ledger__header" style={{ marginBottom: 14 }}>
+        <div className="donations-ledger__heading" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           {onBackHome && (
             <button
               type="button"
@@ -333,14 +334,14 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 4,
-                background: '#ffffff',
+                background: 'var(--surface)',
                 border: '1px solid var(--border-strong)',
                 boxShadow: 'var(--shadow-sm)',
                 borderRadius: 6,
                 padding: '6px 10px',
                 fontSize: 12,
                 fontWeight: 700,
-                color: '#181715',
+                color: 'var(--text-primary)',
                 cursor: 'pointer',
                 flexShrink: 0,
               }}
@@ -349,14 +350,15 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
               <span>Home</span>
             </button>
           )}
-          <div>
-            <h2 style={{ font: '700 var(--text-h1)/1.15 var(--font-body)', color: 'var(--ink)' }}>Donations Ledger</h2>
-            <p style={{ fontSize: 12, color: 'var(--mute)', marginTop: 2 }}>
+          <div className="donations-ledger__title-group">
+            <h2 className="donations-ledger__title" style={{ font: '700 var(--text-h1)/1.15 var(--font-body)', color: 'var(--ink)' }}>Donations Ledger</h2>
+            <p className="donations-ledger__subtitle" style={{ fontSize: 12, color: 'var(--mute)', marginTop: 2 }}>
               Batch-pay starred bills or track receipts
             </p>
           </div>
         </div>
         <button
+          className="donations-ledger__manual-button"
           type="button"
           onClick={() => setShowAddManual(v => !v)}
           style={{
@@ -364,7 +366,7 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
             alignItems: 'center',
             gap: 5,
             background: 'var(--primary)',
-            color: '#181715',
+            color: 'var(--on-primary)',
             border: '1px solid var(--border-strong)',
             boxShadow: 'var(--shadow-sm)',
             borderRadius: 6,
@@ -380,21 +382,21 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
       </div>
 
       {/* GoodBurn Donor Vault Card */}
-      <div style={{
+      <div className="donations-ledger__vault" style={{
         background: 'var(--accent-subtle)',
         border: '1px solid var(--border-strong)',
         borderRadius: 12,
         padding: '12px 14px',
         marginBottom: 14,
         boxShadow: 'var(--shadow-sm)',
-        color: '#181715',
+        color: 'var(--text-primary)',
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+        <div className="donations-ledger__vault-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Vault size={18} strokeWidth={2.2} />
             <div>
-              <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>GoodBurn Vault</div>
-              <div style={{ font: '700 var(--text-amount)/1.15 var(--font-body)', fontVariantNumeric: 'tabular-nums' }}>
+              <div className="donations-ledger__vault-label" style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>GoodBurn Vault</div>
+              <div className="donations-ledger__vault-amount" style={{ font: '700 var(--text-amount)/1.15 var(--font-body)', fontVariantNumeric: 'tabular-nums' }}>
                 ${vaultUSD.toLocaleString('en-US', { maximumFractionDigits: 2 })} USDC
               </div>
             </div>
@@ -403,7 +405,7 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
             type="button"
             onClick={() => setVaultOpen(v => !v)}
             style={{
-              background: '#ffffff',
+              background: 'var(--surface)',
               border: '1px solid var(--border-strong)',
               borderRadius: 6,
               padding: '6px 12px',
@@ -583,7 +585,7 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
       )}
 
       {/* Filter Pills */}
-      <div className="scrollbar-none" style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 10, marginBottom: 4 }}>
+      <div className="donations-ledger__filters scrollbar-none" role="tablist" aria-label="Filter donations" style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 10, marginBottom: 4 }}>
         {[
           { id: 'all' as FilterTab,              label: `All (${counts.all})` },
           { id: 'pay_later' as FilterTab,        label: `Starred / Pay Later (${counts.pay_later})` },
@@ -597,17 +599,17 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
             <button
               key={t.id}
               type="button"
+              role="tab"
+              aria-selected={active}
               onClick={() => setFilter(t.id)}
               style={{
                 padding: '7px 13px',
                 borderRadius: 6,
                 border: '1px solid var(--border-strong)',
                 background: active ? 'var(--primary)' : 'var(--card)',
-                color: active ? '#181715' : 'var(--ink)',
+                color: active ? 'var(--on-primary)' : 'var(--ink)',
                 fontSize: 12,
                 fontWeight: 700,
-                whiteSpace: 'nowrap',
-                flexShrink: 0,
                 cursor: 'pointer',
                 boxShadow: active ? 'var(--shadow-sm)' : 'none',
               }}
@@ -671,7 +673,7 @@ export function DonationsTab({ bills, activity, onOpenPay, onOpenVerified, onBat
 
       {/* Donation List */}
       {filtered.length === 0 ? (
-        <div style={{
+        <div className="donations-ledger__empty" style={{
           background: 'var(--card)',
           border: '1px solid var(--border-strong)',
           borderRadius: 12,

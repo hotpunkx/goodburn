@@ -204,6 +204,15 @@ textarea::placeholder {
   font-weight: 600;
 }
 
+.account-menu-dropdown .appearance-setting {
+  font-size: 13px;
+}
+
+.account-menu-dropdown .appearance-setting select {
+  min-height: 48px;
+  font-size: 16px;
+}
+
 .goodburn-brand { display: inline-flex; align-items: center; flex: none; }
 .goodburn-brand-lockup { display: block; width: 160px; }
 .goodburn-brand-mark { display: none; width: 28px; }

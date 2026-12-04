@@ -17,6 +17,7 @@ export type LandPalette = "dawn" | "alpine" | "dusk" | "mist"
 
 export type Slide = {
   image?: string
+  noImage?: boolean
   title?: string
   caption?: string
   alt?: string
@@ -235,13 +236,13 @@ const DEFAULT_SLIDES: Slide[] = [
 
 // Every slide as an image URL; slides without one are painted after mount.
 function useSlideImages(slides: Slide[]): string[] {
-  const key = slides.map((s) => s.image || (s.palette || "dawn") + ":" + (s.seed ?? 1)).join("|")
+  const key = slides.map((s) => s.image || (s.noImage ? "no-image" : (s.palette || "dawn") + ":" + (s.seed ?? 1))).join("|")
   const [painted, setPainted] = React.useState(() => slides.map(() => ""))
   React.useEffect(() => {
-    setPainted(slides.map((s, i) => (s.image ? "" : paintLandscape(s.seed ?? i + 1, s.palette || "dawn"))))
+    setPainted(slides.map((s, i) => (s.image || s.noImage ? "" : paintLandscape(s.seed ?? i + 1, s.palette || "dawn"))))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
-  return slides.map((s, i) => s.image || painted[i] || "")
+  return slides.map((s, i) => s.image || (s.noImage ? "" : painted[i] || ""))
 }
 
 const CD_CSS = [
@@ -255,6 +256,10 @@ const CD_CSS = [
   ".cd-card[data-snap='1']{transition:none}",
   ".cd-card img{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover;display:block;pointer-events:none;user-select:none}",
   ".cd-overlay{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:12px 16px 38px;background:linear-gradient(180deg,rgba(0,0,0,0.38) 0%,rgba(0,0,0,0) 20%,rgba(0,0,0,0.18) 54%,rgba(8,9,12,0.92) 92%);pointer-events:none;box-sizing:border-box}",
+  ".cd-card[data-image-mode='none']{background:var(--surface);border-color:var(--border)}",
+  ".cd-overlay--text-led{padding:24px;background:var(--surface);color:var(--text-primary)}",
+  ".cd-overlay--text-led .cd-text-led-content{flex:1;justify-content:center}",
+  ".cd-text-led-pitch{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;margin:12px 0 2px;color:var(--text-secondary);font:400 14px/1.55 var(--font-body);overflow-wrap:anywhere}",
   ".cd-interactive{pointer-events:auto}",
   ".cd-meta{display:flex;align-items:center;gap:clamp(16px,3vw,32px);width:min(var(--cd-w),100%);max-width:560px}",
   ".cd-cap{flex:1;min-width:0;overflow:hidden;padding-bottom:.2em}",
@@ -443,6 +448,7 @@ export default function CardDeckCarousel({
             <div
               key={i}
               className="cd-card"
+              data-image-mode={sl.noImage ? "none" : "image"}
               data-top={isTop ? "1" : "0"}
               data-drag={o?.mode === "drag" ? "1" : "0"}
               data-fly={o?.mode === "fly" ? "1" : "0"}

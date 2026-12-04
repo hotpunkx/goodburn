@@ -1,142 +1,146 @@
 .welcome-cover {
   position: relative;
   isolation: isolate;
-  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
   overflow: hidden;
+  padding: 0 clamp(20px, 4.4vw, 72px);
   background: var(--background);
   color: var(--text-primary);
-  --welcome-gutter: clamp(28px, 4.35vw, 80px);
+}
+
+.welcome-cover-artwork {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
 }
 
 .welcome-cover-art {
   position: absolute;
   inset: 0;
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: right center;
-  filter: sepia(.28) contrast(.91);
+  filter: sepia(.14);
   mix-blend-mode: multiply;
-  pointer-events: none;
-  z-index: -2;
 }
+
+.welcome-cover-art--dark { display: none; }
+:root[data-theme='dark'] .welcome-cover-art--light { display: none; }
+:root[data-theme='dark'] .welcome-cover-art--dark { display: block; filter: none; mix-blend-mode: normal; }
 
 .welcome-cover::before {
   content: '';
   position: absolute;
-  inset: 0;
   z-index: -1;
-  background: linear-gradient(90deg, var(--background) 0%, var(--background) 30%, transparent 66%);
+  inset: 0;
+  background: linear-gradient(90deg, var(--background) 0%, color-mix(in srgb, var(--background) 94%, transparent) 31%, color-mix(in srgb, var(--background) 50%, transparent) 56%, transparent 82%);
   pointer-events: none;
 }
 
-:root[data-theme='dark'] .welcome-cover-art {
-  mix-blend-mode: normal;
-  filter: grayscale(.6) sepia(.35) brightness(.43);
+:root[data-theme='dark'] .welcome-cover::before {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--background) 96%, transparent) 0%, color-mix(in srgb, var(--background) 76%, transparent) 34%, color-mix(in srgb, var(--background) 32%, transparent) 60%, transparent 88%);
 }
 
 .welcome-cover-header {
-  margin-inline: max(20px, 3vw);
-  padding: 20px clamp(12px, 1.35vw, 26px);
-  min-height: clamp(72px, 6.1vw, 106px);
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 14px;
-  border-bottom: 1px solid var(--border);
+  justify-content: space-between;
+  gap: 16px;
+  min-height: clamp(68px, 7.5vw, 90px);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
 }
 
+.welcome-cover-header .goodburn-brand-lockup { width: clamp(132px, 15vw, 178px); }
+
 .welcome-cover-content {
-  padding: clamp(42px, 5.3vw, 100px) var(--welcome-gutter) clamp(38px, 4.3vw, 80px);
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  width: min(100%, 1380px);
+  margin: 0 auto;
+  padding: clamp(38px, 7vh, 76px) 0 clamp(28px, 4vh, 42px);
 }
+
+.welcome-cover-copy { max-width: min(57%, 700px); }
+
 .welcome-cover h1 {
+  margin: 0;
   font: 400 clamp(54px, 6.95vw, 126px)/.94 var(--font-display);
   letter-spacing: -.035em;
+  text-wrap: balance;
 }
-.welcome-cover h1 em {
-  display: block;
-  margin-top: .07em;
-  color: var(--primary);
-}
-.welcome-cover h1 .welcome-second-line { color: var(--text-primary); }
-.welcome-cover h1 .welcome-accent { color: var(--primary); }
-.welcome-cover-content > p {
-  max-width: 41ch;
-  margin-top: clamp(22px, 2.5vw, 44px);
+
+.welcome-cover h1 > span { display: block; }
+.welcome-cover h1 em { color: var(--primary); font-style: italic; }
+
+.welcome-cover-content > .welcome-cover-copy > p {
+  max-width: 46ch;
+  margin: clamp(16px, 2vw, 24px) 0 0;
+  color: var(--text-primary);
   font: 400 clamp(16px, 1.7vw, 29px)/1.35 var(--font-body);
 }
 
 .welcome-cover-footer { display: contents; }
 
 .welcome-join {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: space-between;
-  width: min(44vw, 760px);
-  min-height: clamp(64px, 7vw, 112px);
-  margin-top: clamp(30px, 3.4vw, 62px);
-  padding: 12px clamp(20px, 2.5vw, 44px);
+  gap: 12px;
+  width: min(380px, 100%);
+  min-height: 56px;
+  margin-top: clamp(26px, 3vw, 38px);
+  padding: 12px 16px 12px 20px;
   border: 1px solid color-mix(in srgb, var(--primary) 72%, var(--border));
-  border-radius: clamp(16px, 1.5vw, 26px);
+  border-radius: 13px;
   background: var(--primary);
   color: var(--on-primary);
-  box-shadow: 0 13px 23px color-mix(in srgb, var(--primary) 23%, transparent);
-  font: 600 clamp(20px, 2.35vw, 40px)/1.05 var(--font-display);
-  text-align: start;
-  transition: transform var(--transition-fast), box-shadow var(--transition-normal);
+  box-shadow: 0 9px 22px color-mix(in srgb, var(--primary) 25%, transparent);
+  font: 600 clamp(18px, 1.55vw, 23px)/1.1 var(--font-display);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform var(--transition-fast), box-shadow var(--transition-normal), background var(--transition-fast);
 }
-.welcome-join:hover { transform: translateY(-3px); box-shadow: 0 16px 28px color-mix(in srgb, var(--primary) 30%, transparent); }
-.welcome-join:active { transform: translateY(1px); }
-.welcome-join svg { width: 1.1em; height: 1.1em; flex: none; }
+
+.welcome-join:hover { transform: translateY(-2px); box-shadow: 0 12px 26px color-mix(in srgb, var(--primary) 36%, transparent); }
+.welcome-join:active { transform: translateY(0); }
+.welcome-join > span { flex: 1 1 auto; min-width: 0; }
+.welcome-join svg { width: 19px; height: 19px; flex: none; }
 .welcome-join:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 4px; }
+
 .welcome-benefits {
   display: flex;
   flex-wrap: wrap;
-  gap: clamp(7px, 1vw, 18px);
-  margin-top: clamp(25px, 3.9vw, 68px);
-  list-style: none;
-  padding: 0;
-}
-.welcome-benefits li {
-  display: flex;
-  align-items: center;
   gap: 9px;
-  min-height: 37px;
-  padding: 8px clamp(11px, 1vw, 18px);
-  border-radius: var(--radius-full);
-  background: color-mix(in srgb, var(--accent) 27%, var(--background));
-  font: 600 clamp(11px, .98vw, 17px)/1.25 var(--font-body);
-}
-.welcome-benefits svg { width: 1.55em; height: 1.55em; }
-
-@media (max-width: 760px) {
-  .welcome-cover { --welcome-gutter: 5.2vw; --welcome-art-offset: clamp(48px, 14vw, 84px); display: flex; flex-direction: column; }
-  .welcome-cover-header { margin: 0; padding: max(12px, env(safe-area-inset-top, 0px)) var(--welcome-gutter) 10px; min-height: 14vw; border: 0; gap: 8px; }
-  .welcome-cover-art { inset: calc(-55vw + var(--welcome-art-offset)) 0 auto; height: 178vw; object-fit: cover; object-position: center bottom; }
-  .welcome-cover::before {
-    height: calc(123vw + var(--welcome-art-offset));
-    background: linear-gradient(to bottom, var(--background) 5%, transparent 42%, transparent 79%, var(--background) 100%);
-  }
-  .welcome-cover-content {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    padding-top: 4vw;
-    padding-bottom: max(4vw, env(safe-area-inset-bottom, 0px));
-  }
-  .welcome-cover-footer { display: block; margin-top: auto; padding-top: 46vw; }
-  .welcome-cover h1 { font-size: clamp(34px, 11.2vw, 83px); }
-  .welcome-cover-content > p { margin-top: 4.5vw; max-width: 34ch; font-size: clamp(13px, 3.15vw, 24px); }
-  .welcome-desktop-break { display: none; }
-  .welcome-join { width: 100%; min-height: max(64px, 17.6vw); margin-top: 0; padding: 12px 7vw; border-radius: 4vw; font-size: clamp(20px, 5.2vw, 36px); }
-  .welcome-benefits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5vw 2.5vw; margin-top: 5vw; }
-  .welcome-benefits li { justify-content: center; gap: 6px; min-height: max(32px, 7.3vw); padding: 5px; font-size: clamp(10px, 2.85vw, 20px); }
+  margin: auto 0 0;
+  padding: clamp(34px, 6vh, 64px) 0 0;
+  list-style: none;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .welcome-join { transition: none; }
-  .welcome-join:hover, .welcome-join:active { transform: none; }
+.welcome-benefits li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 7px 12px;
+  border: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 58%, transparent);
+  color: var(--text-primary);
+  font: 600 12px/1.2 var(--font-body);
+  white-space: nowrap;
+  backdrop-filter: blur(10px);
 }
+
+.welcome-benefits svg { width: 16px; height: 16px; color: var(--primary); }
 
 .welcome-theme-toggle {
   display: inline-grid;
@@ -149,4 +153,59 @@
   background: var(--surface);
   color: var(--primary);
 }
+
 .welcome-theme-toggle:hover { background: var(--accent-subtle); }
+
+@media (min-width: 1200px) {
+  .welcome-cover { padding-inline: max(5vw, calc((100vw - 1450px) / 2)); }
+  .welcome-cover-content { padding-block: clamp(44px, 8vh, 88px) 38px; }
+  .welcome-benefits { gap: 12px; }
+  .welcome-benefits li { min-height: 40px; padding-inline: 15px; font-size: 13px; }
+}
+
+@media (max-width: 760px) {
+  .welcome-cover {
+    min-height: 100svh;
+    min-height: 100dvh;
+    padding: 0 max(20px, 5.2vw) max(20px, env(safe-area-inset-bottom, 0px));
+  }
+
+  .welcome-cover-header { min-height: 68px; }
+  .welcome-cover-header .goodburn-brand-lockup { width: clamp(126px, 39vw, 158px); }
+  .welcome-cover-art {
+    inset: 0 -4vw 0 auto;
+    width: auto;
+    max-width: none;
+    height: 100%;
+    object-fit: contain;
+    object-position: right center;
+  }
+  .welcome-cover::before {
+    background: linear-gradient(180deg, var(--background) 0%, color-mix(in srgb, var(--background) 94%, transparent) 37%, color-mix(in srgb, var(--background) 74%, transparent) 49%, color-mix(in srgb, var(--background) 18%, transparent) 72%, transparent 100%);
+  }
+  :root[data-theme='dark'] .welcome-cover::before {
+    background: linear-gradient(180deg, var(--background) 0%, color-mix(in srgb, var(--background) 93%, transparent) 39%, color-mix(in srgb, var(--background) 72%, transparent) 51%, color-mix(in srgb, var(--background) 18%, transparent) 73%, transparent 100%);
+  }
+  .welcome-cover-content { justify-content: flex-start; padding: clamp(34px, 8vh, 68px) 0 0; }
+  .welcome-cover-copy { max-width: 100%; }
+  .welcome-cover h1 { max-width: 12ch; font-size: clamp(34px, 11.2vw, 83px); line-height: .94; letter-spacing: -.035em; }
+  .welcome-cover-content > .welcome-cover-copy > p { max-width: 34ch; margin-top: 4.5vw; font-size: clamp(13px, 3.15vw, 24px); line-height: 1.35; }
+  .welcome-desktop-break { display: none; }
+  .welcome-join { width: min(100%, 400px); min-height: max(64px, 17.6vw); margin-top: clamp(28px, 4vh, 38px); padding: 12px clamp(14px, 4vw, 20px); border-radius: 4vw; font-size: clamp(17px, 4.4vw, 21px); }
+  .welcome-benefits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-top: clamp(18px, 3vh, 28px); }
+  .welcome-benefits li { justify-content: flex-start; min-width: 0; min-height: 37px; gap: 7px; padding: 7px 9px; font-size: clamp(10px, 2.9vw, 12px); }
+  .welcome-benefits svg { flex: none; width: 15px; height: 15px; }
+}
+
+@media (max-width: 380px) {
+  .welcome-cover { padding-inline: 16px; }
+  .welcome-cover h1 { font-size: clamp(34px, 11.2vw, 40px); }
+  .welcome-cover-art { inset: 0 -4vw 0 auto; width: auto; max-width: none; height: 100%; object-position: right center; }
+  .welcome-benefits { gap: 6px; }
+  .welcome-benefits li { padding-inline: 7px; font-size: 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome-join { transition: none; }
+  .welcome-join:hover, .welcome-join:active { transform: none; }
+}

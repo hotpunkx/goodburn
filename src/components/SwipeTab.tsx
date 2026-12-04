@@ -34,17 +34,6 @@ import type { ActivityItem, Bill, Category, Tab } from '../types'
 import { CATEGORIES } from '../types'
 import { isDonorEligible } from '../donorEligibility'
 
-const CATEGORY_IMAGES: Record<string, string> = {
-  Medical:   'https://images.unsplash.com/photo-1584515979956-d9f6e5d09982?q=80&w=1200&auto=format&fit=crop',
-  Rent:      'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?q=80&w=1200&auto=format&fit=crop',
-  Education: 'https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?q=80&w=1200&auto=format&fit=crop',
-  Utilities: 'https://images.unsplash.com/photo-1473341304170-971dccb5ac1e?q=80&w=1200&auto=format&fit=crop',
-  Groceries: 'https://images.unsplash.com/photo-1542838132-92c53300491e?q=80&w=1200&auto=format&fit=crop',
-  Emergency: 'https://images.unsplash.com/photo-1548767797-d8c844163c4c?q=80&w=1200&auto=format&fit=crop',
-  Startup:   'https://images.unsplash.com/photo-1559136555-9303baea8ebd?q=80&w=1200&auto=format&fit=crop',
-  Other:     'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?q=80&w=1200&auto=format&fit=crop',
-}
-
 interface SwipeTabProps {
   bills:            Bill[]
   loading:          boolean
@@ -199,7 +188,8 @@ export function SwipeTab({
     const category = b.category?.trim() || undefined
     const palettes: ('dawn' | 'alpine' | 'dusk' | 'mist')[] = ['dawn', 'alpine', 'dusk', 'mist']
     return {
-      image: b.imageUrl || CATEGORY_IMAGES[category ?? ''],
+      image: b.imageUrl || undefined,
+      noImage: !b.imageUrl,
       title: b.title?.trim() || (category ? `${category} bill` : `Bill #${b.id}`),
       caption: b.pitch?.trim() || 'This bill is open for funding on Arc.',
       palette: palettes[i % palettes.length],
@@ -249,15 +239,15 @@ export function SwipeTab({
     const hoursLeft = deadlineSec > 0 ? Math.ceil((deadlineSec - Date.now() / 1000) / 3600) : 999
     const isEndingSoon = hoursLeft > 0 && hoursLeft <= 48
 
-    const matchPills = [
-      sl.category || 'Invoice',
-      sl.caption ? 'Has Pitch' : 'On-Chain',
-      `$${(sl.amountUSD ?? 0).toLocaleString()} USDC`,
-      sl.deadlineText || 'Open',
-    ]
+    const money = (value: number) => `$${value.toLocaleString('en-US', { maximumFractionDigits: 2 })}`
+    const goal = sl.amountUSD ?? 0
+    const raised = sl.fundedUSD ?? 0
+    const matchPills = sl.noImage
+      ? [sl.category || 'Request', sl.rawBill?.payoutMode === 'external' ? 'External bill' : 'Direct wallet', sl.deadlineText || 'Open']
+      : [sl.category || 'Invoice', sl.caption ? 'Has Pitch' : 'On-Chain', `$${goal.toLocaleString()} USDC`, sl.deadlineText || 'Open']
 
   return (
-      <div className="cd-overlay">
+      <div className={`cd-overlay${sl.noImage ? ' cd-overlay--text-led' : ''}`}>
         {/* Top Segmented Dash Progress Bar + Ending Soon Ribbon */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%' }}>
           <div style={{ display: 'flex', gap: 4, width: '100%', paddingTop: 2 }}>
@@ -269,8 +259,8 @@ export function SwipeTab({
                   height: 3,
                   borderRadius: 99,
                   background: dashIdx === (index % Math.min(billSlides.length, 8))
-                    ? '#ffffff'
-                    : 'rgba(255, 255, 255, 0.32)',
+                    ? (sl.noImage ? 'var(--primary)' : '#ffffff')
+                    : (sl.noImage ? 'var(--border)' : 'rgba(255, 255, 255, 0.32)'),
                 }}
               />
             ))}
@@ -301,6 +291,7 @@ export function SwipeTab({
 
         {/* Bottom Content Area (Tap-Zone opens Full Bill Detail View) */}
         <div
+          className={sl.noImage ? 'cd-text-led-content' : undefined}
           onClick={() => setExpandedDetail(true)}
           role="button"
           tabIndex={0}
@@ -308,37 +299,42 @@ export function SwipeTab({
           style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%', cursor: 'pointer', pointerEvents: 'auto' }}
         >
           {/* Row 1: Title + Amount + Up-Arrow Expand Button */}
-          <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 10 }}>
+          <div style={{ display: 'flex', flexDirection: sl.noImage ? 'column' : 'row', alignItems: sl.noImage ? 'stretch' : 'flex-end', justifyContent: 'space-between', gap: sl.noImage ? 12 : 10 }}>
             <div style={{ minWidth: 0, flex: 1 }}>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+              <div style={{ display: 'flex', flexDirection: sl.noImage ? 'column' : 'row', alignItems: sl.noImage ? 'flex-start' : 'baseline', gap: sl.noImage ? 12 : 8 }}>
                 <h3 style={{
-                  font: '700 clamp(22px, 5vw, 26px)/1.12 var(--sans)',
-                  color: '#ffffff',
+                  font: sl.noImage ? '500 clamp(30px, 6vw, 38px)/1.06 var(--font-display)' : '700 clamp(22px, 5vw, 26px)/1.12 var(--sans)',
+                  color: sl.noImage ? 'var(--text-primary)' : '#ffffff',
                   margin: 0,
-                  whiteSpace: 'nowrap',
+                  whiteSpace: sl.noImage ? 'normal' : 'nowrap',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
-                  textShadow: '0 2px 12px rgba(0,0,0,0.75)',
+                  textShadow: sl.noImage ? 'none' : '0 2px 12px rgba(0,0,0,0.75)',
+                  display: sl.noImage ? '-webkit-box' : 'block',
+                  WebkitBoxOrient: sl.noImage ? 'vertical' : undefined,
+                  WebkitLineClamp: sl.noImage ? 3 : undefined,
                 }}>
                   {sl.title}
                 </h3>
                 <span style={{
-                  font: '600 clamp(18px, 4vw, 22px)/1 var(--sans)',
+                  font: sl.noImage ? '700 16px/1.4 var(--font-body)' : '600 clamp(18px, 4vw, 22px)/1 var(--sans)',
                   fontVariantNumeric: 'tabular-nums',
-                  color: 'rgba(255,255,255,0.92)',
+                  color: sl.noImage ? 'var(--text-secondary)' : 'rgba(255,255,255,0.92)',
                   flexShrink: 0,
                 }}>
-                  ${(sl.amountUSD ?? 0).toLocaleString('en-US', { maximumFractionDigits: 0 })}
+                  {sl.noImage ? `${money(raised)} of ${money(goal)} raised` : `${money(goal)} USDC`}
                 </span>
               </div>
+
+              {sl.noImage && sl.caption && <p className="cd-text-led-pitch">{sl.caption}</p>}
 
               {/* Partial Funding Progress Bar Inside Card */}
               <div style={{ marginTop: 6 }}>
                 <div style={{
                   height: 6,
                   width: '100%',
-                  background: 'rgba(247, 245, 238, 0.28)',
-                  border: '1px solid var(--border-strong)',
+                  background: sl.noImage ? 'var(--surface-muted)' : 'rgba(247, 245, 238, 0.28)',
+                  border: sl.noImage ? '0' : '1px solid var(--border-strong)',
                   borderRadius: 99,
                   overflow: 'hidden',
                 }}>
@@ -351,11 +347,11 @@ export function SwipeTab({
                 </div>
                 <div style={{
                   display: 'flex', alignItems: 'center', gap: 6, marginTop: 4,
-                  fontSize: 11.5, fontWeight: 600, color: 'rgba(255,255,255,0.9)',
+                  fontSize: 11.5, fontWeight: 600, color: sl.noImage ? 'var(--text-secondary)' : 'rgba(255,255,255,0.9)',
                   fontVariantNumeric: 'tabular-nums',
                 }}>
                   <SlidersHorizontal size={11} />
-                  <span>Bill #{sl.billId} · {fundedPct}% funded · Arc Blockchain</span>
+                <span>{sl.noImage ? `${fundedPct}% funded` : `Bill #${sl.billId} · ${fundedPct}% funded · Arc Blockchain`}</span>
                 </div>
               </div>
             </div>
@@ -368,10 +364,10 @@ export function SwipeTab({
                 width: 34,
                 height: 34,
                 borderRadius: '50%',
-                background: 'rgba(20, 22, 28, 0.72)',
+                background: sl.noImage ? 'var(--surface-raised)' : 'rgba(20, 22, 28, 0.72)',
                 backdropFilter: 'blur(10px)',
-                border: '1px solid rgba(255,255,255,0.22)',
-                color: '#ffffff',
+                border: sl.noImage ? '1px solid var(--border)' : '1px solid rgba(255,255,255,0.22)',
+                color: sl.noImage ? 'var(--text-primary)' : '#ffffff',
                 display: 'grid',
                 placeItems: 'center',
                 cursor: 'pointer',
@@ -394,7 +390,7 @@ export function SwipeTab({
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: 5,
-                  background: 'var(--background)',
+                  background: sl.noImage ? 'var(--surface-raised)' : 'var(--background)',
                   border: '1px solid var(--border-strong)',
                   borderRadius: 99,
                   padding: '3px 10px',
@@ -523,6 +519,7 @@ export function SwipeTab({
 
   // ── Expanded Full Bill Detail View ───────────────────────────────────────
   if (expandedDetail && currentSlide && currentCarouselBill) {
+    const hasPhoto = Boolean(currentSlide.image)
     const fundedPct = currentSlide.amountUSD && currentSlide.amountUSD > 0
       ? Math.min(100, Math.round(((currentSlide.fundedUSD ?? 0) / currentSlide.amountUSD) * 100))
       : 0
@@ -537,7 +534,7 @@ export function SwipeTab({
           overflow: 'hidden',
           border: '1px solid var(--line2)',
           boxShadow: 'var(--shadow-lg)',
-          background: 'var(--card)',
+          background: hasPhoto ? 'var(--card)' : 'var(--surface)',
         }}>
           {currentSlide.image && (
             <img
@@ -548,32 +545,51 @@ export function SwipeTab({
           )}
           <div style={{
             position: 'absolute', inset: 0, padding: 18,
-            display: 'flex', flexDirection: 'column', justifyContent: 'flex-end',
-            background: 'linear-gradient(180deg, rgba(12,13,18,0.12) 0%, rgba(12,13,18,0.2) 55%, rgba(10,11,15,0.88) 95%)',
+            display: 'flex', flexDirection: 'column', justifyContent: hasPhoto ? 'flex-end' : 'center',
+            background: hasPhoto ? 'linear-gradient(180deg, rgba(12,13,18,0.12) 0%, rgba(12,13,18,0.2) 55%, rgba(10,11,15,0.88) 95%)' : 'transparent',
           }}>
-            <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ font: '700 32px/1 var(--sans)', fontVariantNumeric: 'tabular-nums', color: '#ffffff' }}>
-                    ${(currentSlide.amountUSD ?? 0).toLocaleString('en-US', { maximumFractionDigits: 6 })}
-                  </span>
-                  {currentCarouselBill.verificationStatus === 'verified' && <BadgeCheck size={19} color="var(--success)" aria-label="Verified" />}
-                </div>
-                <p style={{ font: '600 16px/1.3 var(--sans)', color: '#f8fafc', marginTop: 4 }}>{currentSlide.title}</p>
-              </div>
+            {!hasPhoto && (
               <button
                 type="button"
                 onClick={() => setExpandedDetail(false)}
-                style={{
-                  width: 36, height: 36, borderRadius: '50%',
-                  background: 'rgba(18,19,24,0.68)', border: '1px solid rgba(255,255,255,0.2)',
-                  color: '#fff', display: 'grid', placeItems: 'center', cursor: 'pointer',
-                }}
+                style={{ position: 'absolute', top: 16, right: 16, width: 36, height: 36, borderRadius: '50%', background: 'var(--surface-raised)', border: '1px solid var(--border)', color: 'var(--text-primary)', display: 'grid', placeItems: 'center', cursor: 'pointer' }}
                 aria-label="Collapse bill details"
               >
                 <ChevronDown size={18} />
               </button>
-            </div>
+            )}
+            {hasPhoto ? (
+              <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span style={{ font: '700 32px/1 var(--sans)', fontVariantNumeric: 'tabular-nums', color: '#ffffff' }}>
+                      ${(currentSlide.amountUSD ?? 0).toLocaleString('en-US', { maximumFractionDigits: 6 })}
+                    </span>
+                    {currentCarouselBill.verificationStatus === 'verified' && <BadgeCheck size={19} color="var(--success)" aria-label="Verified" />}
+                  </div>
+                  <p style={{ font: '600 16px/1.3 var(--sans)', color: '#f8fafc', marginTop: 4 }}>{currentSlide.title}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setExpandedDetail(false)}
+                  style={{ width: 36, height: 36, borderRadius: '50%', background: 'rgba(18,19,24,0.68)', border: '1px solid rgba(255,255,255,0.2)', color: '#fff', display: 'grid', placeItems: 'center', cursor: 'pointer' }}
+                  aria-label="Collapse bill details"
+                >
+                  <ChevronDown size={18} />
+                </button>
+              </div>
+            ) : (
+              <div style={{ display: 'grid', gap: 14, paddingTop: 28 }}>
+                <span style={{ color: 'var(--primary)', font: '700 12px/1.4 var(--font-body)' }}>{currentSlide.category || 'Request'}</span>
+                <h2 style={{ color: 'var(--text-primary)', font: '500 clamp(34px, 9vw, 44px)/1.04 var(--font-display)', letterSpacing: '-.025em', overflowWrap: 'anywhere' }}>{currentSlide.title}</h2>
+                {currentSlide.caption && <p style={{ color: 'var(--text-secondary)', font: '400 14px/1.55 var(--font-body)' }}>{currentSlide.caption}</p>}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text-primary)' }}>
+                  <span style={{ font: '700 22px/1.2 var(--font-body)', fontVariantNumeric: 'tabular-nums' }}>${(currentSlide.fundedUSD ?? 0).toLocaleString('en-US', { maximumFractionDigits: 2 })}</span>
+                  <span style={{ color: 'var(--text-secondary)', font: '500 13px/1.4 var(--font-body)' }}>of ${(currentSlide.amountUSD ?? 0).toLocaleString('en-US', { maximumFractionDigits: 2 })} raised</span>
+                  {currentCarouselBill.verificationStatus === 'verified' && <BadgeCheck size={17} color="var(--success)" aria-label="Verified" />}
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
@@ -904,13 +920,12 @@ export function SwipeTab({
                     gap: 12,
                   }}
                 >
-                  <div style={{ width: 68, height: 68, borderRadius: 16, background: 'var(--background)', border: '1px solid var(--border-strong)', boxShadow: 'var(--shadow-sm)', overflow: 'hidden' }}>
-                    <img
-                      src="/richman-avatar.jpg"
-                      alt="Billionaire Patron"
-                      style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 20%', display: 'block' }}
-                    />
-                  </div>
+                  <img
+                    src="/goodburn/welcome/goodburn-wayfinder.webp"
+                    alt=""
+                    aria-hidden="true"
+                    style={{ display: 'block', width: 'min(100%, 280px)', maxHeight: 170, objectFit: 'contain', borderRadius: 14, boxShadow: 'var(--shadow-sm)' }}
+                  />
                   <h3 style={{ font: '600 var(--text-h3)/1.3 var(--font-body)', color: 'var(--ink)' }}>
                     {emptyState.title}
                   </h3>
@@ -1224,7 +1239,6 @@ export function SwipeTab({
       <div className={isMobileFrame ? 'block' : 'lg:hidden'}>
       <div className="mobile-discover">
       <header className="mobile-discover-intro">
-        <p>Make an impact</p>
         <h1 className="heading-1">Find your next good deed.</h1>
         <span>Discover causes worth giving to.</span>
       </header>
@@ -1383,19 +1397,12 @@ export function SwipeTab({
           border: '1px solid var(--line2)', borderRadius: 24, padding: '32px 24px',
           boxShadow: 'var(--shadow-lg)',
         }}>
-          <div style={{
-            width: 68, height: 68, borderRadius: 16,
-            background: 'var(--background)',
-            border: '1px solid var(--border-strong)',
-            boxShadow: 'var(--shadow-sm)',
-            overflow: 'hidden',
-          }}>
-            <img
-              src="/richman-avatar.jpg"
-              alt="Billionaire Patron"
-              style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 20%', display: 'block' }}
-            />
-          </div>
+          <img
+            src="/goodburn/welcome/goodburn-wayfinder.webp"
+            alt=""
+            aria-hidden="true"
+            style={{ display: 'block', width: 'min(100%, 280px)', maxHeight: 170, objectFit: 'contain', borderRadius: 14, boxShadow: 'var(--shadow-sm)' }}
+          />
           <div>
             <p style={{ font: '600 var(--text-h3)/1.3 var(--font-body)', color: 'var(--ink)', marginBottom: 6 }}>
               {emptyState.title}
@@ -1430,7 +1437,7 @@ export function SwipeTab({
           <>
             <motion.article
               key={saveId}
-              className="mobile-campaign"
+              className={`mobile-campaign${currentSlide.image ? '' : ' mobile-campaign--text-led'}`}
               drag={reduceMotion ? false : 'x'}
               dragConstraints={{ left: 0, right: 0 }}
               dragElastic={0.35}
