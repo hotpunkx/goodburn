@@ -26,53 +26,11 @@
   },
   "ratelimits": [{ "name": "ABUSE_LIMIT", "namespace_id": "60831211", "simple": { "limit": 12, "period": 60 } }],
   "vars": {
-    "ARC_TESTNET_RPC": "https://rpc.testnet.arc.io",
-    "ARC_MAINNET_RPC": "https://rpc.mainnet.arc.io",
-    "BILLSWIPE_TESTNET_ADDRESS": "0x628132116771354caab1d2c4385150a1c66ce15b",
-    "GOODBURN_EXTERNAL_TESTNET_ADDRESS": "0xF526a83895d111701d44F9fD2dEafB25Bf1530c0"
-  },
-  // Cloudflare's branch previews do not inherit production resources.
-  // These bindings isolate test requests and uploads from the live D1/R2 data.
-  "previews": {
-    "ai": { "binding": "AI" },
-    "ratelimits": [{ "name": "ABUSE_LIMIT", "namespace_id": "60831212", "simple": { "limit": 12, "period": 60 } }],
-    "vars": {
-      "ARC_TESTNET_RPC": "https://rpc.testnet.arc.io",
-      "ARC_MAINNET_RPC": "https://rpc.mainnet.arc.io",
-      "BILLSWIPE_TESTNET_ADDRESS": "0x628132116771354caab1d2c4385150a1c66ce15b"
-    },
-    "d1_databases": [
-      {
-        "binding": "DB",
-        "database_name": "goodburn-preview-db",
-        "database_id": "4f0385b5-51de-44b5-9f05-0da52b087329",
-        "migrations_dir": "server/migrations"
-      }
-    ],
-    "r2_buckets": [
-      {
-        "binding": "MEDIA",
-        "bucket_name": "goodburn-media-preview"
-      }
-    ]
-  },
-  // 1. Create D1 Database (5 GB Free, no card needed):
-  //    npx wrangler d1 create goodburn-db
-  //    Then paste the database_id below.
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "goodburn-db",
-      "database_id": "53c1e94f-2fc1-4c14-bd42-3152a84aa98d",
-      "migrations_dir": "server/migrations"
-    }
-  ],
-  // 2. Create R2 Bucket (10 GB Free + Zero Egress):
-  //    npx wrangler r2 bucket create goodburn-media
-  "r2_buckets": [
-    {
-      "binding": "MEDIA",
-      "bucket_name": "goodburn-media"
-    }
-  ]
+    "BASE_SEPOLIA_RPC": "https://sepolia.base.org",
+    "BASE_MAINNET_RPC": "https://mainnet.base.org",
+    "GOODBURN_SEPOLIA_ADDRESS": "0xb01885C3933d58B39b75c7f0f28c1613320cE3B8"
+  }
+  // Optional: To enable D1 + R2 backend storage, create them in your Cloudflare account:
+  // 1. npx wrangler d1 create goodburn-db
+  // 2. npx wrangler r2 bucket create goodburn-media
 }
