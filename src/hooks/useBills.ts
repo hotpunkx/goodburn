@@ -12,7 +12,7 @@ import { useReadContract, useAccount } from 'wagmi'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { createPublicClient, http, parseUnits } from 'viem'
 import { arcTestnet, arcMainnet } from '../config'
-import { BILLSWIPE_ABI, getBillSwipeAddress, ARC_TESTNET_ID, ARC_MAINNET_ID, isArcChain, USDC_DECIMALS } from '../contract'
+import { GOODBURN_ABI, getGoodBurnAddress, ARC_TESTNET_ID, ARC_MAINNET_ID, isArcChain, USDC_DECIMALS } from '../contract'
 import type { Bill, BillStatus, ActivityItem, LeaderEntry } from '../types'
 import type { IndexedBill, IndexedActivity } from '../../server/indexer'
 import type { StoredRequest } from '../../server/localStore'
@@ -30,13 +30,13 @@ function useArcChainId(): typeof ARC_TESTNET_ID | typeof ARC_MAINNET_ID {
 
 export function useBillCount() {
   const chainId = useArcChainId()
-  return useReadContract({ address: getBillSwipeAddress(chainId), abi: BILLSWIPE_ABI, functionName: 'billCount', chainId })
+  return useReadContract({ address: getGoodBurnAddress(chainId), abi: GOODBURN_ABI, functionName: 'billCount', chainId })
 }
 
 export function useBill(id: bigint | undefined) {
   const chainId = useArcChainId()
   return useReadContract({
-    address: getBillSwipeAddress(chainId), abi: BILLSWIPE_ABI, functionName: 'getBill',
+    address: getGoodBurnAddress(chainId), abi: GOODBURN_ABI, functionName: 'getBill',
     args: id ? [id] : undefined, chainId, query: { enabled: id != null && id > 0n },
   })
 }
@@ -102,13 +102,13 @@ async function fetchMetadata(uri: string): Promise<Partial<Bill>> {
 async function fetchDirectFromChain(chainId: number): Promise<{ bills: Bill[]; activity: ActivityItem[] } | null> {
   const chain = chainId === ARC_MAINNET_ID ? arcMainnet : arcTestnet
   const client = createPublicClient({ chain, transport: http() })
-  const address = getBillSwipeAddress(chainId)
+  const address = getGoodBurnAddress(chainId)
   if (!address || address === '0x' || address.length < 10) return { bills: [], activity: [] }
 
   try {
     const countRaw = await client.readContract({
       address,
-      abi: BILLSWIPE_ABI,
+      abi: GOODBURN_ABI,
       functionName: 'billCount',
     }) as bigint
     const count = Number(countRaw)
@@ -118,7 +118,7 @@ async function fetchDirectFromChain(chainId: number): Promise<{ bills: Bill[]; a
       try {
         const r = await client.readContract({
           address,
-          abi: BILLSWIPE_ABI,
+          abi: GOODBURN_ABI,
           functionName: 'getBill',
           args: [BigInt(i)],
         }) as {
@@ -144,6 +144,7 @@ async function fetchDirectFromChain(chainId: number): Promise<{ bills: Bill[]; a
           pitch:         meta.pitch,
           category:      meta.category,
           imageUrl:      meta.imageUrl,
+          coverText:     meta.coverText,
         })
       } catch (err) {
         console.warn(`[onchain-fallback] Error reading bill ${i}:`, err)
@@ -223,6 +224,7 @@ function mergeChainAndDbBills(chainBills: Bill[], dbRequests: StoredRequest[]): 
         pitch:              b.pitch?.trim() || match.pitch?.trim(),
         category:           b.category?.trim() || match.category?.trim(),
         imageUrl:           b.imageUrl || match.imageUrl || undefined,
+        coverText:          b.coverText || undefined,
         requestId:          match.id,
         contractAddress:    match.onchainContractAddress && /^0x[0-9a-fA-F]{40}$/.test(match.onchainContractAddress)
           ? match.onchainContractAddress as `0x${string}` : undefined,

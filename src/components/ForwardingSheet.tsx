@@ -13,7 +13,7 @@ import { formatUsdc } from '../onchain-money'
 
 const appKit = new AppKit()
 const spring = { type: 'spring' as const, stiffness: 380, damping: 38 }
-const GOLD = 'linear-gradient(135deg,var(--gold),var(--gold2))'
+const ACCENT = 'var(--primary)'
 
 // Supported destination chains for forwarding
 const DEST_CHAINS: { label: string; id: string; chainId?: number }[] = [
@@ -163,8 +163,8 @@ export function ForwardingSheet({ bill, onClose, onSuccess }: ForwardingSheetPro
                     style={{
                       padding: '8px 14px', borderRadius: 10, fontSize: 13, fontWeight: 600, cursor: 'pointer',
                       border: '1px solid var(--line)', transition: '.15s',
-                      background: destChain === c.id ? GOLD : 'var(--s1)',
-                      color:      destChain === c.id ? '#17130e' : 'var(--mute)',
+                      background: destChain === c.id ? ACCENT : 'var(--s1)',
+                      color:      destChain === c.id ? 'var(--on-primary)' : 'var(--mute)',
                     }}
                   >{c.label}</button>
                 ))}
@@ -198,7 +198,7 @@ export function ForwardingSheet({ bill, onClose, onSuccess }: ForwardingSheetPro
               onClick={() => { void handleForward() }}
               disabled={busy || !address || status === 'done'}
               style={{
-                width: '100%', background: GOLD, color: '#17130e', border: 0,
+                width: '100%', background: ACCENT, color: 'var(--on-primary)', border: 0,
                 borderRadius: 16, padding: '16px 0', fontSize: 16, fontWeight: 700,
                 cursor: 'pointer', transition: '.2s',
                 opacity: (busy || !address || status === 'done') ? 0.45 : 1,

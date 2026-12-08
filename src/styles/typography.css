@@ -9,27 +9,27 @@
   --weight-bold: 700;
   --weight-extrabold: 800;
 
-  /* Responsive display sizes */
-  --text-display-xl: clamp(3.5rem, 7.5vw, 6rem);
-  --text-display-lg: clamp(2.75rem, 5.5vw, 4.5rem);
-  --text-display-md: clamp(2.25rem, 4vw, 3.5rem);
+  /* Unified compact type scale (5 steps across app) */
+  --text-display-xl: clamp(2rem, 3.6vw, 2.75rem);
+  --text-display-lg: clamp(1.75rem, 3vw, 2.25rem);
+  --text-display-md: 1.5rem;
 
   /* Heading sizes */
-  --text-h1: clamp(1.75rem, 3vw, 2.5rem);
-  --text-h2: clamp(1.5rem, 2.5vw, 2rem);
-  --text-h3: clamp(1.25rem, 2vw, 1.5rem);
-  --text-h4: clamp(1.125rem, 1.5vw, 1.25rem);
+  --text-h1: 1.5rem;
+  --text-h2: 1.25rem;
+  --text-h3: 1.0625rem;
+  --text-h4: 1.0625rem;
 
   /* Body sizes */
-  --text-body-lg: clamp(1rem, 1.3vw, 1.125rem);
-  --text-body: 1rem;
+  --text-body-lg: 0.9375rem;
+  --text-body: 0.9375rem;
   --text-body-sm: 0.875rem;
   --text-caption: 0.75rem;
-  --text-eyebrow: 0.6875rem;
+  --text-eyebrow: 0.75rem;
 
   /* Financial sizes */
-  --text-balance: clamp(2.25rem, 4vw, 3rem);
-  --text-amount: clamp(1.75rem, 3vw, 2rem);
+  --text-balance: 1.5rem;
+  --text-amount: 1.25rem;
 
   /* Line heights */
   --leading-display: 1.05;
@@ -74,7 +74,7 @@ h1, h2, h3, h4 {
 .display-lg,
 .display-md {
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: 700;
   line-height: var(--leading-display);
   letter-spacing: var(--tracking-display);
   text-wrap: balance;

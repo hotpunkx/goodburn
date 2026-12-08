@@ -2,12 +2,12 @@
  * usePreApprove — one-time max-allowance approval so future payments
  * never need an extra wallet confirmation.
  *
- * Once the payer calls approve(BillSwipe, maxUint256) this hook returns
+ * Once the payer calls approve(GoodBurn, maxUint256) this hook returns
  * isApproved=true and the PaySheet skips the approve step entirely.
  */
 import { useWriteContract, useWaitForTransactionReceipt, useAccount, useReadContract } from 'wagmi'
 import { erc20Abi, maxUint256 } from 'viem'
-import { getBillSwipeAddress, USDC_ADDRESS_BY_CHAIN, ARC_TESTNET_ID, isArcChain } from '../contract'
+import { getGoodBurnAddress, USDC_ADDRESS_BY_CHAIN, ARC_TESTNET_ID, isArcChain } from '../contract'
 
 function useArcChainId() {
   const { chainId } = useAccount()
@@ -17,7 +17,7 @@ function useArcChainId() {
 export function usePreApprove() {
   const { address } = useAccount()
   const arcChainId  = useArcChainId()
-  const contractAddress = getBillSwipeAddress(arcChainId)
+  const contractAddress = getGoodBurnAddress(arcChainId)
   const usdcAddress     = USDC_ADDRESS_BY_CHAIN[arcChainId]
 
   const { data: allowance, refetch } = useReadContract({

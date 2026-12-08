@@ -144,7 +144,7 @@ export function DesktopShell({
                   background: active ? 'var(--primary)' : 'transparent',
                   color: active ? 'var(--on-primary)' : 'var(--ink2)',
                   fontWeight: active ? 700 : 600,
-                  fontSize: 13.5,
+                  fontSize: 14,
                   boxShadow: active ? 'var(--shadow-sm)' : 'none',
                   cursor: 'pointer',
                   textAlign: 'left',
@@ -161,8 +161,8 @@ export function DesktopShell({
                       border: '1px solid var(--border-strong)',
                       borderRadius: 99,
                       padding: '1px 7px',
-                      fontSize: 11,
-                      fontWeight: 800,
+                      fontSize: 12,
+                      fontWeight: 700,
                       fontVariantNumeric: 'tabular-nums',
                     }}
                   >
@@ -189,8 +189,8 @@ export function DesktopShell({
               border: '1.5px solid var(--line)',
               background: 'var(--card)',
               color: 'var(--ink)',
-              fontSize: 12.5,
-              fontWeight: 700,
+              fontSize: 14,
+              fontWeight: 600,
               cursor: 'pointer',
               textAlign: 'left',
             }}
@@ -229,18 +229,18 @@ export function DesktopShell({
                 border: '1px solid var(--border-strong)',
                 display: 'grid',
                 placeItems: 'center',
-                fontWeight: 800,
-                fontSize: 13,
+                fontWeight: 700,
+                fontSize: 14,
                 flexShrink: 0,
               }}
             >
               D
             </span>
             <span style={{ flex: 1, minWidth: 0 }}>
-              <b style={{ display: 'block', fontSize: 13, fontWeight: 700, lineHeight: 1.2 }}>
+              <b style={{ display: 'block', fontSize: 14, fontWeight: 700, lineHeight: 1.2 }}>
                 Donor
               </b>
-              <small style={{ display: 'block', fontSize: 11, color: 'var(--text-secondary)' }}>
+              <small style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)' }}>
                 {isMainnet ? 'Arc Mainnet' : 'Arc Testnet'}
               </small>
             </span>

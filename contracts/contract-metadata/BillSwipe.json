@@ -2,8 +2,8 @@
   "contractAddress": "0x628132116771354caab1d2c4385150a1c66ce15b",
   "network": "ARC-TESTNET",
   "deployerWalletId": "3c2464b2-8369-52e2-a782-800bbeca5396",
-  "contract_code_path": "/home/user/app/contracts/BillSwipe.sol",
-  "contract_compiled_code_path": "/home/user/app/contracts/out/BillSwipe.sol/BillSwipe.json",
+  "contract_code_path": "/home/user/app/contracts/GoodBurn.sol",
+  "contract_compiled_code_path": "/home/user/app/contracts/out/GoodBurn.sol/GoodBurn.json",
   "contract_network_and_links": {
     "Arc Testnet": "https://explorer.testnet.arc.io/address/0x628132116771354caab1d2c4385150a1c66ce15b"
   },
@@ -138,7 +138,7 @@
         {
           "name": "status",
           "type": "uint8",
-          "internalType": "enum BillSwipe.BillStatus"
+          "internalType": "enum GoodBurn.BillStatus"
         },
         {
           "name": "paidBy",
@@ -268,7 +268,7 @@
         {
           "name": "",
           "type": "tuple",
-          "internalType": "struct BillSwipe.Bill",
+          "internalType": "struct GoodBurn.Bill",
           "components": [
             {
               "name": "id",
@@ -308,7 +308,7 @@
             {
               "name": "status",
               "type": "uint8",
-              "internalType": "enum BillSwipe.BillStatus"
+              "internalType": "enum GoodBurn.BillStatus"
             },
             {
               "name": "paidBy",

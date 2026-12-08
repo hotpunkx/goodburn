@@ -12,9 +12,10 @@ import {
   Lock,
   LogOut,
   KeyRound,
+  CreditCard,
 } from 'lucide-react'
 import type { StoredRequest } from '../../server/localStore'
-import { BILLSWIPE_ABI, ARC_TESTNET_ID, txUrl, formatAddress } from '../contract'
+import { GOODBURN_ABI, ARC_TESTNET_ID, txUrl, formatAddress } from '../contract'
 import { GOODBURN_EVENT_ABI } from '../../server/onchainVerify'
 
 interface AdminTabProps {
@@ -218,7 +219,7 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
         }
         const txHash = await writeContractAsync({
           address: intent.contractAddress,
-          abi: BILLSWIPE_ABI,
+          abi: GOODBURN_ABI,
           functionName: 'createBill',
           args: [parseUnits(intent.amountUsdc, 6), intent.metadataURI, BigInt(intent.deadline), intent.treasury, true],
           chainId: ARC_TESTNET_ID,
@@ -270,10 +271,10 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
             <span style={{
               width: 34, height: 34, borderRadius: 8,
-              background: '#f7d982', border: '1px solid var(--border-strong)',
+              background: 'var(--warning-bg)', border: '1px solid var(--border-strong)',
               display: 'grid', placeItems: 'center',
             }}>
-              <Lock size={16} color="#181715" />
+              <Lock size={16} color="var(--text-primary)" />
             </span>
             <div>
               <h2 style={{ font: '700 var(--text-h2)/1.2 var(--font-body)', margin: 0, color: 'var(--text-primary)' }}>Admin Sign-In</h2>
@@ -282,7 +283,7 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
           </div>
 
           {authError && (
-            <div style={{ marginTop: 12, padding: 10, borderRadius: 8, background: 'var(--error-bg)', border: '1px solid #ef4444', color: 'var(--error)', fontSize: 12.5 }}>
+            <div style={{ marginTop: 12, padding: 10, borderRadius: 8, background: 'var(--error-bg)', border: '1px solid var(--error)', color: 'var(--error)', fontSize: 12.5 }}>
               {authError}
             </div>
           )}
@@ -310,15 +311,15 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
               : 'Connect Wallet to Sign In'}
           </button>}
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '16px 0', color: '#8a8478', fontSize: 11, fontWeight: 700 }}>
-            <div style={{ flex: 1, height: 1, background: '#e5dfd3' }} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '16px 0', color: 'var(--text-secondary)', fontSize: 11, fontWeight: 700 }}>
+            <div style={{ flex: 1, height: 1, background: 'var(--border)' }} />
             <span>{isLocalPreview ? 'LOCAL ADMIN PASSKEY' : 'OR ADMIN PASSKEY'}</span>
-            <div style={{ flex: 1, height: 1, background: '#e5dfd3' }} />
+            <div style={{ flex: 1, height: 1, background: 'var(--border)' }} />
           </div>
 
           <form onSubmit={e => void handleSecretLogin(e)} style={{ display: 'flex', gap: 8 }}>
             <div style={{ position: 'relative', flex: 1 }}>
-              <KeyRound size={14} color="#8a8478" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)' }} />
+              <KeyRound size={14} color="var(--text-secondary)" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)' }} />
               <input
                 type="password"
                 placeholder="Enter ADMIN_SECRET"
@@ -433,7 +434,7 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
         <div style={{
           padding: 14, borderRadius: 12,
-          background: pendingReviewCount > 0 ? '#fef9c3' : '#fff',
+          background: pendingReviewCount > 0 ? 'var(--warning-bg)' : 'var(--surface)',
           border: '1px solid var(--border-strong)', boxShadow: 'var(--shadow-sm)',
         }}>
           <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--warning)', textTransform: 'uppercase' }}>Pending Review</div>
@@ -441,7 +442,7 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
         </div>
         <div style={{
           padding: 14, borderRadius: 12,
-          background: needsManualCount > 0 ? 'var(--warning-bg)' : '#fff',
+          background: needsManualCount > 0 ? 'var(--warning-bg)' : 'var(--surface)',
           border: '1px solid var(--border-strong)',
           boxShadow: 'var(--shadow-sm)',
         }}>
@@ -449,8 +450,8 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
           <div style={{ font: '700 var(--text-h3)/1.3 var(--font-body)', color: 'var(--primary)', marginTop: 4 }}>{needsManualCount}</div>
         </div>
         <div style={{ padding: 14, borderRadius: 12, background: 'var(--success-bg)', border: '1px solid var(--border-strong)', boxShadow: 'var(--shadow-sm)' }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: '#1a8047', textTransform: 'uppercase' }}>Approved / Verified</div>
-          <div style={{ font: '700 var(--text-h3)/1.3 var(--font-body)', color: '#1a8047', marginTop: 4 }}>{verifiedCount}</div>
+          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--success)', textTransform: 'uppercase' }}>Approved / Verified</div>
+          <div style={{ font: '700 var(--text-h3)/1.3 var(--font-body)', color: 'var(--success)', marginTop: 4 }}>{verifiedCount}</div>
         </div>
         <div style={{ padding: 14, borderRadius: 12, background: 'var(--surface)', border: '1px solid var(--border-strong)', boxShadow: 'var(--shadow-sm)' }}>
           <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Total Volume</div>
@@ -491,7 +492,7 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
       </div>
 
       {errorMsg && (
-        <div style={{ padding: 12, borderRadius: 10, background: 'var(--error-bg)', border: '1px solid #ef4444', color: 'var(--error)', fontSize: 13, marginBottom: 14 }}>
+        <div style={{ padding: 12, borderRadius: 10, background: 'var(--error-bg)', border: '1px solid var(--error)', color: 'var(--error)', fontSize: 13, marginBottom: 14 }}>
           {errorMsg}
         </div>
       )}
@@ -537,8 +538,10 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
                       <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 6, background: 'var(--surface-muted)', border: '1px solid var(--border-strong)' }}>
                         {r.category}
                       </span>
-                      <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 6, background: r.payoutMode === 'external' ? 'var(--accent-subtle)' : 'var(--surface-muted)', color: 'var(--text-primary)' }}>
-                        {r.payoutMode === 'external' ? '🔗 External Link Payout' : '💳 Direct Wallet'}
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 6, background: r.payoutMode === 'external' ? 'var(--accent-subtle)' : 'var(--surface-muted)', color: 'var(--text-primary)' }}>
+                        {r.payoutMode === 'external'
+                          ? <><Link2 size={12} strokeWidth={1.75} /> External Link Payout</>
+                          : <><CreditCard size={12} strokeWidth={1.75} /> Direct Wallet</>}
                       </span>
                       {isPendingReview && (
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 6, background: 'var(--warning-bg)', color: 'var(--warning)' }}>
@@ -589,9 +592,9 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
 
                 {/* External Link Box */}
                 {r.externalUrl && (
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, padding: '10px 12px', borderRadius: 10, background: '#f8fafc', border: '1px dashed #94a3b8' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, padding: '10px 12px', borderRadius: 10, background: 'var(--surface-muted)', border: '1px dashed var(--border-strong)' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>
-                      <Link2 size={15} color="#0284c7" />
+                      <Link2 size={15} color="var(--primary)" />
                       <span style={{ fontSize: 12.5, fontFamily: 'var(--mono)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {r.externalUrl}
                       </span>
@@ -633,7 +636,7 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
 
                 {/* Admin Action Row */}
                 {!isRejected && (
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', paddingTop: 4, borderTop: '1px solid #ece6d8' }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', paddingTop: 4, borderTop: '1px solid var(--border)' }}>
                     <input
                       type="text"
                       placeholder="Receipt URL, payment ref, or verification note..."
@@ -643,7 +646,7 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
                         flex: '1 1 220px',
                         padding: '7px 10px',
                         borderRadius: 8,
-                        border: '1px solid #d1cbc0',
+                        border: '1px solid var(--border-strong)',
                         fontSize: 12.5,
                       }}
                     />
@@ -671,7 +674,7 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
                         type="button"
                         disabled={busyId === r.id}
                         onClick={() => void publishExternal(r.id)}
-                        style={{ padding: '7px 12px', borderRadius: 8, border: '1.5px solid #181715', background: '#ea6a32', color: '#181715', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                        style={{ padding: '7px 12px', borderRadius: 8, border: '1px solid var(--border-strong)', background: 'var(--primary)', color: 'var(--on-primary)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
                       >
                         {publishRetry[r.id] ? 'Retry bill link' : 'Publish on Arc'}
                       </button>
@@ -696,7 +699,7 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
                       </button>
                     )}
                     {!isVerified && (!r.onchainBillId || !r.txHash) && (
-                      <span style={{ fontSize: 11, fontWeight: 700, color: '#9a4c1b' }}>
+                      <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--warning)' }}>
                         Awaiting confirmed on-chain bill before approval
                       </span>
                     )}

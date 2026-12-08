@@ -7,6 +7,7 @@
  * VITE_ONRAMP_WIDGET_BASE_URL is set to https://onramp.arc.io.
  */
 import { useEffect, useRef, useState } from 'react'
+import { CreditCard } from 'lucide-react'
 import { AppKit } from '@circle-fin/app-kit'
 
 const kit = new AppKit()
@@ -81,7 +82,9 @@ export function OnrampSheet({ destinationAddress, onClose, onSettled }: Props) {
       }}>
         {/* header */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '18px 22px 14px' }}>
-          <p style={{ font: '700 18px var(--serif)' }}>💳 Buy USDC with Fiat</p>
+          <p style={{ display: 'flex', alignItems: 'center', gap: 8, font: '700 18px var(--serif)' }}>
+            <CreditCard size={18} strokeWidth={1.75} /> Buy USDC with Fiat
+          </p>
           <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: 'var(--mute)' }}>×</button>
         </div>
 

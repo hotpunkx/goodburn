@@ -109,7 +109,7 @@ export function PasskeyWalletTab() {
         {!isLoggedIn ? (
           <div style={{ display: 'flex', gap: 10 }}>
             <button
-              onClick={() => { void register('billswipe-user') }}
+              onClick={() => { void register('goodburn-user') }}
               disabled={clientKeyMissing}
               style={{ flex: 1, background: GOLD, color: '#17130e', border: 0, borderRadius: 14, padding: '12px 0', fontWeight: 700, fontSize: 14, cursor: 'pointer', opacity: clientKeyMissing ? 0.4 : 1 }}
             >

@@ -6,7 +6,7 @@ import {GoodBurn} from "../GoodBurn.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {Pausable} from "@openzeppelin/contracts/utils/Pausable.sol";
 
-contract BillSwipeRevertTest is GoodBurnTestBase {
+contract GoodBurnRevertTest is GoodBurnTestBase {
 
     // ── createBill ────────────────────────────────────────────────────────────
 

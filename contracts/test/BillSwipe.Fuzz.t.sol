@@ -4,7 +4,7 @@ pragma solidity 0.8.28;
 import {GoodBurnTestBase} from "./GoodBurn.Base.t.sol";
 import {GoodBurn} from "../GoodBurn.sol";
 
-contract BillSwipeFuzzTest is GoodBurnTestBase {
+contract GoodBurnFuzzTest is GoodBurnTestBase {
 
     // ── createBill: arbitrary valid amounts ───────────────────────────────────
 

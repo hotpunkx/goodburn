@@ -1,29 +1,29 @@
-# BillSwipe
+# GoodBurn
 
 > Built with Arc Studio - money-powered apps in minutes
 
-Project memory for BillSwipe — upload bills, bored billionaires swipe right to pay them in USDC on Arc Testnet.
+Project memory for GoodBurn — upload bills, bored billionaires swipe right to pay them in USDC on Arc Testnet.
 
 ---
 
 ## What This App Does
 
-BillSwipe lets anyone upload a bill (rent, medical, groceries, etc.) with a 280-char pitch. Payers browse a swipe deck (right = pay, left = pass) and pay directly in USDC with no custody. No self-pay, no overpay. Split funding via `contribute()` is also supported.
+GoodBurn lets anyone upload a bill (rent, medical, groceries, etc.) with a 280-char pitch. Payers browse a swipe deck (right = pay, left = pass) and pay directly in USDC with no custody. No self-pay, no overpay. Split funding via `contribute()` is also supported.
 
 ## Contract Deployments
 
 | Contract | Network | Address | Explorer |
 |---|---|---|---|
-| BillSwipe v1 (old) | Arc Testnet | `0x73e9de0f1afe843d68b5ce8921d2fdf0294d4b69` | https://explorer.testnet.arc.io/address/0x73e9de0f1afe843d68b5ce8921d2fdf0294d4b69 |
-| BillSwipe v2 (payoutAddress) | Arc Testnet | `0x628132116771354caab1d2c4385150a1c66ce15b` | https://explorer.testnet.arc.io/address/0x628132116771354caab1d2c4385150a1c66ce15b |
-| BillSwipe | Arc Mainnet | _not yet deployed — see below_ | https://explorer.arc.io |
+| GoodBurn v1 (old) | Arc Testnet | `0x73e9de0f1afe843d68b5ce8921d2fdf0294d4b69` | https://explorer.testnet.arc.io/address/0x73e9de0f1afe843d68b5ce8921d2fdf0294d4b69 |
+| GoodBurn v2 (payoutAddress) | Arc Testnet | `0x628132116771354caab1d2c4385150a1c66ce15b` | https://explorer.testnet.arc.io/address/0x628132116771354caab1d2c4385150a1c66ce15b |
+| GoodBurn | Arc Mainnet | _not yet deployed — see below_ | https://explorer.arc.io |
 
 ## Mainnet Deploy (manual — Arc Studio does not deploy to mainnet)
 
 1. Build the contract: `forge build`
 2. Deploy from your own wallet (replace `$PRIVATE_KEY` with your key, never paste it):
    ```
-   forge create contracts/BillSwipe.sol:BillSwipe \
+   forge create contracts/GoodBurn.sol:GoodBurn \
      --rpc-url https://rpc.mainnet.arc.io \
      --private-key $PRIVATE_KEY \
      --constructor-args <owner_address> \
@@ -32,7 +32,7 @@ BillSwipe lets anyone upload a bill (rent, medical, groceries, etc.) with a 280-
    The RPC URL above is from `onchain-facts.ts` (Arc mainnet, chain ID 5042).
 3. Copy the deployed address and set it in `.env`:
    ```
-   VITE_BILLSWIPE_MAINNET_ADDRESS=0x<your_deployed_address>
+   VITE_GOODBURN_MAINNET_ADDRESS=0x<your_deployed_address>
    ```
 4. Restart the dev server (`bun run dev`) — Vite reads `.env` only at startup.
 5. The app will automatically switch to mainnet contract/explorer when the connected wallet is on Arc Mainnet.
@@ -68,8 +68,8 @@ BillSwipe lets anyone upload a bill (rent, medical, groceries, etc.) with a 280-
 - `src/components/MyBillsTab.tsx` — requester view of their bills
 - `src/components/LeaderboardTab.tsx` — top payers + live activity feed
 - `src/components/Confetti.tsx` — confetti burst on successful payment
-- `contracts/BillSwipe.sol` — main contract
-- `contracts/test/BillSwipe.*.t.sol` — 92 Foundry tests (unit + fuzz + invariant)
+- `contracts/GoodBurn.sol` — main contract
+- `contracts/test/GoodBurn.*.t.sol` — 92 Foundry tests (unit + fuzz + invariant)
 
 ## Contract Notes
 

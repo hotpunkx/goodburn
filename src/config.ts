@@ -1,49 +1,33 @@
 /**
- * wagmi configuration — Arc Testnet + Arc Mainnet
- * Built with Arc Studio — https://studio.arc.io
+ * wagmi configuration — Base Sepolia + Base Mainnet
  */
 
 import { http, createConfig } from 'wagmi'
-import { mainnet } from 'wagmi/chains'
-import { arcTestnet } from 'viem/chains'
-import { defineChain } from 'viem'
+import { base, baseSepolia, mainnet } from 'wagmi/chains'
 import { injected } from 'wagmi/connectors'
 import { registerChain } from './tracing'
-import { requireChain } from './onchain-facts'
-
-// ── Arc Mainnet (chain ID 5042) ───────────────────────────────────────────
-const arcMainnetFacts = requireChain(5042)
-export const arcMainnet = defineChain({
-  id:   arcMainnetFacts.chainId,
-  name: arcMainnetFacts.name,
-  nativeCurrency: {
-    name:     'USDC',
-    symbol:   'USDC',
-    decimals: arcMainnetFacts.nativeCurrency.decimals,
-  },
-  rpcUrls: {
-    default: { http: arcMainnetFacts.rpcUrls as [string, ...string[]] },
-  },
-  blockExplorers: {
-    default: { name: 'ArcScan', url: arcMainnetFacts.explorerBase },
-  },
-})
 
 // Pre-register chain RPC URLs so trace events show correct chain names immediately
-registerChain(arcTestnet.id,  arcTestnet.rpcUrls.default.http[0])
-registerChain(arcMainnet.id,  arcMainnetFacts.rpcUrls[0])
+registerChain(baseSepolia.id, baseSepolia.rpcUrls.default.http[0])
+registerChain(base.id,        base.rpcUrls.default.http[0])
 
-export { arcTestnet }
+export { base, baseSepolia }
 
-export const ARC_TESTNET_CHAIN_ID = arcTestnet.id   // 5042002
-export const ARC_MAINNET_CHAIN_ID = arcMainnet.id   // 5042
+export const BASE_SEPOLIA_CHAIN_ID = baseSepolia.id // 84532
+export const BASE_MAINNET_CHAIN_ID = base.id        // 8453
+
+// Backward-compatible aliases during migration
+export const ARC_TESTNET_CHAIN_ID = BASE_SEPOLIA_CHAIN_ID
+export const ARC_MAINNET_CHAIN_ID = BASE_MAINNET_CHAIN_ID
+export const arcTestnet = baseSepolia
+export const arcMainnet = base
 
 export const config = createConfig({
-  chains: [arcTestnet, arcMainnet, mainnet],
+  chains: [baseSepolia, base, mainnet],
   connectors: [injected()],
   transports: {
-    [arcTestnet.id]:  http(),
-    [arcMainnet.id]:  http(arcMainnetFacts.rpcUrls[0]),
+    [baseSepolia.id]: http(),
+    [base.id]:        http(),
     [mainnet.id]:     http(), // ENS resolution
   },
 })

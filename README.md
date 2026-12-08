@@ -1,4 +1,4 @@
-# BillSwipe
+# GoodBurn
 
 Upload your bills. Bored billionaires swipe right to pay them — in real USDC on Arc Testnet.
 
@@ -8,7 +8,7 @@ Built with [Arc Studio](https://studio.arc.io)
 
 ## What It Does
 
-BillSwipe has two roles. **Requesters** upload a bill (rent, medical, groceries, etc.) with a 280-character pitch, an amount, a deadline, and an optional photo. **Payers** browse a swipe deck: drag right (or press →) to pay, drag left (or press ←) to pass. Payments go directly from payer to requester — the contract never holds funds. Split/partial funding via contributions is also supported.
+GoodBurn has two roles. **Requesters** upload a bill (rent, medical, groceries, etc.) with a 280-character pitch, an amount, a deadline, and an optional photo. **Payers** browse a swipe deck: drag right (or press →) to pay, drag left (or press ←) to pass. Payments go directly from payer to requester — the contract never holds funds. Split/partial funding via contributions is also supported.
 
 Gamification includes a live leaderboard of top payers, a live activity feed of payments, and badges like "Serial Savior" and "Midnight Benefactor" earned from on-chain payment history.
 
@@ -33,7 +33,7 @@ Gamification includes a live leaderboard of top payers, a live activity feed of 
 
 | Contract | Network | Address |
 |---|---|---|
-| BillSwipe | Arc Testnet | `0x73e9de0f1afe843d68b5ce8921d2fdf0294d4b69` |
+| GoodBurn | Arc Testnet | `0x73e9de0f1afe843d68b5ce8921d2fdf0294d4b69` |
 
 Explorer: https://explorer.testnet.arc.io/address/0x73e9de0f1afe843d68b5ce8921d2fdf0294d4b69
 
@@ -79,8 +79,8 @@ It starts on port 3001 and is proxied by Vite at `/api`. Keep both running durin
 
 | Variable | Purpose | Required |
 |---|---|---|
-| `VITE_BILLSWIPE_ADDRESS` | BillSwipe contract address (Arc Testnet) | Yes |
-| `VITE_BILLSWIPE_MAINNET_ADDRESS` | BillSwipe contract address (Arc Mainnet) | Mainnet only |
+| `VITE_GOODBURN_ADDRESS` | GoodBurn contract address (Arc Testnet) | Yes |
+| `VITE_GOODBURN_MAINNET_ADDRESS` | GoodBurn contract address (Arc Mainnet) | Mainnet only |
 | `VITE_NFT_STORAGE_KEY` | nft.storage API key for IPFS metadata upload | No — falls back to a data URI |
 | `VITE_CLIENT_KEY` | Circle Modular Wallets client key (passkey login) | Wallets tab |
 | `VITE_CLIENT_URL` | Circle Modular Wallets client URL (pre-filled) | Wallets tab |
@@ -114,7 +114,7 @@ bun run check
 
 ## Architecture
 
-- **On-chain:** Bill state (amount, funded, status, payer, deadline) lives entirely on the `BillSwipe` contract. Metadata (title, pitch, category, image) is stored on IPFS; only the URI is on-chain.
+- **On-chain:** Bill state (amount, funded, status, payer, deadline) lives entirely on the `GoodBurn` contract. Metadata (title, pitch, category, image) is stored on IPFS; only the URI is on-chain.
 - **Indexing:** The frontend scans the last 100,000 blocks of `BillCreated` and `BillPaid` events directly in the browser — no backend indexer required.
 - **Payments:** `payBill` pays the full remaining amount; `contribute` pays a partial amount. Both require a prior USDC `approve` call. Funds go directly to the requester.
 - **No custody:** The contract never holds USDC. No oracle. No off-chain signer.

@@ -6,7 +6,7 @@ import {GoodBurn} from "../GoodBurn.sol";
 import {MockERC20} from "../test-helpers/MockERC20.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 
-contract BillSwipeDeployTest is GoodBurnTestBase {
+contract GoodBurnDeployTest is GoodBurnTestBase {
 
     // ── constructor: happy paths ───────────────────────────────────────────────
 

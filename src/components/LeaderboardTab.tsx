@@ -25,6 +25,14 @@ const panel: React.CSSProperties = {
   borderRadius: 20, overflow: 'hidden', backdropFilter: 'blur(14px)',
 }
 
+function isAnonAddress(addr: string): boolean {
+  try {
+    const raw = localStorage.getItem('goodburn_anon_addrs')
+    const list: string[] = raw ? JSON.parse(raw) : []
+    return list.includes(addr.toLowerCase())
+  } catch { return false }
+}
+
 export function LeaderboardTab({ leaderboard, activity, loading }: {
   leaderboard: LeaderEntry[]
   activity:    ActivityItem[]
@@ -61,10 +69,14 @@ export function LeaderboardTab({ leaderboard, activity, loading }: {
                     <span style={{ font: '700 15px var(--serif)', color: rank.color, width: 36, textAlign: 'center', flexShrink: 0 }}>{rank.txt}</span>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                        <a href={addressUrl(entry.address)} target="_blank" rel="noreferrer"
-                          style={{ fontSize: 14, fontWeight: 600, fontFamily: 'var(--mono)', color: 'var(--ink)', textDecoration: 'none' }}>
-                          {formatAddress(entry.address)}
-                        </a>
+                        {isAnonAddress(entry.address) ? (
+                          <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink)' }}>Anonymous Donor</span>
+                        ) : (
+                          <a href={addressUrl(entry.address)} target="_blank" rel="noreferrer"
+                            style={{ fontSize: 14, fontWeight: 600, fontFamily: 'var(--mono)', color: 'var(--ink)', textDecoration: 'none' }}>
+                            {formatAddress(entry.address)}
+                          </a>
+                        )}
                         {bdg && (
                           <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 9px', borderRadius: 99, background: bdg.bg, color: bdg.color }}>{bdg.label}</span>
                         )}
@@ -94,17 +106,21 @@ export function LeaderboardTab({ leaderboard, activity, loading }: {
               {activity.slice(0, 20).map((item, i) => {
                 const amt = parseFloat(formatUnits(item.amount, USDC_DECIMALS)).toLocaleString('en-US', { minimumFractionDigits: 2 })
                 const ts  = new Date(Number(item.timestamp) * 1000).toLocaleString()
+                const isAnon = isAnonAddress(item.payer) || item.txNote?.startsWith('[anon]')
+                const cleanNote = item.txNote?.replace(/^\[anon\]\s*/, '') ?? ''
                 return (
                   <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '12px 0', borderBottom: i < Math.min(19, activity.length - 1) ? '1px solid var(--line)' : 'none' }}>
                     <div style={{ width: 34, height: 34, borderRadius: '50%', background: 'rgba(255,107,139,.12)', border: '1px solid var(--line)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, flexShrink: 0, color: 'var(--rose)' }}>$</div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <p style={{ fontSize: 14 }}>
-                        <span style={{ fontWeight: 700, fontFamily: 'var(--mono)' }}>{formatAddress(item.payer)}</span>
+                        <span style={{ fontWeight: 700, fontFamily: isAnon ? 'var(--sans)' : 'var(--mono)' }}>
+                          {isAnon ? 'Anonymous Donor' : formatAddress(item.payer)}
+                        </span>
                         {' paid '}
                         <span style={{ fontWeight: 700, color: 'var(--gold)' }}>${amt} USDC</span>
                         {' → '}<span style={{ fontFamily: 'var(--mono)' }}>{formatAddress(item.requester)}</span>
                       </p>
-                      {item.txNote && <p style={{ fontSize: 12, fontStyle: 'italic', color: 'var(--mute)', marginTop: 3 }}>"{item.txNote}"</p>}
+                      {cleanNote && <p style={{ fontSize: 12, fontStyle: 'italic', color: 'var(--mute)', marginTop: 3 }}>"{cleanNote}"</p>}
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 4 }}>
                         <span style={{ fontSize: 11, color: 'var(--mute)' }}>{ts}</span>
                         {item.txHash && <a href={txUrl(item.txHash)} target="_blank" rel="noreferrer" style={{ fontSize: 11, color: 'var(--gold)', fontWeight: 600 }}>View ↗</a>}

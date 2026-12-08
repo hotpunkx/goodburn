@@ -1,5 +1,5 @@
 /**
- * Edge-compatible on-chain receipt & event log verifier for GoodBurn / BillSwipe.
+ * Edge-compatible on-chain receipt & event log verifier for GoodBurn / GoodBurn.
  * Works identically inside Cloudflare Workers and Node/Express.
  */
 

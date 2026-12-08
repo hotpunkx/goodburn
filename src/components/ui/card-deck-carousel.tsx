@@ -57,6 +57,7 @@ export type CardDeckCarouselProps = {
   background?: string
   ink?: string
   onChange?: (index: number) => void
+  onSwipe?: (direction: "left" | "right", slide: Slide, index: number) => void
   className?: string
   style?: React.CSSProperties
   ariaLabel?: string
@@ -288,6 +289,7 @@ export default function CardDeckCarousel({
   background = "var(--color-background, #efece6)",
   ink = "var(--color-foreground, #161513)",
   onChange,
+  onSwipe,
   className,
   style,
   ariaLabel = "Image carousel",
@@ -322,6 +324,8 @@ export default function CardDeckCarousel({
       busy.current = true
       const i = wrap(topRef.current, n)
       const sx = dirX >= 0 ? 1 : -1
+      const swipedSlide = slides[i]
+      if (swipedSlide) onSwipe?.(sx > 0 ? "right" : "left", swipedSlide, i)
       setOver({ i, x: fromX + sx * w * 1.25, y: fromY + dirY * 0.4 - 40, r: sx * 16, mode: "fly" })
       later(() => {
         setOver(null)
@@ -329,7 +333,7 @@ export default function CardDeckCarousel({
         busy.current = false
       }, reduce ? 200 : 430)
     },
-    [n, reduce],
+    [n, reduce, slides, onSwipe],
   )
 
   // Pull the bottom card back on top from the left.
@@ -441,9 +445,15 @@ export default function CardDeckCarousel({
           const p = deckPose(depth, tiltFor(i, scatter), reduce)
           const o = over && over.i === i ? over : null
           const isTop = depth === 0
+          const peekProgress = !reduce && over?.mode === "drag" && depth === 1 ? Math.min(1, Math.abs(over.x) / 140) : 0
+          const restY = p.y * (1 - peekProgress)
+          const restScale = p.scale + (1 - p.scale) * peekProgress
+          const dragRatio = isTop && o?.mode === "drag" ? Math.min(1, Math.max(-1, o.x / 110)) : 0
+          const settleOpacity = dragRatio > 0.15 ? Math.min(1, (dragRatio - 0.15) / 0.65) : 0
+          const skipOpacity = dragRatio < -0.15 ? Math.min(1, (-dragRatio - 0.15) / 0.65) : 0
           const transform = o
             ? "translate(" + o.x + "px," + o.y + "px) rotate(" + o.r + "deg)"
-            : "translateY(" + p.y + "px) scale(" + p.scale + ") rotate(" + p.rot.toFixed(2) + "deg)"
+            : "translateY(" + restY.toFixed(1) + "px) scale(" + restScale.toFixed(4) + ") rotate(" + p.rot.toFixed(2) + "deg)"
           return (
             <div
               key={i}
@@ -467,6 +477,54 @@ export default function CardDeckCarousel({
             >
               {srcs[i] ? <img src={srcs[i]} alt={isTop ? sl.alt || sl.title || "" : ""} draggable={false} /> : null}
               {renderCardOverlay ? renderCardOverlay(sl, i, isTop) : null}
+              {settleOpacity > 0 && (
+                <div
+                  aria-hidden="true"
+                  style={{
+                    position: "absolute",
+                    top: 20,
+                    left: 18,
+                    zIndex: 30,
+                    padding: "5px 14px",
+                    borderRadius: 10,
+                    border: "2px solid var(--success)",
+                    background: "var(--success-bg)",
+                    color: "var(--success)",
+                    font: "800 16px/1.1 var(--font-body)",
+                    letterSpacing: "0.1em",
+                    transform: "rotate(-10deg)",
+                    opacity: settleOpacity,
+                    pointerEvents: "none",
+                    boxShadow: "var(--shadow-sm)",
+                  }}
+                >
+                  SETTLE
+                </div>
+              )}
+              {skipOpacity > 0 && (
+                <div
+                  aria-hidden="true"
+                  style={{
+                    position: "absolute",
+                    top: 20,
+                    right: 18,
+                    zIndex: 30,
+                    padding: "5px 14px",
+                    borderRadius: 10,
+                    border: "2px solid var(--error)",
+                    background: "var(--error-bg)",
+                    color: "var(--error)",
+                    font: "800 16px/1.1 var(--font-body)",
+                    letterSpacing: "0.1em",
+                    transform: "rotate(10deg)",
+                    opacity: skipOpacity,
+                    pointerEvents: "none",
+                    boxShadow: "var(--shadow-sm)",
+                  }}
+                >
+                  SKIP
+                </div>
+              )}
             </div>
           )
         })}

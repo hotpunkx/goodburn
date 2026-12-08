@@ -48,7 +48,7 @@ export function usePasskeyWallet() {
         mode: WebAuthnMode.Register,
         username,
       })
-      localStorage.setItem('billswipe_passkey', JSON.stringify(credential))
+      localStorage.setItem('goodburn_passkey', JSON.stringify(credential))
       const acc = await toCircleSmartAccount({
         client: publicClient,
         owner: toWebAuthnAccount({ credential }),
@@ -67,7 +67,7 @@ export function usePasskeyWallet() {
         transport: passkeyTransport,
         mode: WebAuthnMode.Login,
       })
-      localStorage.setItem('billswipe_passkey', JSON.stringify(credential))
+      localStorage.setItem('goodburn_passkey', JSON.stringify(credential))
       const acc = await toCircleSmartAccount({
         client: publicClient,
         owner: toWebAuthnAccount({ credential }),
@@ -79,7 +79,7 @@ export function usePasskeyWallet() {
   }, [])
 
   const logout = useCallback(() => {
-    localStorage.removeItem('billswipe_passkey')
+    localStorage.removeItem('goodburn_passkey')
     setAccount(null); setAddress(null); setState('idle'); setError(null); setTxHash(null)
   }, [])
 
@@ -105,7 +105,7 @@ export function usePasskeyWallet() {
   }, [account])
 
   const restoreFromStorage = useCallback(async () => {
-    const raw = localStorage.getItem('billswipe_passkey')
+    const raw = localStorage.getItem('goodburn_passkey')
     if (!raw) return
     try {
       const { publicClient } = getTransports()

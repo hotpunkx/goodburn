@@ -1,6 +1,6 @@
 import { readBillMetadata, resolveBillMetadataUrl } from '../src/metadata-response'
 /**
- * BillSwipe on-chain indexer
+ * GoodBurn on-chain indexer
  *
  * Strategy:
  *  - Initial load: call billCount() then getBill(1..N) sequentially.
@@ -14,7 +14,7 @@ import { readBillMetadata, resolveBillMetadataUrl } from '../src/metadata-respon
 
 import { createPublicClient, http, parseAbiItem } from 'viem'
 import { ONCHAIN_CHAINS } from '../src/onchain-facts'
-import { BILLSWIPE_ABI } from '../src/contract'
+import { GOODBURN_ABI } from '../src/contract'
 
 // ── Chain IDs ─────────────────────────────────────────────────────────────────
 
@@ -49,12 +49,12 @@ const CHAIN_CFGS: ChainCfg[] = [
   {
     id:         ARC_TESTNET_ID,
     compassKey: 'Arc_Testnet',
-    contract:   (process.env.VITE_BILLSWIPE_ADDRESS ?? '0x628132116771354caab1d2c4385150a1c66ce15b').toLowerCase(),
+    contract:   (process.env.VITE_GOODBURN_ADDRESS ?? '0x628132116771354caab1d2c4385150a1c66ce15b').toLowerCase(),
   },
   {
     id:         ARC_MAINNET_ID,
     compassKey: 'Arc',
-    contract:   (process.env.VITE_BILLSWIPE_MAINNET_ADDRESS ?? '').toLowerCase(),
+    contract:   (process.env.VITE_GOODBURN_MAINNET_ADDRESS ?? '').toLowerCase(),
   },
 ]
 
@@ -179,7 +179,7 @@ async function fetchBillById(
     try {
       const raw = await client.readContract({
         address:      contract,
-        abi:          BILLSWIPE_ABI,
+        abi:          GOODBURN_ABI,
         functionName: 'getBill',
         args:         [id],
       })
@@ -278,7 +278,7 @@ async function indexChain(cfg: ChainCfg) {
     if (!initialised.has(cfg.id)) {
       console.log(`[indexer] chain=${cfg.id} initial load from billCount()`)
       const countRaw = await client.readContract({
-        address: contract, abi: BILLSWIPE_ABI, functionName: 'billCount',
+        address: contract, abi: GOODBURN_ABI, functionName: 'billCount',
       }) as bigint
       const count = Number(countRaw)
       console.log(`[indexer] chain=${cfg.id} loading ${count} bills (parallel, concurrency=4)`)

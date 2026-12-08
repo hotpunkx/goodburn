@@ -145,7 +145,7 @@ export function ExploreTab({ bills, onSelectCategory, onNavigate }: ExploreTabPr
               onClick={() => onSelectCategory('All')}
               style={{
                 background: 'var(--primary)',
-                color: '#181715',
+                color: 'var(--text-primary)',
                 border: '1px solid var(--border-strong)',
                 borderRadius: 6,
                 padding: '9px 16px',
@@ -188,14 +188,14 @@ export function ExploreTab({ bills, onSelectCategory, onNavigate }: ExploreTabPr
           {
             title: 'Benefactors',
             sub: 'Top patrons',
-            gradient: 'linear-gradient(135deg, #4f1d96 0%, #7c3aed 100%)',
+            gradient: 'linear-gradient(135deg, var(--primary) 0%, var(--primary-active) 100%)',
             count: CATEGORIES.length,
             action: () => onNavigate('leaderboard'),
           },
           {
             title: 'AI Agent',
             sub: 'Auto settlement',
-            gradient: 'linear-gradient(135deg, #064e3b 0%, #059669 100%)',
+            gradient: 'linear-gradient(135deg, var(--success) 0%, #1c4a39 100%)',
             count: 24,
             action: () => onNavigate('agent'),
           },

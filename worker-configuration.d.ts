@@ -7,8 +7,8 @@ interface __BaseEnv_Env {
 	ASSETS: Fetcher;
 	ARC_TESTNET_RPC: "https://rpc.testnet.arc.io";
 	ARC_MAINNET_RPC: "https://rpc.mainnet.arc.io";
-	BILLSWIPE_TESTNET_ADDRESS: "0x628132116771354caab1d2c4385150a1c66ce15b";
-	VITE_BILLSWIPE_ADDRESS: string;
+	GOODBURN_TESTNET_ADDRESS: "0x628132116771354caab1d2c4385150a1c66ce15b";
+	VITE_GOODBURN_ADDRESS: string;
 }
 declare namespace Cloudflare {
 	interface GlobalProps {
@@ -21,7 +21,7 @@ type StringifyValues<EnvType extends Record<string, unknown>> = {
 	[Binding in keyof EnvType]: EnvType[Binding] extends string ? EnvType[Binding] : string;
 };
 declare namespace NodeJS {
-	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "ARC_TESTNET_RPC" | "ARC_MAINNET_RPC" | "BILLSWIPE_TESTNET_ADDRESS" | "VITE_BILLSWIPE_ADDRESS">> {}
+	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "ARC_TESTNET_RPC" | "ARC_MAINNET_RPC" | "GOODBURN_TESTNET_ADDRESS" | "VITE_GOODBURN_ADDRESS">> {}
 }
 declare module "*.txt" {
 	const value: string;

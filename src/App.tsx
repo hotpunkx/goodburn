@@ -1,10 +1,12 @@
 import { GoodBurnLogo } from './components/GoodBurnLogo'
-import { AppearanceSelect, AppearanceToggle, useAppearance } from './components/AppearanceSelect'
+import { AppearanceToggle, useAppearance } from './components/AppearanceSelect'
+import CinematicThemeSwitcher from './components/ui/cinematic-theme-switcher'
 /**
- * BillSwipe — Upload bills. Bored billionaires pay them.
+ * GoodBurn — Upload bills. Bored billionaires pay them.
  * Built with Arc Studio · Arc Testnet + Mainnet · USDC
  */
-import { useState, useCallback, useEffect } from 'react'
+import { useState, useCallback, useEffect, lazy, Suspense } from 'react'
+import { Wallet } from 'lucide-react'
 import { ConnectKitButton } from 'connectkit'
 import { useSwitchChain, useDisconnect } from 'wagmi'
 import { useEffectiveAccount, WALLET_CONNECT_FROZEN } from './hooks/useDevAccount'
@@ -12,39 +14,39 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { HomePage }           from './components/HomePage'
 import { WelcomeCover, type UserRole, type ViewMode } from './components/WelcomeCover'
 import { DesktopShell }       from './components/DesktopShell'
-import { ExploreTab }         from './components/ExploreTab'
-import { DonationsTab }       from './components/DonationsTab'
-import { OnchainMatchModal }  from './components/OnchainMatchModal'
-import { SwipeTab }           from './components/SwipeTab'
-import { UploadTab }          from './components/UploadTab'
-import { MyBillsTab }         from './components/MyBillsTab'
-import { LeaderboardTab }     from './components/LeaderboardTab'
-import { AgentTab }           from './components/AgentTab'
-import { BridgeOutTab }       from './components/BridgeOutTab'
-import { AdminTab }           from './components/AdminTab'
-import { CrossChainPaySheet } from './components/CrossChainPaySheet'
-import { PasskeyWalletTab }   from './components/PasskeyWalletTab'
-import { SwapSheet }          from './components/SwapSheet'
-import { ForwardingSheet }    from './components/ForwardingSheet'
-import { ProfileDrawer }      from './components/ProfileDrawer'
-import { PaySheet }           from './components/PaySheet'
 import { MobileNav }          from './components/MobileNav'
 import { Confetti }           from './components/Confetti'
 import { ErrorBoundary }      from './components/ErrorBoundary'
 import { useBillEvents }      from './hooks/useBills'
 import { useProfile }         from './hooks/useProfile'
+
+const ExploreTab         = lazy(() => import('./components/ExploreTab').then(m => ({ default: m.ExploreTab })))
+const DonationsTab       = lazy(() => import('./components/DonationsTab').then(m => ({ default: m.DonationsTab })))
+const OnchainMatchModal  = lazy(() => import('./components/OnchainMatchModal').then(m => ({ default: m.OnchainMatchModal })))
+const SwipeTab           = lazy(() => import('./components/SwipeTab').then(m => ({ default: m.SwipeTab })))
+const UploadTab          = lazy(() => import('./components/UploadTab').then(m => ({ default: m.UploadTab })))
+const LeaderboardTab     = lazy(() => import('./components/LeaderboardTab').then(m => ({ default: m.LeaderboardTab })))
+const AgentTab           = lazy(() => import('./components/AgentTab').then(m => ({ default: m.AgentTab })))
+const BridgeOutTab       = lazy(() => import('./components/BridgeOutTab').then(m => ({ default: m.BridgeOutTab })))
+const AdminTab           = lazy(() => import('./components/AdminTab').then(m => ({ default: m.AdminTab })))
+const CrossChainPaySheet = lazy(() => import('./components/CrossChainPaySheet').then(m => ({ default: m.CrossChainPaySheet })))
+const PasskeyWalletTab   = lazy(() => import('./components/PasskeyWalletTab').then(m => ({ default: m.PasskeyWalletTab })))
+const SwapSheet          = lazy(() => import('./components/SwapSheet').then(m => ({ default: m.SwapSheet })))
+const ForwardingSheet    = lazy(() => import('./components/ForwardingSheet').then(m => ({ default: m.ForwardingSheet })))
+const ProfileDrawer      = lazy(() => import('./components/ProfileDrawer').then(m => ({ default: m.ProfileDrawer })))
+const PaySheet           = lazy(() => import('./components/PaySheet').then(m => ({ default: m.PaySheet })))
 import type { Tab, Bill, Category } from './types'
 import { isDonorEligible } from './donorEligibility'
 import {
   ARC_TESTNET_ID, ARC_MAINNET_ID,
-  BILLSWIPE_ADDRESS_BY_CHAIN, EXPLORER_BASE_BY_CHAIN,
-  isArcChain, isMainnetReady, getBillSwipeAddress,
+  GOODBURN_ADDRESS_BY_CHAIN, EXPLORER_BASE_BY_CHAIN,
+  isArcChain, isMainnetReady, getGoodBurnAddress,
   formatAddress, txUrl, addressUrl,
 } from './contract'
 import { ARC_MAINNET_CHAIN_ID } from './config'
 
 // suppress unused import warnings — re-exported for consumers
-void txUrl; void addressUrl; void getBillSwipeAddress
+void txUrl; void addressUrl; void getGoodBurnAddress
 
 // ── network label pill ────────────────────────────────────────────────────
 function NetworkPill({ chainId }: { chainId: number | undefined }) {
@@ -55,18 +57,43 @@ function NetworkPill({ chainId }: { chainId: number | undefined }) {
       style={{
         alignItems: 'center', gap: 6,
         background: 'var(--s1)', border: '1px solid var(--line)',
-        borderRadius: 8, padding: '4px 9px', flexShrink: 0,
+        borderRadius: 99, padding: '4px 10px', flexShrink: 0,
       }}
     >
-      <span style={{
-        width: 6, height: 6, borderRadius: '50%',
-        background: isMainnet ? 'var(--gold)' : 'var(--ok)',
-      }} />
-      <span style={{ font: '600 11px var(--mono)', color: 'var(--ink2)', letterSpacing: '0.02em' }}>
-        {isMainnet ? 'Arc 5042' : 'Arc Testnet'}
+      <span style={{ font: '600 12px var(--sans)', color: 'var(--ink2)' }}>
+        {isMainnet ? 'Base' : 'Base Sepolia'}
       </span>
     </div>
   )
+}
+
+const TAB_PATH: Record<Tab, string> = {
+  home: '/',
+  swipe: '/swipe',
+  explore: '/explore',
+  donations: '/donations',
+  upload: '/upload',
+  mybills: '/my-bills',
+  leaderboard: '/leaderboard',
+  agent: '/agent',
+  bridge: '/bridge',
+  wallets: '/wallets',
+  admin: '/admin',
+}
+
+function parseTabFromPath(pathname: string): Tab {
+  const norm = pathname.replace(/\/+$/, '') || '/'
+  if (norm === '/mybills') return 'mybills'
+  const match = (Object.entries(TAB_PATH) as [Tab, string][]).find(([, p]) => p === norm)
+  return match ? match[0] : 'home'
+}
+
+function safeStorageGet(key: string): string | null {
+  try { return localStorage.getItem(key) } catch { return null }
+}
+
+function safeStorageSet(key: string, value: string) {
+  try { localStorage.setItem(key, value) } catch { /* ignore private mode */ }
 }
 
 export default function App() {
@@ -76,11 +103,52 @@ export default function App() {
     }
     return null
   })
-  const [tab,          setTab]          = useState<Tab>(() => (focusBillId ? 'swipe' : 'home'))
-  const [showWelcome,  setShowWelcome]  = useState<boolean>(() => !focusBillId)
-  const [userRole,     setUserRole]     = useState<UserRole>('donor')
-  const [viewMode,     setViewMode]     = useState<ViewMode>('desktop')
-  const [swipeCategory, setSwipeCategory] = useState<Category | 'All'>('All')
+  const [tab, setTabState] = useState<Tab>(() => {
+    if (focusBillId) return 'swipe'
+    if (typeof window !== 'undefined') return parseTabFromPath(window.location.pathname)
+    return 'home'
+  })
+  const [showWelcome, setShowWelcome] = useState<boolean>(() => {
+    if (focusBillId) return false
+    if (typeof window !== 'undefined') return parseTabFromPath(window.location.pathname) === 'home'
+    return true
+  })
+  const [userRole, setUserRole] = useState<UserRole>(() =>
+    safeStorageGet('goodburn_role') === 'requester' ? 'requester' : 'donor'
+  )
+  const [viewMode, setViewMode] = useState<ViewMode>(() =>
+    safeStorageGet('goodburn_view_mode') === 'mobile' ? 'mobile' : 'desktop'
+  )
+  const [swipeCategory, setSwipeCategory] = useState<Category | 'All'>(() => {
+    if (typeof window !== 'undefined') {
+      return (new URLSearchParams(window.location.search).get('cat') as Category | null) || 'All'
+    }
+    return 'All'
+  })
+
+  const setTab = useCallback((next: Tab) => {
+    setTabState(next)
+    if (typeof window !== 'undefined') {
+      const nextPath = TAB_PATH[next]
+      const currentNorm = window.location.pathname.replace(/\/+$/, '') || '/'
+      if (currentNorm !== nextPath) {
+        window.history.pushState(null, '', nextPath)
+      }
+    }
+  }, [])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const onPopState = () => {
+      const next = parseTabFromPath(window.location.pathname)
+      setTabState(next)
+    }
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [])
+
+  useEffect(() => { safeStorageSet('goodburn_role', userRole) }, [userRole])
+  useEffect(() => { safeStorageSet('goodburn_view_mode', viewMode) }, [viewMode])
   const appearance = useAppearance()
   const [confetti,     setConfetti]     = useState(false)
   const [discoverCelebrations, setDiscoverCelebrations] = useState(0)
@@ -122,7 +190,7 @@ export default function App() {
   // Mainnet is configured but contract address not yet set
   const mainnetUnconfigured = isMainnet && !isMainnetReady()
 
-  const contractAddress = BILLSWIPE_ADDRESS_BY_CHAIN[activeChainId as keyof typeof BILLSWIPE_ADDRESS_BY_CHAIN]
+  const contractAddress = GOODBURN_ADDRESS_BY_CHAIN[activeChainId as keyof typeof GOODBURN_ADDRESS_BY_CHAIN]
   const explorerBase    = EXPLORER_BASE_BY_CHAIN[activeChainId as keyof typeof EXPLORER_BASE_BY_CHAIN]
 
 
@@ -142,10 +210,11 @@ export default function App() {
     return (
       <WelcomeCover
         appearance={<AppearanceToggle {...appearance} />}
-        onComplete={({ role, viewMode: pickedView }) => {
+        onComplete={({ role, viewMode: pickedView, targetTab }) => {
           setUserRole(role)
           setViewMode(pickedView)
           setShowWelcome(false)
+          setTab(targetTab ?? 'home')
         }}
       />
     )
@@ -164,8 +233,8 @@ export default function App() {
               onClick={show}
               style={{
                 ...btn,
-                background: 'linear-gradient(140deg, #d4af37, #b88f32)',
-                color: '#0c0d10',
+                background: 'var(--primary)',
+                color: 'var(--on-primary)',
                 border: '1px solid rgba(255,255,255,0.2)',
                 padding: '8px 13px',
                 borderRadius: 12,
@@ -199,14 +268,14 @@ export default function App() {
               }}
               aria-label="Account menu" aria-expanded={dropdownOpen}
             >
-              <span style={{ fontSize: 13 }}>{profile.patronTier.badge}</span>
-              <span style={{ font: '600 12px var(--mono)', color: 'var(--gold)', letterSpacing: '-0.2px' }}>
+              <span style={{ fontSize: 14 }}>{profile.patronTier.badge}</span>
+              <span style={{ font: '600 14px var(--sans)', color: 'var(--gold)', fontVariantNumeric: 'tabular-nums' }}>
                 {profile.displayMoniker}
               </span>
               <motion.span
                 animate={{ rotate: dropdownOpen ? 180 : 0 }}
                 transition={{ duration: 0.15 }}
-                style={{ fontSize: 9, color: 'var(--mute)', display: 'inline-block' }}
+                style={{ fontSize: 10, color: 'var(--mute)', display: 'inline-block' }}
               >
                 ▼
               </motion.span>
@@ -238,15 +307,15 @@ export default function App() {
                 >
                   <div style={{ padding: '8px 10px 10px', borderBottom: '1px solid var(--line)' }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--gold)' }}>
+                      <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--gold)' }}>
                         {profile.patronTier.badge} {profile.patronTier.name}
                       </span>
-                      <span style={{ fontSize: 11, color: isDevBypass ? 'var(--gold)' : 'var(--ok)', fontFamily: 'var(--mono)', fontWeight: 600 }}>
-                        {isDevBypass ? 'DEV MODE' : 'Arc Blockchain'}
+                      <span style={{ fontSize: 12, color: isDevBypass ? 'var(--gold)' : 'var(--ok)', fontWeight: 600 }}>
+                        {isDevBypass ? 'Dev mode' : 'Arc'}
                       </span>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
-                      <span style={{ fontSize: 12, fontFamily: 'var(--mono)', color: 'var(--ink2)' }}>
+                      <span style={{ fontSize: 14, fontVariantNumeric: 'tabular-nums', color: 'var(--ink2)' }}>
                         {address ? formatAddress(address) : ''}
                       </span>
                       <button
@@ -271,7 +340,7 @@ export default function App() {
 
                   <div style={{ padding: '6px 0', display: 'flex', flexDirection: 'column', gap: 2 }}>
                     <button
-                      onClick={() => { setDropdownOpen(false); setProfileOpen(true) }}
+                      onClick={() => { setDropdownOpen(false); setTab('wallets') }}
                       style={{
                         display: 'flex', alignItems: 'center', gap: 10,
                         width: '100%', padding: '9px 12px', borderRadius: 9,
@@ -279,32 +348,12 @@ export default function App() {
                         fontSize: 14, cursor: 'pointer', textAlign: 'left',
                       }}
                     >
-                      <span style={{ fontSize: 16 }}>🏛️</span>
+                      <Wallet size={16} strokeWidth={1.75} style={{ flexShrink: 0, color: 'var(--mute)' }} />
                       <div style={{ flex: 1 }}>
-                        <span style={{ display: 'block', fontWeight: 600 }}>Executive Profile Hub</span>
-                        <span style={{ display: 'block', fontSize: 12, color: 'var(--mute)' }}>Portfolio, receipts &amp; impact</span>
+                        <span style={{ display: 'block', fontWeight: 600 }}>Wallets &amp; Identity</span>
+                        <span style={{ display: 'block', fontSize: 12, color: 'var(--mute)' }}>Passkey &amp; social login</span>
                       </div>
                     </button>
-
-                    <button
-                      onClick={() => { setDropdownOpen(false); setProfileOpen(true) }}
-                      style={{
-                        display: 'flex', alignItems: 'center', gap: 10,
-                        width: '100%', padding: '9px 12px', borderRadius: 9,
-                        background: 'transparent', border: 0, color: 'var(--ink)',
-                        fontSize: 14, cursor: 'pointer', textAlign: 'left',
-                      }}
-                    >
-                      <span style={{ fontSize: 16 }}>⭐</span>
-                      <div style={{ flex: 1 }}>
-                        <span style={{ display: 'block', fontWeight: 600 }}>Starred Bills</span>
-                        <span style={{ display: 'block', fontSize: 12, color: 'var(--mute)' }}>
-                          {profile.bookmarks.size} saved to pay later
-                        </span>
-                      </div>
-                    </button>
-
-                    <AppearanceSelect {...appearance} />
 
                     {address && (
                       <a
@@ -323,6 +372,42 @@ export default function App() {
                         <span style={{ flex: 1, fontWeight: 500 }}>View on ArcScan</span>
                       </a>
                     )}
+
+                    {/* Network Switcher */}
+                    <div style={{ padding: '8px 12px 4px', borderTop: '1px solid var(--line)', marginTop: 4 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                        <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--mute)' }}>Network</span>
+                        <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--gold)' }}>
+                          {isMainnet ? 'Arc Mainnet' : 'Arc Testnet'}
+                        </span>
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                        <button
+                          type="button"
+                          onClick={() => switchChain({ chainId: ARC_TESTNET_ID })}
+                          style={{
+                            padding: '6px 0', borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: 'pointer',
+                            border: activeChainId === ARC_TESTNET_ID ? '1px solid var(--primary)' : '1px solid var(--line)',
+                            background: activeChainId === ARC_TESTNET_ID ? 'var(--accent-subtle)' : 'transparent',
+                            color: activeChainId === ARC_TESTNET_ID ? 'var(--gold)' : 'var(--ink)',
+                          }}
+                        >
+                          Testnet
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => switchChain({ chainId: ARC_MAINNET_CHAIN_ID })}
+                          style={{
+                            padding: '6px 0', borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: 'pointer',
+                            border: isMainnet ? '1px solid var(--primary)' : '1px solid var(--line)',
+                            background: isMainnet ? 'var(--accent-subtle)' : 'transparent',
+                            color: isMainnet ? 'var(--gold)' : 'var(--ink)',
+                          }}
+                        >
+                          Mainnet
+                        </button>
+                      </div>
+                    </div>
                   </div>
 
                   {!isDevBypass && (
@@ -352,6 +437,7 @@ export default function App() {
 
   const mainContent = (
     <div key={tab} style={{ minHeight: '60vh', width: '100%' }}>
+      <Suspense fallback={<div style={{ padding: 32, textAlign: 'center', color: 'var(--mute)', fontSize: 13 }}>Loading…</div>}>
       {tab === 'home' && (
         <ErrorBoundary fallbackTitle="Overview Error">
           <HomePage
@@ -401,6 +487,8 @@ export default function App() {
           <DonationsTab
             bills={bills}
             activity={activity}
+            leaderboard={leaderboard}
+            loading={loading}
             onOpenPay={setPaySheetBill}
             onOpenVerified={(b, txHash) => setVerifiedMatch({ bill: b, txHash })}
             onBatchPaid={(paidBills) => {
@@ -468,6 +556,7 @@ export default function App() {
           <AdminTab adminAddress={address} onSynced={() => { void refetch() }} />
         </ErrorBoundary>
       )}
+      </Suspense>
     </div>
   )
 
@@ -559,7 +648,7 @@ export default function App() {
         <div
           className={`${useDesktopShell ? 'lg:hidden ' : ''}${
             viewMode === 'mobile'
-              ? 'w-full sm:max-w-[420px] mx-auto sm:border-2 sm:border-[#181715] sm:rounded-[32px] sm:shadow-[8px_8px_0_#181715] sm:bg-[var(--bg)] sm:overflow-hidden sm:flex sm:flex-col sm:h-[min(840px,calc(100dvh-72px))]'
+              ? 'w-full sm:max-w-[420px] mx-auto sm:border-2 sm:border-[var(--border-strong)] sm:rounded-[32px] sm:shadow-[var(--shadow-modal)] sm:bg-[var(--bg)] sm:overflow-hidden sm:flex sm:flex-col sm:h-[min(840px,calc(100dvh-72px))]'
               : isHomeFullCover
               ? 'w-full max-w-none p-0 m-0'
               : 'px-3 sm:px-4 pt-2.5 mx-auto max-w-[1040px]'
@@ -572,7 +661,7 @@ export default function App() {
         >
           {viewMode === 'mobile' && (
             <div className="hidden sm:flex items-center justify-center pt-2.5 pb-1 shrink-0">
-              <div style={{ width: 64, height: 5, borderRadius: 99, background: '#181715', opacity: 0.85 }} />
+              <div style={{ width: 64, height: 5, borderRadius: 99, background: 'var(--text-primary)', opacity: 0.85 }} />
             </div>
           )}
 
@@ -596,7 +685,8 @@ export default function App() {
             gap: 8,
             padding: isHomeFullCover ? '12px 24px' : '4px 2px 10px',
             marginBottom: isHomeFullCover ? 0 : 8,
-            borderBottom: '1px solid var(--line-soft)',
+            borderBottom: tab === 'home' ? 'none' : '1px solid var(--line-soft)',
+            background: tab === 'home' ? 'transparent' : undefined,
             flexWrap: 'nowrap',
             width: '100%',
             maxWidth: isHomeFullCover ? 1440 : undefined,
@@ -615,7 +705,13 @@ export default function App() {
             <span className="requester-home-network">{isMainnet ? 'Arc Mainnet' : 'Arc Testnet'}</span>
           )}
 
-          {tab === 'home' && <AppearanceSelect {...appearance} compact />}
+          {tab === 'home' && (
+            <CinematicThemeSwitcher
+              compact
+              isDark={appearance.resolvedTheme === 'dark'}
+              onToggle={() => appearance.choose(appearance.resolvedTheme === 'dark' ? 'light' : 'dark')}
+            />
+          )}
 
           {/* Account and network controls */}
           {tab !== 'home' && (
@@ -647,7 +743,7 @@ export default function App() {
                   ...btn,
                   padding: '7px 11px',
                   fontSize: 12,
-                  ...(tab === 'admin' ? { background: '#181715', color: '#fff' } : {}),
+                  ...(tab === 'admin' ? { background: 'var(--text-primary)', color: 'var(--surface)' } : {}),
                 }}
               >
                 {tab === 'admin' ? '← Back' : 'Admin'}
@@ -665,8 +761,8 @@ export default function App() {
             borderRadius: 14, padding: '12px 14px', marginBottom: 16,
             font: '500 12px var(--sans)', color: 'var(--gold)', lineHeight: 1.5,
           }}>
-            <b>Mainnet contract not configured.</b> Deploy BillSwipe.sol to Arc Mainnet (chain ID 5042)
-            from your own wallet, then set <code style={{ background: 'rgba(0,0,0,.25)', padding: '1px 5px', borderRadius: 4 }}>VITE_BILLSWIPE_MAINNET_ADDRESS=0x…</code> in{' '}
+            <b>Mainnet contract not configured.</b> Deploy GoodBurn.sol to Base Mainnet and set <code>VITE_GOODBURN_MAINNET_ADDRESS</code> in <code>.env</code>. (chain ID 5042)
+            from your own wallet, then set <code style={{ background: 'rgba(0,0,0,.25)', padding: '1px 5px', borderRadius: 4 }}>VITE_GOODBURN_MAINNET_ADDRESS=0x…</code> in{' '}
             <code style={{ background: 'rgba(0,0,0,.25)', padding: '1px 5px', borderRadius: 4 }}>.env</code>.
           </div>
         )}
@@ -685,6 +781,7 @@ export default function App() {
                 billsOpenCount={billsOpen}
                 activeChainId={activeChainId}
                 onSwitchChain={(id) => switchChain({ chainId: id })}
+                onOpenProfile={() => setProfileOpen(true)}
               />
             </div>
           )}
@@ -692,6 +789,7 @@ export default function App() {
       </div>
 
       {/* ── SHARED MODALS & SHEETS ──────────────────────────────────────── */}
+      <Suspense fallback={null}>
       <CrossChainPaySheet
         bill={xChainBill}
         onClose={() => setXChainBill(null)}
@@ -727,6 +825,7 @@ export default function App() {
         myBills={profile.myBills}
         totalReliefUSD={profile.totalReliefUSD}
         onPayBill={(b) => setPaySheetBill(b)}
+        appearance={appearance}
       />
 
       <PaySheet
@@ -751,6 +850,7 @@ export default function App() {
         onClose={() => setVerifiedMatch(null)}
         onViewDonations={() => { setVerifiedMatch(null); setTab('donations') }}
       />
+      </Suspense>
 
       {/* ── MOBILE BOTTOM NAVIGATION BAR & DRAWER (hidden on Home, Requester, and PC DesktopShell) ── */}
       {tab !== 'home' && tab !== 'upload' && tab !== 'mybills' && (
@@ -761,6 +861,7 @@ export default function App() {
           billsOpenCount={billsOpen}
           activeChainId={activeChainId}
           onSwitchChain={(id) => switchChain({ chainId: id })}
+          onOpenProfile={() => setProfileOpen(true)}
         />
         </div>
       )}

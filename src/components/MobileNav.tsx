@@ -12,18 +12,14 @@ import {
   ArrowLeftRight,
   ExternalLink,
   X,
-  CheckCircle2,
   User,
+  Landmark,
 } from 'lucide-react'
 import type { Tab } from '../types'
 import {
-  ARC_TESTNET_ID,
-  ARC_MAINNET_ID,
   EXPLORER_BASE_BY_CHAIN,
-  BILLSWIPE_ADDRESS_BY_CHAIN,
-  formatAddress,
+  GOODBURN_ADDRESS_BY_CHAIN,
 } from '../contract'
-import { ARC_MAINNET_CHAIN_ID } from '../config'
 import './profile-surfaces.css'
 
 interface MobileNavProps {
@@ -32,11 +28,11 @@ interface MobileNavProps {
   billsOpenCount?: number
   activeChainId: number
   onSwitchChain?: (chainId: number) => void
+  onOpenProfile?: () => void
   contained?: boolean
 }
 
 const MORE_TABS: { id: Tab; label: string; desc: string; icon: React.ElementType; color: string }[] = [
-  { id: 'leaderboard', label: 'Benefactors', desc: 'Top patrons & settlement ledger', icon: Trophy, color: 'var(--gold)' },
   { id: 'agent', label: 'Billionaire Agent', desc: 'ERC-8004 algorithmic settlement', icon: Bot, color: 'var(--gold)' },
   { id: 'bridge', label: 'Settlement Bridge', desc: 'Circle CCTP cross-chain bridge', icon: ArrowLeftRight, color: 'var(--ink)' },
 ]
@@ -46,7 +42,7 @@ export function MobileNav({
   onSelectTab,
   billsOpenCount = 0,
   activeChainId,
-  onSwitchChain,
+  onOpenProfile,
   contained = false,
 }: MobileNavProps) {
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -61,7 +57,7 @@ export function MobileNav({
     setDrawerOpen(false)
   }
 
-  const contractAddress = BILLSWIPE_ADDRESS_BY_CHAIN[activeChainId as keyof typeof BILLSWIPE_ADDRESS_BY_CHAIN]
+  const contractAddress = GOODBURN_ADDRESS_BY_CHAIN[activeChainId as keyof typeof GOODBURN_ADDRESS_BY_CHAIN]
   const explorerBase = EXPLORER_BASE_BY_CHAIN[activeChainId as keyof typeof EXPLORER_BASE_BY_CHAIN]
 
   return (
@@ -91,7 +87,6 @@ export function MobileNav({
             { id: 'swipe' as Tab, label: 'Discover', icon: Compass, badge: 0 },
             { id: 'explore' as Tab, label: 'Explore', icon: LayoutGrid, badge: 0 },
             { id: 'donations' as Tab, label: 'Impact', icon: HeartHandshake, badge: billsOpenCount },
-            { id: 'wallets' as Tab, label: 'Wallet', icon: Wallet, badge: 0 },
           ].map(({ id, label, icon: Icon, badge }) => {
             const active = currentTab === id
             return (
@@ -200,6 +195,50 @@ export function MobileNav({
                 </button>
               </div>
 
+              {/* Executive Profile Hub (Primary Profile Action) */}
+              {onOpenProfile && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDrawerOpen(false)
+                    onOpenProfile()
+                  }}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 12,
+                    padding: '13px 14px',
+                    marginBottom: 14,
+                    borderRadius: 16,
+                    border: '1px solid var(--primary)',
+                    background: 'var(--accent-subtle)',
+                    color: 'var(--ink)',
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <div
+                    style={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: 10,
+                      background: 'var(--primary)',
+                      color: 'var(--on-primary)',
+                      display: 'grid',
+                      placeItems: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Landmark size={18} />
+                  </div>
+                  <div style={{ flex: 1 }}>
+                    <b style={{ display: 'block', fontSize: 14, fontWeight: 700 }}>Executive Profile Hub</b>
+                    <span style={{ fontSize: 12, color: 'var(--mute)' }}>Portfolio, receipts &amp; appearance</span>
+                  </div>
+                </button>
+              )}
+
               {/* Grid of secondary tabs */}
               <div className="services-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10, marginBottom: 20 }}>
                 {MORE_TABS.map(({ id, label, desc, icon: Icon, color }) => {
@@ -234,46 +273,6 @@ export function MobileNav({
                     </button>
                   )
                 })}
-              </div>
-
-              {/* Network Switcher Section */}
-              <div className="services-network" style={{ background: 'var(--s1)', border: '1px solid var(--line)', borderRadius: 16, padding: '12px 14px', marginBottom: 14 }}>
-                <div className="services-network-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                  <span className="services-network-label" style={{ fontSize: 12, fontWeight: 600, color: 'var(--mute)', textTransform: 'uppercase', letterSpacing: '.05em' }}>Network</span>
-                  <span style={{ fontSize: 11, color: 'var(--gold)', fontWeight: 600 }}>
-                    {activeChainId === ARC_MAINNET_ID ? 'Arc Mainnet (5042)' : 'Arc Testnet (5042002)'}
-                  </span>
-                </div>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button
-                    className="services-network-choice"
-                    onClick={() => onSwitchChain?.(ARC_TESTNET_ID)}
-                    style={{
-                      flex: 1, padding: '9px 0', borderRadius: 10, fontSize: 13, fontWeight: 600,
-                      border: activeChainId === ARC_TESTNET_ID ? '1px solid var(--primary)' : '1px solid var(--line)',
-                      background: activeChainId === ARC_TESTNET_ID ? 'var(--accent-subtle)' : 'transparent',
-                      color: activeChainId === ARC_TESTNET_ID ? 'var(--gold)' : 'var(--ink)',
-                      display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-                    }}
-                  >
-                    {activeChainId === ARC_TESTNET_ID && <CheckCircle2 size={14} />}
-                    Testnet
-                  </button>
-                  <button
-                    className="services-network-choice"
-                    onClick={() => onSwitchChain?.(ARC_MAINNET_CHAIN_ID)}
-                    style={{
-                      flex: 1, padding: '9px 0', borderRadius: 10, fontSize: 13, fontWeight: 600,
-                      border: activeChainId === ARC_MAINNET_ID ? '1px solid var(--primary)' : '1px solid var(--line)',
-                      background: activeChainId === ARC_MAINNET_ID ? 'var(--accent-subtle)' : 'transparent',
-                      color: activeChainId === ARC_MAINNET_ID ? 'var(--gold)' : 'var(--ink)',
-                      display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-                    }}
-                  >
-                    {activeChainId === ARC_MAINNET_ID && <CheckCircle2 size={14} />}
-                    Mainnet
-                  </button>
-                </div>
               </div>
 
               {/* Explorer Link */}

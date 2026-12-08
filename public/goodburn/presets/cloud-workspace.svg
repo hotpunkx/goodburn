@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 360" fill="none">
+  <rect width="800" height="360" fill="#1C2026"/>
+  <circle cx="680" cy="90" r="175" fill="#C9A76B" fill-opacity="0.22"/>
+  <circle cx="110" cy="290" r="165" fill="#B94734" fill-opacity="0.2"/>
+  <rect x="44" y="44" width="712" height="272" rx="20" stroke="#FAF6EF" stroke-opacity="0.14" stroke-width="1.5"/>
+  <g transform="translate(88 124)">
+    <rect x="8" y="8" width="96" height="96" rx="24" fill="#FAF6EF" fill-opacity="0.08" stroke="#C9A76B" stroke-width="2"/>
+    <rect x="30" y="34" width="52" height="44" rx="8" stroke="#FAF6EF" stroke-width="2.5"/>
+    <path d="M30 48H82" stroke="#C9A76B" stroke-width="2.5"/>
+  </g>
+  <text x="236" y="168" fill="#FAF6EF" font-family="Georgia, serif" font-size="38" font-weight="700">Design &amp; Cloud Stack</text>
+  <text x="236" y="208" fill="#C9A76B" font-family="system-ui, sans-serif" font-size="18" font-weight="600" letter-spacing="1.5">CREATOR &amp; STUDENT WORKSPACE</text>
+</svg>

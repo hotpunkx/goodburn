@@ -28,6 +28,8 @@ import { useEffectiveAccount } from '../hooks/useDevAccount'
 import { useUSDCBalance } from '../hooks/useUSDCBalance'
 import { ConnectWalletButton } from './ConnectWalletButton'
 import { PaySheet } from './PaySheet'
+import { BillDetailModal } from './swipe/BillDetailModal'
+import { GivingControlsSidebar } from './swipe/GivingControlsSidebar'
 import CardDeckCarousel, { type Slide, type CardDeckControls } from './ui/card-deck-carousel'
 import './goodburn-discover.css'
 import type { ActivityItem, Bill, Category, Tab } from '../types'
@@ -98,7 +100,7 @@ export function SwipeTab({
 
   const [bookmarks, setBookmarks] = useState<Set<string>>(() => {
     try {
-      const saved = localStorage.getItem('billswipe_bookmarks')
+      const saved = localStorage.getItem('goodburn_bookmarks')
       return saved ? new Set<string>(JSON.parse(saved)) : new Set<string>()
     } catch {
       return new Set<string>()
@@ -124,7 +126,7 @@ export function SwipeTab({
       const next = new Set(prev)
       if (next.has(idStr)) next.delete(idStr)
       else next.add(idStr)
-      try { localStorage.setItem('billswipe_bookmarks', JSON.stringify(Array.from(next))) } catch {}
+      try { localStorage.setItem('goodburn_bookmarks', JSON.stringify(Array.from(next))) } catch {}
       return next
     })
     if ('vibrate' in navigator) {
@@ -421,6 +423,7 @@ export function SwipeTab({
       borderRadius: '50%',
       background: bg,
       border: '1px solid var(--border-strong)',
+      boxShadow: 'var(--shadow-sm), 0 0 0 3px var(--background)',
       display: 'grid',
       placeItems: 'center',
       cursor: 'pointer',
@@ -431,13 +434,13 @@ export function SwipeTab({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        gap: 11,
+        gap: 12,
         width: '100%',
         marginTop: -28,
         position: 'relative',
         zIndex: 25,
       }}>
-        {/* 1. Rewind */}
+        {/* 1. Rewind (Small) */}
         <button
           type="button"
           className="deck-action-btn"
@@ -445,14 +448,14 @@ export function SwipeTab({
             if ('vibrate' in navigator) { try { navigator.vibrate(10) } catch {} }
             controls.pullBack()
           }}
-          style={{ ...actionCircle(46, 'var(--surface-muted)'), color: 'var(--text-primary)' }}
+          style={{ ...actionCircle(48, 'var(--surface-muted)'), color: 'var(--text-secondary)' }}
           aria-label="Rewind"
           title="Rewind"
         >
           <RotateCcw size={18} strokeWidth={2.2} />
         </button>
 
-        {/* 2. Pass (Crisp White + Ink X) */}
+        {/* 2. Pass / Skip (Large) */}
         <button
           type="button"
           className="deck-action-btn deck-action-btn--lg"
@@ -460,31 +463,14 @@ export function SwipeTab({
             if ('vibrate' in navigator) { try { navigator.vibrate(12) } catch {} }
             controls.throwLeft()
           }}
-          style={{ ...actionCircle(54, 'var(--surface)'), color: 'var(--text-secondary)' }}
+          style={{ ...actionCircle(64, 'var(--surface)'), color: 'var(--error)' }}
           aria-label="Pass"
           title="Pass"
         >
-          <X size={24} strokeWidth={2.8} />
+          <X size={26} strokeWidth={2.6} />
         </button>
 
-        {/* 3. Star / Bookmark (Butter Yellow) */}
-        <button
-          type="button"
-          className="deck-action-btn"
-          onClick={() => {
-            toggleBookmark(billKey(currentBill))
-          }}
-          style={{
-            ...actionCircle(46, isBookmarked ? 'var(--accent-subtle)' : 'var(--surface)'),
-            color: 'var(--text-primary)',
-          }}
-          aria-label={isBookmarked ? 'Remove bookmark' : 'Star bill'}
-          title="Star Bill"
-        >
-          <Star size={19} strokeWidth={2.2} fill={isBookmarked ? 'var(--primary)' : 'none'} />
-        </button>
-
-        {/* 4. Settle / Pay (Burnt Terracotta Hero Circle) */}
+        {/* 3. Settle / Pay (Large Hero) */}
         <button
           type="button"
           className="deck-action-btn deck-action-btn--lg"
@@ -492,26 +478,28 @@ export function SwipeTab({
             if ('vibrate' in navigator) { try { navigator.vibrate(18) } catch {} }
             setPayBill(currentBill)
           }}
-          style={{ ...actionCircle(72, 'var(--primary)'), color: 'var(--on-primary)' }}
+          style={{ ...actionCircle(64, 'var(--primary)'), color: 'var(--on-primary)' }}
           aria-label="Settle bill"
           title={`Settle $${(Number(currentBill.amount) / 1e6).toFixed(0)} USDC`}
         >
-          <DollarSign size={25} strokeWidth={2.8} />
+          <DollarSign size={26} strokeWidth={2.6} />
         </button>
 
-        {/* 5. Bridge / Quick Pay (Sage Mint Circle) */}
+        {/* 4. Star / Bookmark (Small) */}
         <button
           type="button"
           className="deck-action-btn"
           onClick={() => {
-            if (onCrossChainPay) onCrossChainPay(currentBill)
-            else setPayBill(currentBill)
+            toggleBookmark(billKey(currentBill))
           }}
-          style={{ ...actionCircle(46, 'var(--success-bg)'), color: 'var(--text-primary)' }}
-          aria-label="Cross-chain bridge pay"
-          title="Cross-Chain Bridge / Partial Pay"
+          style={{
+            ...actionCircle(48, isBookmarked ? 'var(--accent-subtle)' : 'var(--surface)'),
+            color: isBookmarked ? 'var(--primary)' : 'var(--text-primary)',
+          }}
+          aria-label={isBookmarked ? 'Remove bookmark' : 'Star bill'}
+          title="Star Bill"
         >
-          <Zap size={18} strokeWidth={2.3} />
+          <Star size={18} strokeWidth={2.2} fill={isBookmarked ? 'var(--primary)' : 'none'} />
         </button>
       </div>
     )
@@ -519,168 +507,19 @@ export function SwipeTab({
 
   // ── Expanded Full Bill Detail View ───────────────────────────────────────
   if (expandedDetail && currentSlide && currentCarouselBill) {
-    const hasPhoto = Boolean(currentSlide.image)
-    const fundedPct = currentSlide.amountUSD && currentSlide.amountUSD > 0
-      ? Math.min(100, Math.round(((currentSlide.fundedUSD ?? 0) / currentSlide.amountUSD) * 100))
-      : 0
-
-  return (
-      <div style={{ maxWidth: 440, margin: '0 auto', width: '100%', paddingBottom: 16 }}>
-        <div style={{
-          position: 'relative',
-          width: '100%',
-          aspectRatio: '4 / 4.2',
-          borderRadius: 24,
-          overflow: 'hidden',
-          border: '1px solid var(--line2)',
-          boxShadow: 'var(--shadow-lg)',
-          background: hasPhoto ? 'var(--card)' : 'var(--surface)',
-        }}>
-          {currentSlide.image && (
-            <img
-              src={currentSlide.image}
-              alt={currentSlide.title || 'Bill'}
-              style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
-            />
-          )}
-          <div style={{
-            position: 'absolute', inset: 0, padding: 18,
-            display: 'flex', flexDirection: 'column', justifyContent: hasPhoto ? 'flex-end' : 'center',
-            background: hasPhoto ? 'linear-gradient(180deg, rgba(12,13,18,0.12) 0%, rgba(12,13,18,0.2) 55%, rgba(10,11,15,0.88) 95%)' : 'transparent',
-          }}>
-            {!hasPhoto && (
-              <button
-                type="button"
-                onClick={() => setExpandedDetail(false)}
-                style={{ position: 'absolute', top: 16, right: 16, width: 36, height: 36, borderRadius: '50%', background: 'var(--surface-raised)', border: '1px solid var(--border)', color: 'var(--text-primary)', display: 'grid', placeItems: 'center', cursor: 'pointer' }}
-                aria-label="Collapse bill details"
-              >
-                <ChevronDown size={18} />
-              </button>
-            )}
-            {hasPhoto ? (
-              <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span style={{ font: '700 32px/1 var(--sans)', fontVariantNumeric: 'tabular-nums', color: '#ffffff' }}>
-                      ${(currentSlide.amountUSD ?? 0).toLocaleString('en-US', { maximumFractionDigits: 6 })}
-                    </span>
-                    {currentCarouselBill.verificationStatus === 'verified' && <BadgeCheck size={19} color="var(--success)" aria-label="Verified" />}
-                  </div>
-                  <p style={{ font: '600 16px/1.3 var(--sans)', color: '#f8fafc', marginTop: 4 }}>{currentSlide.title}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setExpandedDetail(false)}
-                  style={{ width: 36, height: 36, borderRadius: '50%', background: 'rgba(18,19,24,0.68)', border: '1px solid rgba(255,255,255,0.2)', color: '#fff', display: 'grid', placeItems: 'center', cursor: 'pointer' }}
-                  aria-label="Collapse bill details"
-                >
-                  <ChevronDown size={18} />
-                </button>
-              </div>
-            ) : (
-              <div style={{ display: 'grid', gap: 14, paddingTop: 28 }}>
-                <span style={{ color: 'var(--primary)', font: '700 12px/1.4 var(--font-body)' }}>{currentSlide.category || 'Request'}</span>
-                <h2 style={{ color: 'var(--text-primary)', font: '500 clamp(34px, 9vw, 44px)/1.04 var(--font-display)', letterSpacing: '-.025em', overflowWrap: 'anywhere' }}>{currentSlide.title}</h2>
-                {currentSlide.caption && <p style={{ color: 'var(--text-secondary)', font: '400 14px/1.55 var(--font-body)' }}>{currentSlide.caption}</p>}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text-primary)' }}>
-                  <span style={{ font: '700 22px/1.2 var(--font-body)', fontVariantNumeric: 'tabular-nums' }}>${(currentSlide.fundedUSD ?? 0).toLocaleString('en-US', { maximumFractionDigits: 2 })}</span>
-                  <span style={{ color: 'var(--text-secondary)', font: '500 13px/1.4 var(--font-body)' }}>of ${(currentSlide.amountUSD ?? 0).toLocaleString('en-US', { maximumFractionDigits: 2 })} raised</span>
-                  {currentCarouselBill.verificationStatus === 'verified' && <BadgeCheck size={17} color="var(--success)" aria-label="Verified" />}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, marginTop: 12 }}>
-          {[
-            { label: 'Amount', value: `$${(currentSlide.amountUSD ?? 0).toLocaleString()}` },
-            { label: 'Funded', value: `${fundedPct}%` },
-            { label: 'Deadline', value: currentSlide.deadlineText || 'Open' },
-            { label: 'Bill', value: `#${currentSlide.billId}` },
-          ].map(stat => (
-            <div key={stat.label} style={{
-              background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 16,
-              padding: '10px 8px', textAlign: 'center', boxShadow: 'var(--shadow-sm)',
-            }}>
-              <span style={{ display: 'block', fontSize: 10, color: 'var(--mute)', fontWeight: 500 }}>{stat.label}</span>
-              <b style={{ display: 'block', fontSize: 13, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: 'var(--ink)', marginTop: 2 }}>{stat.value}</b>
-            </div>
-          ))}
-        </div>
-
-        <div style={{ background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 20, padding: '16px 18px', marginTop: 12, boxShadow: 'var(--shadow-sm)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-            <h4 style={{ font: '700 15px var(--sans)', color: 'var(--ink)' }}>About this bill</h4>
-            <button
-              type="button"
-              onClick={() => { if (currentCarouselBill) toggleBookmark(billKey(currentCarouselBill)) }}
-              style={{ background: 'none', border: 0, color: currentSlide.isBookmarked ? 'var(--gold)' : 'var(--mute)', cursor: 'pointer', padding: 2 }}
-              aria-label="Bookmark bill"
-            >
-              <Bookmark size={16} fill={currentSlide.isBookmarked ? 'var(--gold)' : 'none'} />
-            </button>
-          </div>
-          <p style={{ fontSize: 13.5, lineHeight: 1.55, color: 'var(--ink2)' }}>{currentSlide.caption}</p>
-        </div>
-
-        <div style={{ background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 20, padding: '16px 18px', marginTop: 10, boxShadow: 'var(--shadow-sm)' }}>
-          <h4 style={{ font: '700 15px var(--sans)', color: 'var(--ink)', marginBottom: 10 }}>More details</h4>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'var(--bg)', border: '1px solid var(--line)', borderRadius: 99, padding: '6px 12px', fontSize: 12, color: 'var(--ink2)' }}>
-              <Tag size={13} color="var(--gold)" /> {currentSlide.category || 'Invoice'}
-            </span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'var(--bg)', border: '1px solid var(--line)', borderRadius: 99, padding: '6px 12px', fontSize: 12, color: 'var(--ink2)' }}>
-              <Layers size={13} color="var(--ok)" /> Arc Blockchain USDC
-            </span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'var(--bg)', border: '1px solid var(--line)', borderRadius: 99, padding: '6px 12px', fontSize: 12, color: 'var(--ink2)' }}>
-              <Clock size={13} color="var(--mute)" /> {currentSlide.deadlineText}
-            </span>
-            {currentSlide.requester && (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'var(--bg)', border: '1px solid var(--line)', borderRadius: 99, padding: '6px 12px', fontSize: 12, fontFamily: 'var(--mono)', color: 'var(--ink2)' }}>
-                <Wallet size={13} color="var(--gold)" /> {currentSlide.requester.slice(0, 6)}…{currentSlide.requester.slice(-4)}
-              </span>
-            )}
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
-          <button
-            type="button"
-            onClick={() => setPayBill(currentCarouselBill)}
-            style={{
-              flex: 1, height: 48, borderRadius: 99, border: 0,
-              background: 'var(--primary)', color: 'var(--on-primary)',
-              font: '700 14px var(--sans)', cursor: 'pointer', boxShadow: 'var(--shadow-md)',
-            }}
-          >
-            Settle ${(currentSlide.amountUSD ?? 0).toLocaleString()} USDC
-          </button>
-          {onCrossChainPay && (
-            <button
-              type="button"
-              onClick={() => onCrossChainPay(currentCarouselBill)}
-              style={{
-                height: 48, padding: '0 18px', borderRadius: 99,
-                border: '1px solid var(--line2)', background: 'transparent', color: 'var(--ink)',
-                font: '600 13px var(--sans)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6,
-              }}
-            >
-              <ArrowLeftRight size={15} />
-              <span>Bridge</span>
-            </button>
-          )}
-        </div>
-
-        <PaySheet
-          bill={payBill}
-          onClose={() => setPayBill(null)}
-          onSuccess={handlePaySuccess}
-          onSwapPay={onSwapPay ? (b) => { setPayBill(null); setTimeout(() => onSwapPay(b), 320) } : undefined}
-          onForwardPay={onForwardPay ? (b) => { setPayBill(null); setTimeout(() => onForwardPay(b), 320) } : undefined}
-        />
-      </div>
+    return (
+      <BillDetailModal
+        bill={currentCarouselBill}
+        slide={currentSlide}
+        payBill={payBill}
+        onCollapse={() => setExpandedDetail(false)}
+        onToggleBookmark={() => { if (currentCarouselBill) toggleBookmark(billKey(currentCarouselBill)) }}
+        onSetPayBill={setPayBill}
+        onPaySuccess={handlePaySuccess}
+        onCrossChainPay={onCrossChainPay}
+        onSwapPay={onSwapPay}
+        onForwardPay={onForwardPay}
+      />
     )
   }
 
@@ -964,6 +803,12 @@ export function SwipeTab({
                   hideMeta={true}
                   disableDrag={false}
                   onChange={setCarouselIndex}
+                  onSwipe={(direction, slide) => {
+                    if (direction === 'right' && slide?.rawBill) {
+                      if ('vibrate' in navigator) { try { navigator.vibrate(18) } catch {} }
+                      setPayBill(slide.rawBill)
+                    }
+                  }}
                   renderCardOverlay={renderCardOverlay}
                   renderActions={renderActions}
                 />
@@ -971,266 +816,24 @@ export function SwipeTab({
             </div>
 
             {/* Right Column: 3-Card Stack (Giving balance, Gift settings + Quick Give, Latest gift) */}
-            <aside className="grid gap-4" aria-label="Giving controls">
-              {/* 1. Giving Balance Card */}
-              <section className="gb-panel">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-                  <h2 style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 16, fontWeight: 700, fontFamily: 'var(--sans)', color: 'var(--text-primary)', margin: 0 }}>
-                    <Wallet size={16} color="var(--primary)" /> Giving balance
-                  </h2>
-                  <span
-                    style={{
-                      background: 'var(--accent-subtle)',
-                      border: '1px solid var(--border-strong)',
-                      borderRadius: 99,
-                      padding: '2px 10px',
-                      fontSize: 11,
-                      fontWeight: 700,
-                      color: 'var(--text-primary)',
-                    }}
-                  >
-                    Arc Blockchain
-                  </span>
-                </div>
-                <div style={{ font: '700 var(--text-balance)/1.1 var(--font-body)', letterSpacing: '-0.04em', marginTop: 10, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>
-                  {isConnected ? usdcDisplay : '0.00'}{' '}
-                  <span style={{ fontSize: 14, fontFamily: 'var(--sans)', fontWeight: 600, color: 'var(--text-secondary)' }}>USDC</span>
-                </div>
-                <div className="gb-ticket-actions">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (currentCarouselBill) setPayBill(currentCarouselBill)
-                    }}
-                    disabled={!currentCarouselBill}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: 6,
-                      minHeight: 40,
-                      borderRadius: 9,
-                      border: '1px solid var(--border-strong)',
-                      background: 'var(--primary)',
-                      color: 'var(--on-primary)',
-                      fontWeight: 700,
-                      fontSize: 13,
-                      boxShadow: 'var(--shadow-sm)',
-                      cursor: currentCarouselBill ? 'pointer' : 'not-allowed',
-                      opacity: currentCarouselBill ? 1 : 0.55,
-                    }}
-                  >
-                    <DollarSign size={15} strokeWidth={2.5} /> Settle now
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (currentCarouselBill && onCrossChainPay) onCrossChainPay(currentCarouselBill)
-                      else if (onNavigate) onNavigate('bridge')
-                    }}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: 6,
-                      minHeight: 40,
-                      borderRadius: 9,
-                      border: '1px solid var(--border-strong)',
-                      background: 'var(--surface-raised)',
-                      color: 'var(--text-primary)',
-                      fontWeight: 700,
-                      fontSize: 13,
-                      boxShadow: 'var(--shadow-sm)',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <ArrowLeftRight size={14} /> Bridge
-                  </button>
-                </div>
-              </section>
-
-              {/* 2. Gift Settings + Quick Give */}
-              <section className="gb-panel">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <h2 style={{ fontSize: 16, fontWeight: 700, fontFamily: 'var(--sans)', color: 'var(--text-primary)', margin: 0 }}>Gift settings</h2>
-                  <SlidersHorizontal size={15} color="var(--text-secondary)" />
-                </div>
-
-                <span style={{ display: 'block', marginTop: 10, fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>
-                  Amount per gift
-                </span>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, marginTop: 6 }}>
-                  {([
-                    { id: '25', label: '$25' },
-                    { id: '100', label: '$100' },
-                    { id: '500', label: '$500' },
-                    { id: 'full', label: 'Full' },
-                  ] as const).map(opt => {
-                    const active = giftPreset === opt.id
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => setGiftPreset(opt.id)}
-                        style={{
-                          minHeight: 38,
-                          borderRadius: 9,
-                          border: '1px solid var(--border-strong)',
-                          background: active ? 'var(--accent-subtle)' : 'var(--surface-muted)',
-                          color: 'var(--text-primary)',
-                          fontSize: 12.5,
-                          fontWeight: 700,
-                          boxShadow: active ? 'var(--shadow-sm)' : 'none',
-                          cursor: 'pointer',
-                          fontVariantNumeric: 'tabular-nums',
-                        }}
-                      >
-                        {opt.label}
-                      </button>
-                    )
-                  })}
-                </div>
-
-                <dl style={{ display: 'grid', gap: 6, margin: '12px 0 0', fontSize: 12.5 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <dt style={{ color: 'var(--text-secondary)' }}>Gift amount</dt>
-                    <dd style={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums', margin: 0 }}>
-                      {selectedGiftUSD.toLocaleString('en-US', { maximumFractionDigits: 2 })} USDC
-                    </dd>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <dt style={{ color: 'var(--text-secondary)' }}>
-                      Protocol fee{' '}
-                      <span style={{ background: 'var(--accent-subtle)', color: 'var(--text-primary)', border: '1px solid var(--border-strong)', borderRadius: 5, padding: '0 5px', fontSize: 10, fontWeight: 700 }}>
-                        {isExternalPayout ? '10%' : '5%'}
-                      </span>
-                    </dt>
-                    <dd style={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums', margin: 0 }}>
-                      {feeUSD.toLocaleString('en-US', { maximumFractionDigits: 2 })} USDC
-                    </dd>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid rgba(25,22,17,0.14)', paddingTop: 7 }}>
-                    <dt style={{ color: 'var(--primary)', fontWeight: 700 }}>To the cause</dt>
-                    <dd style={{ color: 'var(--primary)', fontWeight: 800, fontVariantNumeric: 'tabular-nums', margin: 0 }}>
-                      {netToCauseUSD.toLocaleString('en-US', { maximumFractionDigits: 2 })} USDC
-                    </dd>
-                  </div>
-                </dl>
-
-                {/* Quick Give Toggle Row */}
-                <div
-                  style={{
-                    marginTop: 12,
-                    paddingTop: 12,
-                    borderTop: '1px solid rgba(25,22,17,0.14)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 10,
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-                    <span style={{ width: 28, height: 28, borderRadius: '50%', background: 'var(--success-bg)', border: '1px solid var(--border-strong)', display: 'grid', placeItems: 'center' }}>
-                      <Zap size={13} color="var(--success)" />
-                    </span>
-                    <div>
-                      <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>Quick Give</div>
-                      <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>Give directly with one click</div>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={quickGive}
-                    aria-label="Toggle Quick Give"
-                    onClick={() => setQuickGive(v => !v)}
-                    style={{
-                      width: 40,
-                      height: 24,
-                      borderRadius: 99,
-                      border: '1px solid var(--border-strong)',
-                      background: quickGive ? 'var(--success-bg)' : 'var(--surface-muted)',
-                      position: 'relative',
-                      cursor: 'pointer',
-                      padding: 0,
-                    }}
-                  >
-                    <span
-                      style={{
-                        position: 'absolute',
-                        top: 2,
-                        left: quickGive ? 18 : 2,
-                        width: 16,
-                        height: 16,
-                        borderRadius: '50%',
-                        background: 'var(--text-primary)',
-                        transition: 'left .15s ease',
-                      }}
-                    />
-                  </button>
-                </div>
-              </section>
-
-              {/* 3. Latest Gift Card */}
-              <section className="gb-panel">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <h2 style={{ fontSize: 16, fontWeight: 700, fontFamily: 'var(--sans)', color: 'var(--text-primary)', margin: 0 }}>Latest gift</h2>
-                  {onNavigate && (
-                    <button
-                      type="button"
-                      onClick={() => onNavigate('donations')}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 3,
-                        background: 'none',
-                        border: 0,
-                        padding: 0,
-                        fontSize: 12.5,
-                        fontWeight: 700,
-                        color: 'var(--primary)',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      Activity <ChevronRight size={14} />
-                    </button>
-                  )}
-                </div>
-                {latestAct ? (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10 }}>
-                    <span
-                      style={{
-                        width: 34,
-                        height: 34,
-                        borderRadius: 8,
-                        background: 'var(--success-bg)',
-                        border: '1px solid var(--border-strong)',
-                        display: 'grid',
-                        placeItems: 'center',
-                        flexShrink: 0,
-                      }}
-                    >
-                      <Receipt size={15} color="var(--success)" />
-                    </span>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {latestActTitle}
-                      </div>
-                      <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>Paid on Arc</div>
-                    </div>
-                    <strong style={{ fontSize: 13, fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: 'var(--text-primary)' }}>
-                      ${(Number(latestAct.amount) / 1e6).toFixed(0)}
-                    </strong>
-                  </div>
-                ) : (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: 12.5, color: 'var(--text-secondary)' }}>
-                    <Receipt size={14} />
-                    <span>Your gift receipts will appear here.</span>
-                  </div>
-                )}
-              </section>
-            </aside>
+            <GivingControlsSidebar
+              isConnected={isConnected}
+              usdcDisplay={usdcDisplay}
+              currentCarouselBill={currentCarouselBill ?? null}
+              giftPreset={giftPreset}
+              onChangeGiftPreset={setGiftPreset}
+              selectedGiftUSD={selectedGiftUSD}
+              isExternalPayout={isExternalPayout}
+              feeUSD={feeUSD}
+              netToCauseUSD={netToCauseUSD}
+              quickGive={quickGive}
+              onToggleQuickGive={() => setQuickGive(v => !v)}
+              latestAct={latestAct}
+              latestActTitle={latestActTitle}
+              onSettleNow={setPayBill}
+              onCrossChainPay={onCrossChainPay}
+              onNavigate={onNavigate}
+            />
           </div>
         </div>
       )}

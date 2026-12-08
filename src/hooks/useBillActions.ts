@@ -2,7 +2,7 @@ import { useWriteContract, useWaitForTransactionReceipt, useAccount, useSwitchCh
 import { parseUnits, erc20Abi, maxUint256 } from 'viem'
 import { useState } from 'react'
 import {
-  BILLSWIPE_ABI, getBillSwipeAddress, USDC_ADDRESS_BY_CHAIN,
+  GOODBURN_ABI, getGoodBurnAddress, USDC_ADDRESS_BY_CHAIN,
   USDC_DECIMALS, ARC_TESTNET_ID, ARC_MAINNET_ID, isArcChain,
 } from '../contract'
 
@@ -16,7 +16,7 @@ export function usePayBill(targetContractAddress?: `0x${string}`) {
   const { chainId, address } = useAccount()
   const { switchChain } = useSwitchChain()
   const arcChainId = useArcChainId()
-  const contractAddress = targetContractAddress ?? getBillSwipeAddress(arcChainId)
+  const contractAddress = targetContractAddress ?? getGoodBurnAddress(arcChainId)
   const usdcAddress = USDC_ADDRESS_BY_CHAIN[arcChainId]
   const publicClient = usePublicClient({ chainId: arcChainId })
 
@@ -33,7 +33,7 @@ export function usePayBill(targetContractAddress?: `0x${string}`) {
   const approve = useWriteContract()
   const pay     = useWriteContract()
   const [isApprovalConfirming, setIsApprovalConfirming] = useState(false)
-  const { isLoading: isPaymentConfirming, data: payReceipt } = useWaitForTransactionReceipt({ hash: pay.data })
+  const { isLoading: isPaymentConfirming, data: payReceipt } = useWaitForTransactionReceipt({ hash: pay.data, pollingInterval: 500 })
   const isConfirming = isApprovalConfirming || isPaymentConfirming
   const isSuccess = payReceipt?.status === 'success'
 
@@ -52,7 +52,7 @@ export function usePayBill(targetContractAddress?: `0x${string}`) {
     })
     setIsApprovalConfirming(true)
     try {
-      const approvalReceipt = await publicClient.waitForTransactionReceipt({ hash: approvalHash })
+      const approvalReceipt = await publicClient.waitForTransactionReceipt({ hash: approvalHash, pollingInterval: 500 })
       if (approvalReceipt.status !== 'success') throw new Error('USDC approval transaction failed')
     } finally {
       setIsApprovalConfirming(false)
@@ -69,7 +69,7 @@ export function usePayBill(targetContractAddress?: `0x${string}`) {
     await approveIfNeeded(amountRaw)
     await pay.writeContractAsync({
       address: contractAddress,
-      abi: BILLSWIPE_ABI,
+      abi: GOODBURN_ABI,
       functionName: 'payBill',
       args: [billId, txNote],
     })
@@ -84,7 +84,7 @@ export function usePayBill(targetContractAddress?: `0x${string}`) {
     await approveIfNeeded(amountRaw)
     await pay.writeContractAsync({
       address: contractAddress,
-      abi: BILLSWIPE_ABI,
+      abi: GOODBURN_ABI,
       functionName: 'contribute',
       args: [billId, amountRaw, txNote],
     })
@@ -104,7 +104,7 @@ export function usePayBill(targetContractAddress?: `0x${string}`) {
     await approveIfNeeded(totalRaw)
     await pay.writeContractAsync({
       address: contractAddress,
-      abi: BILLSWIPE_ABI,
+      abi: GOODBURN_ABI,
       functionName: 'payBatch',
       args: [items.map(i => i.billId), txNote],
     })
@@ -123,7 +123,7 @@ export function usePayBill(targetContractAddress?: `0x${string}`) {
     }
     await pay.writeContractAsync({
       address: contractAddress,
-      abi: BILLSWIPE_ABI,
+      abi: GOODBURN_ABI,
       functionName: 'payBatchFromVault',
       args: [items.map(i => i.billId), txNote],
     })
@@ -146,12 +146,12 @@ export function usePayBill(targetContractAddress?: `0x${string}`) {
 export function useDonorVault() {
   const { chainId, address } = useAccount()
   const arcChainId = useArcChainId()
-  const contractAddress = getBillSwipeAddress(arcChainId)
+  const contractAddress = getGoodBurnAddress(arcChainId)
   const usdcAddress = USDC_ADDRESS_BY_CHAIN[arcChainId]
 
   const { data: vaultRaw, refetch: refetchVault } = useReadContract({
     address: contractAddress,
-    abi: BILLSWIPE_ABI,
+    abi: GOODBURN_ABI,
     functionName: 'donorBalance',
     args: address ? [address] : undefined,
     query: { enabled: !!address },
@@ -180,7 +180,7 @@ export function useDonorVault() {
     }
     await write.writeContractAsync({
       address: contractAddress,
-      abi: BILLSWIPE_ABI,
+      abi: GOODBURN_ABI,
       functionName: 'deposit',
       args: [amountRaw],
     })
@@ -192,7 +192,7 @@ export function useDonorVault() {
     const amountRaw = parseUnits(amountUSDC, USDC_DECIMALS)
     await write.writeContractAsync({
       address: contractAddress,
-      abi: BILLSWIPE_ABI,
+      abi: GOODBURN_ABI,
       functionName: 'withdraw',
       args: [amountRaw],
     })
@@ -214,9 +214,9 @@ export function useCreateBill() {
   const { chainId } = useAccount()
   const { switchChain } = useSwitchChain()
   const arcChainId      = useArcChainId()
-  const contractAddress = getBillSwipeAddress(arcChainId)
+  const contractAddress = getGoodBurnAddress(arcChainId)
   const { writeContractAsync, isPending, data: hash, error, reset } = useWriteContract()
-  const { isLoading: isConfirming, data: createReceipt } = useWaitForTransactionReceipt({ hash })
+  const { isLoading: isConfirming, data: createReceipt } = useWaitForTransactionReceipt({ hash, pollingInterval: 500 })
   const isSuccess = createReceipt?.status === 'success'
 
   const wrongChain = !isArcChain(chainId)
@@ -235,7 +235,7 @@ export function useCreateBill() {
     const amountRaw = parseUnits(amountUSDC, USDC_DECIMALS)
     return await writeContractAsync({
       address: contractAddress,
-      abi: BILLSWIPE_ABI,
+      abi: GOODBURN_ABI,
       functionName: 'createBill',
       args: isExternalLink
         ? [amountRaw, metadataURI, BigInt(deadlineTs), payoutAddress, true]
@@ -248,21 +248,21 @@ export function useCreateBill() {
 
 export function usePassBill() {
   const arcChainId      = useArcChainId()
-  const contractAddress = getBillSwipeAddress(arcChainId)
+  const contractAddress = getGoodBurnAddress(arcChainId)
   const { writeContractAsync } = useWriteContract()
   async function passBill(billId: bigint) {
-    await writeContractAsync({ address: contractAddress, abi: BILLSWIPE_ABI, functionName: 'passBill', args: [billId] })
+    await writeContractAsync({ address: contractAddress, abi: GOODBURN_ABI, functionName: 'passBill', args: [billId] })
   }
   return { passBill }
 }
 
 export function useCancelBill() {
   const arcChainId      = useArcChainId()
-  const contractAddress = getBillSwipeAddress(arcChainId)
+  const contractAddress = getGoodBurnAddress(arcChainId)
   const { writeContractAsync, isPending, data: hash } = useWriteContract()
-  const { isLoading: isConfirming, isSuccess } = useWaitForTransactionReceipt({ hash })
+  const { isLoading: isConfirming, isSuccess } = useWaitForTransactionReceipt({ hash, pollingInterval: 500 })
   async function cancelBill(billId: bigint) {
-    await writeContractAsync({ address: contractAddress, abi: BILLSWIPE_ABI, functionName: 'cancelBill', args: [billId] })
+    await writeContractAsync({ address: contractAddress, abi: GOODBURN_ABI, functionName: 'cancelBill', args: [billId] })
   }
   return { cancelBill, isPending, isConfirming, isSuccess }
 }

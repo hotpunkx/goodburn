@@ -11,8 +11,9 @@ import { resolveSubmissionPolicy } from '../request-submission-policy'
 import { readTrackedRequests, saveTrackedRequest } from '../request-status'
 import type { Bill } from '../types'
 import { CATEGORIES } from '../types'
+import { REQUEST_PRESETS } from '../data/requestPresets'
 import { parseUnits } from 'viem'
-import { ARC_TESTNET_ID, getBillSwipeAddress, isArcChain, txUrl, USDC_DECIMALS } from '../contract'
+import { ARC_TESTNET_ID, getGoodBurnAddress, isArcChain, txUrl, USDC_DECIMALS } from '../contract'
 
 const today = new Date().toISOString().slice(0, 10)
 const APPLICANT_TYPES = ['Individual', 'Nonprofit', 'Volunteer group', 'Startup / Builder'] as const
@@ -31,6 +32,7 @@ async function uploadMetadata(data: {
   pitch: string
   category: string
   imageUrl: string
+  coverText?: string
   externalUrl?: string
   applicantType?: string
   organization?: string
@@ -134,6 +136,8 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
   const [payoutMode,    setPayoutMode]    = useState<'direct' | 'external'>('direct')
   const [externalUrl,   setExternalUrl]   = useState('')
   const [imageUrl,      setImageUrl]      = useState('')
+  const [selectedPreset, setSelectedPreset] = useState('')
+  const [coverText,     setCoverText]     = useState('')
   const [mediaUploading, setMediaUploading] = useState(false)
   const [mediaError, setMediaError] = useState('')
   const [payoutAddress, setPayoutAddress] = useState('')
@@ -434,7 +438,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
         await linkCreatedRequest({
           requestId: pending.requestId, txHash: pending.txHash,
           receipt: pending.receipt, requester: connectedAddress!,
-          contractAddress: getBillSwipeAddress(pending.chainId),
+          contractAddress: getGoodBurnAddress(pending.chainId),
         })
         pendingLinkRef.current = null
         setLinkedRequestId(requestId)
@@ -446,6 +450,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
         pitch,
         category,
         imageUrl,
+        coverText: coverText.trim() || undefined,
         externalUrl: payoutMode === 'external' ? externalUrl.trim() : undefined,
         applicantType,
         organization: organization.trim() || undefined,
@@ -464,7 +469,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
       pendingLinkRef.current = { key: requestKey, requestId, txHash: createdTxHash, receipt, chainId: publicClient.chain.id }
       await linkCreatedRequest({
         requestId, txHash: createdTxHash, receipt, requester: connectedAddress,
-        contractAddress: getBillSwipeAddress(publicClient.chain.id),
+        contractAddress: getGoodBurnAddress(publicClient.chain.id),
       })
       pendingLinkRef.current = null
       setLinkedRequestId(requestId)
@@ -753,6 +758,46 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
             {applicationStep === 2 && (<>
             <div className={twoCol}>
               <div>
+                <label htmlFor="bill-preset" style={lbl}>Quick preset (optional)</label>
+                <select
+                  id="bill-preset"
+                  value={selectedPreset}
+                  onChange={e => {
+                    const id = e.target.value
+                    setSelectedPreset(id)
+                    const preset = REQUEST_PRESETS.find(p => p.id === id)
+                    if (!preset) return
+                    setTitle(preset.title)
+                    setCategory(preset.category)
+                    if (!amount || REQUEST_PRESETS.some(p => p.suggestedAmount === amount)) {
+                      setAmount(preset.suggestedAmount)
+                    }
+                    if (!coverText || REQUEST_PRESETS.some(p => p.defaultCoverText === coverText)) {
+                      setCoverText(preset.defaultCoverText)
+                    }
+                    if (!imageUrl || imageUrl.includes('/goodburn/presets/')) {
+                      setImageUrl(new URL(preset.defaultImage, window.location.origin).href)
+                    }
+                    if (preset.group === 'charity' && !organization) {
+                      setOrganization(preset.label)
+                    }
+                  }}
+                  style={inp}
+                >
+                  <option value="">Custom request…</option>
+                  <optgroup label="Charity Organizations">
+                    {REQUEST_PRESETS.filter(p => p.group === 'charity').map(p => (
+                      <option key={p.id} value={p.id}>{p.label} (${p.suggestedAmount})</option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Gen-Z &amp; Daily Subscriptions / Tools">
+                    {REQUEST_PRESETS.filter(p => p.group === 'subscription').map(p => (
+                      <option key={p.id} value={p.id}>{p.label} (${p.suggestedAmount}/mo)</option>
+                    ))}
+                  </optgroup>
+                </select>
+              </div>
+              <div>
                 <label htmlFor="bill-category" style={lbl}>Category</label>
                 <select
                   id="bill-category"
@@ -866,8 +911,39 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
                   />
                 </div>
                 <p style={{ fontSize: 11, color: 'var(--mute)', marginTop: 4 }}>
-                  PNG, JPEG, or WebP up to 5 MB, or paste an image URL. Use an image you’re comfortable showing to donors.
+                  PNG, JPEG, or WebP up to 5 MB, or pick a preset for a premade cover.
                 </p>
+                {imageUrl && (
+                  <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <img
+                      src={imageUrl}
+                      alt="Selected cover preview"
+                      style={{ width: 72, height: 34, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--line)' }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setImageUrl('')}
+                      style={{ background: 'none', border: 0, color: 'var(--mute)', fontSize: 11.5, fontWeight: 600, cursor: 'pointer', padding: 0 }}
+                    >
+                      Remove image (use text cover)
+                    </button>
+                  </div>
+                )}
+                {!imageUrl && (
+                  <div style={{ marginTop: 10 }}>
+                    <label htmlFor="bill-cover-text" style={lbl}>Card preview text (when no media)</label>
+                    <input
+                      id="bill-cover-text"
+                      type="text"
+                      maxLength={120}
+                      value={coverText}
+                      disabled={isBusy}
+                      onChange={e => setCoverText(e.target.value)}
+                      placeholder="Short headline shown on the donor swipe card…"
+                      style={inp}
+                    />
+                  </div>
+                )}
                 {mediaError && <p role="alert" style={{ fontSize: 12, color: 'var(--error)' }}>{mediaError}</p>}
               </div>
 

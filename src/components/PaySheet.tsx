@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
+import { ArrowLeftRight, Check, Link2, Loader2, Zap } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { formatUnits, parseUnits } from 'viem'
 import type { Bill } from '../types'
@@ -8,9 +9,10 @@ import { usePreApprove } from '../hooks/usePreApprove'
 import { useUSDCBalance } from '../hooks/useUSDCBalance'
 import { useAccount } from 'wagmi'
 import { recordPaidRequest } from '../request-link'
+import { AmountReadout, AmountSlider } from './ui/amount-slider'
 
 const spring  = { type: 'spring' as const, stiffness: 380, damping: 38 }
-const GOLD    = 'linear-gradient(140deg, #d4af37, #b88f32)'
+const ACCENT  = 'var(--primary)'
 
 interface PaySheetProps {
   bill:          Bill | null
@@ -32,10 +34,30 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
   const [recordState, setRecordState] = useState<'idle' | 'syncing' | 'synced' | 'error'>('idle')
   const [recordError, setRecordError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [anonMode, setAnonMode] = useState<boolean>(() => {
+    try {
+      const raw = localStorage.getItem('goodburn_anon_addrs')
+      const set: string[] = raw ? JSON.parse(raw) : []
+      return address ? set.includes(address.toLowerCase()) : false
+    } catch { return false }
+  })
 
   const remaining  = bill ? bill.amount - bill.funded : 0n
-  const remDisplay = parseFloat(formatUnits(remaining, USDC_DECIMALS)).toLocaleString('en-US', { minimumFractionDigits: 2 })
-  const fullAmt    = parseFloat(formatUnits(remaining, USDC_DECIMALS)).toFixed(6)
+  const remFloat   = parseFloat(formatUnits(remaining, USDC_DECIMALS))
+  const remDisplay = remFloat.toLocaleString('en-US', { minimumFractionDigits: 2 })
+  const fullAmt    = remFloat.toFixed(6)
+  const sliderMin  = 1
+  const sliderMax  = Math.max(1, Math.floor(remFloat))
+  const sliderVal  = Math.min(sliderMax, Math.max(0, Math.round(parseFloat(partialAmt || '0') || 0)))
+  const sliderStops = (() => {
+    if (sliderMax <= 1) return undefined
+    const stepSize = sliderMax <= 60 ? 5 : Math.max(5, Math.round(sliderMax / 10 / 5) * 5)
+    const pts: number[] = []
+    for (let v = stepSize; v < sliderMax; v += stepSize) pts.push(v)
+    if (!pts.includes(sliderMin) && sliderMin < sliderMax) pts.unshift(sliderMin)
+    if (!pts.includes(sliderMax)) pts.push(sliderMax)
+    return pts
+  })()
 
   const syncPaymentRecord = useCallback(async () => {
     if (!bill || !address || !hash) return
@@ -74,15 +96,28 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
     ? amtFloat.toLocaleString('en-US', { maximumFractionDigits: 0 })
     : amtFloat.toLocaleString('en-US', { minimumFractionDigits: 2 })
 
+  function toggleAnonMode(checked: boolean) {
+    setAnonMode(checked)
+    if (!address) return
+    try {
+      const raw = localStorage.getItem('goodburn_anon_addrs')
+      const list: string[] = raw ? JSON.parse(raw) : []
+      const lower = address.toLowerCase()
+      const next = checked ? Array.from(new Set([...list, lower])) : list.filter(a => a !== lower)
+      localStorage.setItem('goodburn_anon_addrs', JSON.stringify(next))
+    } catch {}
+  }
+
   async function handlePay() {
     if (!bill) return
     setActionError(null)
+    const finalNote = anonMode ? (txNote.trim() ? `[anon] ${txNote.trim()}` : '[anon]') : txNote
     try {
       if (mode === 'full') {
-        await payBill(bill.id, fullAmt, txNote)
+        await payBill(bill.id, fullAmt, finalNote)
       } else {
         if (!partialAmt || parseFloat(partialAmt) <= 0) return
-        await contribute(bill.id, partialAmt, txNote)
+        await contribute(bill.id, partialAmt, finalNote)
       }
     } catch (caught) {
       setActionError(caught instanceof Error ? caught.message : 'Payment could not be submitted')
@@ -95,12 +130,6 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
     reset()
     setTxNote(''); setPartialAmt(''); setMode('full')
     onClose()
-  }
-
-  const inp: React.CSSProperties = {
-    width: '100%', background: 'var(--s1)', border: '1px solid var(--line)',
-    color: 'var(--ink)', borderRadius: 12, padding: '12px 14px',
-    fontFamily: 'var(--sans)', fontSize: 15, outline: 'none',
   }
 
   return (
@@ -124,14 +153,14 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
               maxHeight: '92dvh',
               overflowY: 'auto',
               WebkitOverflowScrolling: 'touch',
-              boxShadow: '0 -6px 0 #181715',
+              boxShadow: 'var(--shadow-modal)',
             }}
             initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }}
             transition={spring}
             onClick={e => e.stopPropagation()}
           >
             {/* gold strip */}
-            <div style={{ height: 3, background: GOLD }} />
+            <div style={{ height: 3, background: ACCENT }} />
 
             {/* drag handle */}
             <div style={{ display: 'flex', justifyContent: 'center', padding: '10px 0 4px' }}>
@@ -142,8 +171,13 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
               {isSuccess ? (
                 /* ── success state ── */
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '28px 0 16px', gap: 16, textAlign: 'center' }}>
-                  <div style={{ width: 72, height: 72, borderRadius: '50%', background: 'var(--ok-dim)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 34, color: 'var(--ok)' }}>✓</div>
+                  <div style={{ width: 72, height: 72, borderRadius: '50%', background: 'var(--ok-dim)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--ok)' }}>
+                    <Check size={32} strokeWidth={2.2} />
+                  </div>
                   <h2 style={{ font: '400 var(--text-display-md)/1.1 var(--font-display)' }}>Bill Paid!</h2>
+                  <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 10px', borderRadius: 99, background: 'var(--ok-dim)', color: 'var(--ok)' }}>
+                    ⚡ Settled in ~0.5s on Arc
+                  </span>
                   <p style={{ color: 'var(--mute)', fontSize: 14 }}>The billionaire has spoken. The bill is handled.</p>
                   {hash && (
                     <a href={txUrl(hash)} target="_blank" rel="noreferrer" style={{ color: 'var(--gold)', fontSize: 13, fontWeight: 600 }}>View on explorer ↗</a>
@@ -159,7 +193,7 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
                   )}
                   <button onClick={handleClose}
                     disabled={recordState === 'syncing' || recordState === 'error'}
-                    style={{ marginTop: 8, width: '100%', background: GOLD, color: '#17130e', border: 0, borderRadius: 16, padding: '15px 0', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>
+                    style={{ marginTop: 8, width: '100%', background: ACCENT, color: 'var(--on-primary)', border: 0, borderRadius: 16, padding: '15px 0', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>
                     Done
                   </button>
                 </div>
@@ -178,7 +212,7 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
                   </div>
 
                   {/* amount summary */}
-                  <div style={{ background: 'var(--s1)', border: '1px solid var(--line)', borderRadius: 18, padding: '16px 20px', marginBottom: 18 }}>
+                  <div className="gb-sheet-card" style={{ padding: '16px 20px' }}>
                     <p style={{ fontSize: 12, color: 'var(--mute)', marginBottom: 4, letterSpacing: '.04em' }}>TOTAL REMAINING</p>
                     <p style={{ font: '700 var(--text-amount)/1.15 var(--font-body)', fontVariantNumeric: 'tabular-nums', lineHeight: 1 }}>
                       ${remDisplay} <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--mute)' }}>USDC</span>
@@ -189,11 +223,16 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
                   {/* mode toggle */}
                   <div style={{ display: 'flex', borderRadius: 12, overflow: 'hidden', border: '1px solid var(--line)', marginBottom: 18 }}>
                     {(['full', 'partial'] as const).map(m => (
-                      <button key={m} onClick={() => setMode(m)} style={{
+                      <button key={m} onClick={() => {
+                        setMode(m)
+                        if (m === 'partial' && !partialAmt) {
+                          setPartialAmt(String(Math.min(sliderMax, Math.max(sliderMin, Math.round(sliderMax * 0.4)))))
+                        }
+                      }} style={{
                         flex: 1, padding: '12px 0', fontSize: 14, fontWeight: 600, cursor: 'pointer',
                         border: 0, transition: '.2s',
-                        background: mode === m ? GOLD : 'transparent',
-                        color:      mode === m ? '#17130e' : 'var(--mute)',
+                        background: mode === m ? ACCENT : 'transparent',
+                        color:      mode === m ? 'var(--on-primary)' : 'var(--mute)',
                       }}>
                         {m === 'full' ? 'Pay Full' : 'Contribute'}
                       </button>
@@ -201,15 +240,41 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
                   </div>
 
                   {mode === 'partial' && (
-                    <div style={{ background: 'var(--s1)', border: '1px solid var(--line)', borderRadius: 14, padding: '14px 18px', marginBottom: 18 }}>
-                      <input
-                        inputMode="decimal"
-                        value={partialAmt}
-                        onChange={e => { const v = e.target.value.replace(/[^0-9.]/g,''); if (v===''||/^\d*\.?\d*$/.test(v)) setPartialAmt(v) }}
-                        placeholder="0.00"
-                        style={{ width: '100%', background: 'transparent', border: 'none', font: '600 48px/1.1 var(--font-body)', color: 'var(--ink)', outline: 'none' }}
+                    <div className="gb-sheet-card">
+                      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
+                        <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
+                          <AmountReadout value={sliderVal} className="text-5xl leading-none" />
+                          <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--mute)' }}>USDC</span>
+                        </div>
+                        <input
+                          aria-label="Contribute amount in USDC"
+                          inputMode="decimal"
+                          value={partialAmt}
+                          onChange={e => { const v = e.target.value.replace(/[^0-9.]/g,''); if (v===''||/^\d*\.?\d*$/.test(v)) setPartialAmt(v) }}
+                          placeholder="0.00"
+                          style={{
+                            width: 96, textAlign: 'right', background: 'var(--surface-muted)',
+                            border: '1px solid var(--line)', borderRadius: 10, padding: '6px 10px',
+                            font: '600 14px var(--font-body)', fontVariantNumeric: 'tabular-nums',
+                            color: 'var(--text-primary)', outline: 'none',
+                          }}
+                        />
+                      </div>
+
+                      <AmountSlider
+                        min={sliderMin}
+                        max={sliderMax}
+                        step={1}
+                        stops={sliderStops}
+                        value={[Math.max(sliderMin, sliderVal)]}
+                        onValueChange={([next]) => setPartialAmt(String(next ?? sliderMin))}
                       />
-                      <p style={{ fontSize: 12, color: 'var(--mute)', marginTop: 4 }}>USDC · Balance: {balDisplay}</p>
+
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--mute)', marginTop: 8, fontVariantNumeric: 'tabular-nums' }}>
+                        <span>${sliderMin}</span>
+                        <span>Balance: {balDisplay} USDC</span>
+                        <span>${sliderMax}</span>
+                      </div>
                     </div>
                   )}
 
@@ -219,7 +284,8 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
                     onChange={e => setTxNote(e.target.value)}
                     placeholder="Add a note… (optional)"
                     maxLength={120}
-                    style={{ ...inp, marginBottom: 16 }}
+                    className="gb-sheet-input"
+                    style={{ marginBottom: 16 }}
                   />
 
                   {/* errors */}
@@ -246,8 +312,8 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
                   {/* Pre-approve banner — shown when not yet pre-approved */}
                   {!bill.contractAddress && !isApproved && !preApprove.isApproved && (
                     <div style={{ background: 'rgba(233,200,128,.07)', border: '1px solid rgba(233,200,128,.2)', borderRadius: 14, padding: '12px 14px', marginBottom: 4 }}>
-                      <p style={{ fontSize: 12, color: 'var(--gold)', fontWeight: 600, marginBottom: 6 }}>
-                        ⚡ Enable instant payments
+                      <p style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--gold)', fontWeight: 600, marginBottom: 6 }}>
+                        <Zap size={14} strokeWidth={1.75} /> Enable instant payments
                       </p>
                       <p style={{ fontSize: 11, color: 'var(--mute)', marginBottom: 10, lineHeight: 1.5 }}>
                         Approve once — then every future bill pays with one click, no wallet popup.
@@ -261,61 +327,61 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
                           cursor: 'pointer', opacity: (preApprove.isPending || preApprove.isConfirming) ? 0.5 : 1,
                         }}
                       >
-                        {preApprove.isPending ? '⏳ Confirm in wallet…' : preApprove.isConfirming ? '⏳ Confirming…' : 'Set up instant pay'}
+                        {preApprove.isPending ? (
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Loader2 size={14} className="animate-spin" /> Confirm in wallet…</span>
+                        ) : preApprove.isConfirming ? (
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Loader2 size={14} className="animate-spin" /> Confirming…</span>
+                        ) : 'Set up instant pay'}
                       </button>
                     </div>
                   )}
 
                   {(isApproved || preApprove.isApproved) && (
-                    <p style={{ fontSize: 11, color: 'var(--ok)', fontWeight: 600, textAlign: 'center', marginBottom: 6 }}>
-                      ⚡ Instant pay enabled — no extra confirmation needed
+                    <p style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5, fontSize: 11, color: 'var(--ok)', fontWeight: 600, marginBottom: 6 }}>
+                      <Zap size={13} strokeWidth={1.75} /> Instant pay enabled — no extra confirmation needed
                     </p>
                   )}
+
+                  {/* Opt-in Privacy toggle */}
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14, fontSize: 12, color: 'var(--mute)', cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={anonMode}
+                      onChange={e => toggleAnonMode(e.target.checked)}
+                      style={{ accentColor: 'var(--primary)' }}
+                    />
+                    <span>Hide my address on Leaderboard (UI-only; on-chain tx stays public)</span>
+                  </label>
 
                   {/* CTA — Pay with Arc USDC */}
                   <button
                     onClick={() => { void handlePay() }}
                     disabled={isPending || isConfirming || !hasEnough}
-                    style={{
-                      width: '100%', background: 'var(--primary)', color: 'var(--on-primary)', border: '1px solid var(--border-strong)',
-                      borderRadius: 8, padding: '14px 0', fontSize: 15, fontWeight: 800,
-                      boxShadow: 'var(--shadow-sm)',
-                      cursor: 'pointer', transition: '.2s',
-                      opacity: (isPending || isConfirming || !hasEnough) ? 0.4 : 1,
-                      display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-                    }}
+                    className="gb-sheet-btn-primary"
                   >
-                    {isPending    ? '⏳ Confirm in wallet…'
-                     : isConfirming ? '⏳ Confirming…'
+                    {isPending    ? <><Loader2 size={16} className="animate-spin" /> Confirm in wallet…</>
+                     : isConfirming ? <><Loader2 size={16} className="animate-spin" /> Confirming…</>
                      : (isApproved || preApprove.isApproved)
-                       ? `⚡ Pay $${mode === 'full' ? remDisplay : partialAmt ? parseFloat(partialAmt).toFixed(2) : ''} instantly`
+                       ? <><Zap size={15} strokeWidth={1.75} /> {`Pay $${mode === 'full' ? remDisplay : partialAmt ? parseFloat(partialAmt).toFixed(2) : ''} instantly`}</>
                        : `Pay ${mode === 'full' ? `$${remDisplay}` : partialAmt ? `$${parseFloat(partialAmt).toFixed(2)}` : ''} USDC`}
                   </button>
 
                   {/* Alt pay options row */}
-                  <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                  <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
                     {onSwapPay && (
                       <button
                         onClick={() => onSwapPay(bill)}
-                        style={{
-                          flex: 1, background: 'var(--s1)', border: '1px solid var(--line)',
-                          borderRadius: 14, padding: '11px 0', fontSize: 13, fontWeight: 600,
-                          cursor: 'pointer', color: 'var(--ink)', transition: '.2s',
-                        }}
+                        className="gb-sheet-btn-secondary"
                       >
-                        🔄 Pay with any token
+                        <ArrowLeftRight size={14} strokeWidth={1.75} /> Pay with EURC / Swap
                       </button>
                     )}
                     {onForwardPay && (
                       <button
                         onClick={() => onForwardPay(bill)}
-                        style={{
-                          flex: 1, background: 'var(--s1)', border: '1px solid var(--line)',
-                          borderRadius: 14, padding: '11px 0', fontSize: 13, fontWeight: 600,
-                          cursor: 'pointer', color: 'var(--ink)', transition: '.2s',
-                        }}
+                        className="gb-sheet-btn-secondary"
                       >
-                        ⛓ Auto-bridge payment
+                        <Link2 size={14} strokeWidth={1.75} /> Auto-bridge payment
                       </button>
                     )}
                   </div>

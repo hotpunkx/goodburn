@@ -1,6 +1,7 @@
 // SwapSheet: pay a bill by swapping any EVM token to USDC first (Circle App Kit Swap)
 // Feature 6: "Pay with Any Token"
 import { useState } from 'react'
+import { CheckCircle2, Loader2 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { formatUnits } from 'viem'
 import type { Bill } from '../types'
@@ -14,7 +15,7 @@ import { useConnectorClient } from 'wagmi'
 const appKit = new AppKit()
 
 const SPRING = { type: 'spring' as const, stiffness: 380, damping: 38 }
-const GOLD   = 'linear-gradient(140deg, #d4af37, #b88f32)'
+const ACCENT = 'var(--primary)'
 
 // Tokens swappable on Arc Testnet via Circle Swap Kit (testnet only supports Arc_Testnet)
 const SWAP_TOKENS = ['USDC', 'EURC'] as const
@@ -190,7 +191,7 @@ export function SwapSheet({ bill, onClose, onSuccess }: SwapSheetProps) {
                   ))}
                 </div>
                 <button onClick={() => void handleEstimate()}
-                  style={{ width: '100%', background: GOLD, color: '#17130e', border: 0, borderRadius: 16, padding: '15px 0', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>
+                  style={{ width: '100%', background: ACCENT, color: 'var(--on-primary)', border: 0, borderRadius: 16, padding: '15px 0', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>
                   Get Estimate →
                 </button>
               </>
@@ -218,7 +219,7 @@ export function SwapSheet({ bill, onClose, onSuccess }: SwapSheetProps) {
                     Back
                   </button>
                   <button onClick={() => void handleSwap()}
-                    style={{ flex: 2, background: GOLD, color: '#17130e', border: 0, borderRadius: 14, padding: '13px 0', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
+                    style={{ flex: 2, background: ACCENT, color: 'var(--on-primary)', border: 0, borderRadius: 14, padding: '13px 0', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
                     Confirm Swap
                   </button>
                 </div>
@@ -226,17 +227,19 @@ export function SwapSheet({ bill, onClose, onSuccess }: SwapSheetProps) {
             )}
 
             {step === 'swapping' && (
-              <p style={{ textAlign: 'center', color: 'var(--mute)', padding: '30px 0' }}>⏳ Executing swap… confirm in wallet</p>
+              <p style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, color: 'var(--mute)', padding: '30px 0' }}>
+                <Loader2 size={16} className="animate-spin" /> Executing swap… confirm in wallet
+              </p>
             )}
 
             {step === 'done' && (
               <div style={{ textAlign: 'center', padding: '20px 0' }}>
-                <p style={{ fontSize: 28, marginBottom: 10 }}>🎉</p>
+                <CheckCircle2 size={32} strokeWidth={1.75} color="var(--ok)" style={{ margin: '0 auto 10px' }} />
                 <p style={{ font: '700 18px var(--serif)', color: 'var(--gold)', marginBottom: 8 }}>Swap complete!</p>
                 {txHash && <p style={{ fontSize: 12, color: 'var(--mute)', marginBottom: 16, wordBreak: 'break-all' }}>Tx: {txHash.slice(0, 20)}…</p>}
                 <p style={{ fontSize: 13, color: 'var(--mute)', marginBottom: 20 }}>USDC received. You can now pay the bill directly.</p>
                 <button onClick={onSuccess}
-                  style={{ background: GOLD, color: '#17130e', border: 0, borderRadius: 14, padding: '13px 24px', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
+                  style={{ background: ACCENT, color: 'var(--on-primary)', border: 0, borderRadius: 14, padding: '13px 24px', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
                   Pay Bill Now
                 </button>
               </div>

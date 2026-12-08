@@ -20,6 +20,8 @@ import {
 import { formatUnits } from 'viem'
 import { USDC_DECIMALS, formatAddress, txUrl } from '../contract'
 import type { Bill, ActivityItem, PatronTier, ProfileMetadata } from '../types'
+import type { useAppearance } from './AppearanceSelect'
+import CinematicThemeSwitcher from './ui/cinematic-theme-switcher'
 import './profile-surfaces.css'
 
 interface ProfileDrawerProps {
@@ -40,6 +42,7 @@ interface ProfileDrawerProps {
   myBills:            Bill[]
   totalReliefUSD:     number
   onPayBill:          (bill: Bill) => void
+  appearance?:        ReturnType<typeof useAppearance>
 }
 
 export function ProfileDrawer({
@@ -59,6 +62,7 @@ export function ProfileDrawer({
   myBills,
   totalReliefUSD,
   onPayBill,
+  appearance,
 }: ProfileDrawerProps) {
   const { isConnected } = useAccount()
   const { signMessageAsync } = useSignMessage()
@@ -185,7 +189,7 @@ export function ProfileDrawer({
                   padding: '18px 20px',
                   boxShadow: 'var(--shadow-sm)',
                   position: 'relative',
-                  marginBottom: 20,
+                  marginBottom: 16,
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
@@ -280,6 +284,33 @@ export function ProfileDrawer({
                   </div>
                 )}
               </div>
+
+              {appearance && (
+                <div
+                  style={{
+                    marginBottom: 16,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    background: 'var(--s1)',
+                    border: '1px solid var(--line)',
+                    borderRadius: 14,
+                    padding: '10px 14px',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink)' }}>Appearance</div>
+                    <div style={{ fontSize: 12, color: 'var(--mute)' }}>
+                      {appearance.resolvedTheme === 'dark' ? 'Dark Charcoal' : 'Warm Light'}
+                    </div>
+                  </div>
+                  <CinematicThemeSwitcher
+                    compact
+                    isDark={appearance.resolvedTheme === 'dark'}
+                    onToggle={() => appearance.choose(appearance.resolvedTheme === 'dark' ? 'light' : 'dark')}
+                  />
+                </div>
+              )}
 
               {/* Inline Edit Form */}
               {isEditing && (

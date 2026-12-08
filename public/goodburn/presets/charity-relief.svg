@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 360" fill="none">
+  <rect width="800" height="360" fill="#1F2421"/>
+  <circle cx="680" cy="60" r="180" fill="#2D4A3E" fill-opacity="0.45"/>
+  <circle cx="120" cy="310" r="150" fill="#B94734" fill-opacity="0.22"/>
+  <rect x="44" y="44" width="712" height="272" rx="20" stroke="#FAF6EF" stroke-opacity="0.14" stroke-width="1.5"/>
+  <g transform="translate(88 124)">
+    <circle cx="56" cy="56" r="48" fill="#FAF6EF" fill-opacity="0.08" stroke="#C9A76B" stroke-width="2"/>
+    <path d="M56 78C56 78 30 61.5 30 44.5C30 37.6 35.6 32 42.5 32C47.2 32 51.4 34.6 53.5 38.4C54.6 40.4 57.4 40.4 58.5 38.4C60.6 34.6 64.8 32 69.5 32C76.4 32 82 37.6 82 44.5C82 61.5 56 78 56 78Z" stroke="#C9A76B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="236" y="168" fill="#FAF6EF" font-family="Georgia, serif" font-size="38" font-weight="700">Verified Relief &amp; Aid</text>
+  <text x="236" y="208" fill="#C9A76B" font-family="system-ui, sans-serif" font-size="18" font-weight="600" letter-spacing="1.5">DIRECT USDC COMMUNITY SUPPORT</text>
+</svg>

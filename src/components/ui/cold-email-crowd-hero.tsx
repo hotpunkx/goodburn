@@ -1,7 +1,7 @@
 import { GoodBurnLogo } from '../GoodBurnLogo'
 "use client";
 
-/* GoodBurn / BillSwipe — Human Crowd Requester Hero
+/* GoodBurn / GoodBurn — Human Crowd Requester Hero
    Open Peeps (CC0) walking crowd + canvas settlement beams.
    When a requester's bill signal pops over them, the GoodBurn engine targets
    their distress request, types their 280-char story, beams USDC along an arc
@@ -95,16 +95,7 @@ const CSS = `/* Hallmark v2.0.0 | requester | Warm Generosity / Billionaires Clu
 .rch .b3 { right: -16%; top: 42%; width: 56%; height: 88%; background: var(--c3); animation: rch-d3 26s ease-in-out infinite alternate; }
 .rch .b4 { left: 52%; top: 52%; width: 26%; height: 36%; background: var(--c4); animation: rch-d2 20s ease-in-out infinite alternate-reverse; }
 .rch .dome {
-  position: absolute;
-  left: -28%;
-  right: -28%;
-  top: -52%;
-  height: 112%;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(255,255,255,0.7) 64%, rgba(255,255,255,0.4) 78%, rgba(255,255,255,0) 100%);
-}
-[data-theme="dark"] .rch .dome {
-  background: radial-gradient(closest-side, rgba(30,28,24,0.7) 64%, rgba(30,28,24,0.4) 78%, rgba(30,28,24,0) 100%);
+  display: none;
 }
 .rch .grain { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.05; }
 @keyframes rch-d1 { to { transform: translate(9%, -7%) scale(1.08); } }
@@ -135,30 +126,30 @@ const CSS = `/* Hallmark v2.0.0 | requester | Warm Generosity / Billionaires Clu
   justify-content: center;
   gap: 7px;
   height: 42px;
-  padding: 0 16px;
-  border-radius: 9px;
-  border: 1.5px solid var(--border-dark);
+  padding: 0 18px;
+  border-radius: 12px;
+  border: 1px solid var(--border-dark);
   background: var(--panel);
-  box-shadow: 2px 2px 0 var(--border-dark);
+  box-shadow: var(--shadow-sm);
   color: var(--ink);
   font-size: 13.5px;
   font-weight: 700;
   cursor: pointer;
   transition: transform 0.15s, box-shadow 0.15s, background 0.15s;
 }
-.rch .btn:hover { transform: translateY(-1px); box-shadow: 3px 3px 0 var(--border-dark); }
+.rch .btn:hover { transform: translateY(-1px); box-shadow: var(--shadow-md); }
 .rch .btn.ghost { border-color: transparent; background: transparent; box-shadow: none; }
 .rch .btn.ghost:hover { background: rgba(0,0,0,0.05); }
 .rch .btn.pri {
   background: var(--route);
   color: var(--on-primary);
-  border-color: #181715;
-  box-shadow: 3px 3px 0 #181715;
+  border-color: transparent;
+  box-shadow: var(--shadow-sm);
 }
 .rch .btn.pri:hover {
   background: var(--primary-hover);
   transform: translateY(-1px);
-  box-shadow: 4px 4px 0 #181715;
+  box-shadow: var(--shadow-md);
 }
 
 .rch .hero {
@@ -166,7 +157,7 @@ const CSS = `/* Hallmark v2.0.0 | requester | Warm Generosity / Billionaires Clu
   z-index: 6;
   left: 0;
   right: 0;
-  top: 52px;
+  top: 22px;
   text-align: center;
   padding: 0 16px;
 }
@@ -252,8 +243,8 @@ const CSS = `/* Hallmark v2.0.0 | requester | Warm Generosity / Billionaires Clu
 }
 
 .rch .lead {
-  max-width: 700px;
-  margin: 12px auto 0;
+  max-width: 560px;
+  margin: 10px auto 0;
   font-size: clamp(14px, 1.8vw, 16px);
   line-height: 1.55;
   color: var(--muted);
@@ -264,12 +255,12 @@ const CSS = `/* Hallmark v2.0.0 | requester | Warm Generosity / Billionaires Clu
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
-  margin-top: 18px;
+  margin-top: 16px;
 }
 .rch button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
 .rch button:active { translate: 0 1px; }
 .rch button:disabled { opacity: .55; cursor: default; }
-.rch .ctas .btn { height: 44px; padding: 0 18px; border-radius: 10px; font-size: 14px; }
+.rch .ctas .btn { height: 42px; padding: 0 18px; border-radius: 12px; font-size: 14px; }
 
 /* Keep the donor beside the existing console and outside the crowd's hit area. */
 .rch .requester-donor {
@@ -1886,7 +1877,7 @@ export function ColdEmailCrowdHero({
                 className="btn pri"
                 onClick={primaryCta.onClick}
               >
-                <FileText size={16} strokeWidth={2.4} />
+                <Receipt size={16} strokeWidth={2.4} />
                 <span>{primaryCta.label}</span>
               </button>
             )}
@@ -1896,7 +1887,7 @@ export function ColdEmailCrowdHero({
                 className="btn"
                 onClick={secondaryCta.onClick}
               >
-                <Receipt size={15} strokeWidth={2.2} />
+                <FileText size={15} strokeWidth={2.2} />
                 <span>{secondaryCta.label}</span>
               </button>
             )}
@@ -1958,13 +1949,6 @@ export function ColdEmailCrowdHero({
             </div>
           </div>
         </div>
-      </div>
-
-      {/* ── Floating Interactive Demo Hint Pill ── */}
-      <div className="crowd-demo-hint" aria-hidden="true">
-        <span className="cdh-dot" />
-        <span className="hidden sm:inline">Hover any person to view bill · Click [Settle] to fire beam!</span>
-        <span className="inline sm:hidden">Tap any peep to view bill &amp; settle!</span>
       </div>
 
       {/* Floating 280-char Pitch Compose Box */}

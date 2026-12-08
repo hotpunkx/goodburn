@@ -1,5 +1,5 @@
 /**
- * BillSwipe backend server
+ * GoodBurn backend server
  *
  * Routes:
  *   GET  /api/health            — liveness check
@@ -111,7 +111,7 @@ try {
       require: (price: string, token: string, recipient: string) => express.RequestHandler
     }
   }
-  const receiverAddress = process.env.VITE_BILLSWIPE_ADDRESS ?? '0x0000000000000000000000000000000000000000'
+  const receiverAddress = process.env.VITE_GOODBURN_ADDRESS ?? '0x0000000000000000000000000000000000000000'
   const gateway = createGatewayMiddleware({ facilitatorUrl: 'https://gateway-api-testnet.circle.com' })
   reviewHandler = [
     gateway.require('0.10', 'USDC', receiverAddress),
@@ -120,7 +120,7 @@ try {
       if (!pitch || typeof pitch !== 'string' || pitch.trim().length < 5) {
         res.status(400).json({ error: 'pitch is required (min 5 chars)' }); return
       }
-      res.json({ pitch, ...scorePitch(pitch), poweredBy: 'BillSwipe Pitch Intelligence • 0.10 USDC' })
+      res.json({ pitch, ...scorePitch(pitch), poweredBy: 'GoodBurn Pitch Intelligence • 0.10 USDC' })
     },
   ] as unknown as express.RequestHandler
 } catch { /* x402-batching not installed */ }
@@ -182,8 +182,8 @@ function resolveChainVerifyConfig(chainId: number) {
   return {
     rpcUrl: isMainnet ? 'https://rpc.mainnet.arc.io' : 'https://rpc.testnet.arc.io',
     contractAddress: isMainnet
-      ? (process.env.VITE_BILLSWIPE_MAINNET_ADDRESS || '')
-      : (process.env.VITE_BILLSWIPE_ADDRESS || DEFAULT_TESTNET_CONTRACT),
+      ? (process.env.VITE_GOODBURN_MAINNET_ADDRESS || '')
+      : (process.env.VITE_GOODBURN_ADDRESS || DEFAULT_TESTNET_CONTRACT),
   }
 }
 
@@ -518,7 +518,7 @@ app.use('/api/bookmarks', (_req, res) => {
 
 if (process.env.GOODBURN_DISABLE_LISTEN !== '1') {
   app.listen(PORT, '127.0.0.1', () => {
-    console.log(`[server] BillSwipe backend on http://localhost:${PORT}`)
+    console.log(`[server] GoodBurn backend on http://localhost:${PORT}`)
     console.log(`         POST /api/media/upload  (Local disk -> R2 ready)`)
     console.log(`         GET  /api/media/:key`)
     console.log(`         POST /api/requests      (Local JSON -> D1 ready)`)

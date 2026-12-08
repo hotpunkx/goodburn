@@ -41,7 +41,7 @@ export class ErrorBoundary extends Component<Props, State> {
   handleResetAndReload = () => {
     try {
       // Clear local storage bookmarks/profile if corrupted
-      localStorage.removeItem('billswipe_bookmarks')
+      localStorage.removeItem('goodburn_bookmarks')
     } catch {}
     window.location.reload()
   }
@@ -51,22 +51,22 @@ export class ErrorBoundary extends Component<Props, State> {
       return (
         <div style={{
           minHeight: '100dvh',
-          background: '#0a0b0e',
-          color: '#f0ede6',
+          background: 'var(--background)',
+          color: 'var(--text-primary)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           padding: 24,
-          fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
+          fontFamily: 'var(--font-body)',
         }}>
           <div style={{
             maxWidth: 500,
             width: '100%',
-            background: 'linear-gradient(160deg, #13151a 0%, #0d0e12 100%)',
-            border: '1px solid rgba(212,175,55,0.3)',
+            background: 'var(--surface)',
+            border: '1px solid var(--border-strong)',
             borderRadius: 20,
             padding: 32,
-            boxShadow: '0 24px 64px rgba(0,0,0,0.8), 0 0 20px rgba(212,175,55,0.1)',
+            boxShadow: 'var(--shadow-modal)',
             textAlign: 'center',
           }}>
             {/* Crest Icon */}
@@ -74,14 +74,14 @@ export class ErrorBoundary extends Component<Props, State> {
               width: 54,
               height: 54,
               borderRadius: 14,
-              background: 'linear-gradient(140deg, #d4af37, #99741e)',
+              background: 'var(--primary)',
               display: 'grid',
               placeItems: 'center',
-              color: '#0c0d10',
+              color: 'var(--on-primary)',
               fontSize: 24,
               fontWeight: 700,
               margin: '0 auto 20px',
-              boxShadow: '0 4px 18px rgba(212,175,55,0.3)',
+              boxShadow: 'var(--shadow-sm)',
             }}>
               ◆
             </div>
@@ -89,8 +89,8 @@ export class ErrorBoundary extends Component<Props, State> {
             <h2 style={{
               fontSize: 22,
               fontWeight: 700,
-              fontFamily: '"Playfair Display", Georgia, serif',
-              color: '#f0ede6',
+              fontFamily: 'var(--font-display)',
+              color: 'var(--text-primary)',
               marginBottom: 8,
               letterSpacing: '-0.3px',
             }}>
@@ -99,7 +99,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
             <p style={{
               fontSize: 13,
-              color: '#8e929e',
+              color: 'var(--text-secondary)',
               lineHeight: 1.6,
               marginBottom: 24,
             }}>
@@ -111,15 +111,15 @@ export class ErrorBoundary extends Component<Props, State> {
               <button
                 onClick={this.handleReload}
                 style={{
-                  background: 'linear-gradient(140deg, #d4af37, #b88f32)',
-                  color: '#0c0d10',
+                  background: 'var(--primary)',
+                  color: 'var(--on-primary)',
                   border: 0,
                   borderRadius: 12,
                   padding: '12px 24px',
                   fontSize: 13,
                   fontWeight: 700,
                   cursor: 'pointer',
-                  boxShadow: '0 4px 14px rgba(212,175,55,0.25)',
+                  boxShadow: 'var(--shadow-sm)',
                   transition: 'transform 0.15s',
                 }}
                 onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-1px)' }}
@@ -131,9 +131,9 @@ export class ErrorBoundary extends Component<Props, State> {
               <button
                 onClick={this.handleResetAndReload}
                 style={{
-                  background: 'rgba(255,255,255,0.06)',
-                  color: '#f0ede6',
-                  border: '1px solid rgba(255,255,255,0.15)',
+                  background: 'var(--surface-muted)',
+                  color: 'var(--text-primary)',
+                  border: '1px solid var(--border-strong)',
                   borderRadius: 12,
                   padding: '12px 20px',
                   fontSize: 13,
@@ -150,16 +150,16 @@ export class ErrorBoundary extends Component<Props, State> {
               <details style={{
                 marginTop: 24,
                 textAlign: 'left',
-                background: '#090a0d',
-                border: '1px solid rgba(255,255,255,0.08)',
+                background: 'var(--surface-muted)',
+                border: '1px solid var(--border)',
                 borderRadius: 10,
                 padding: '10px 14px',
                 fontSize: 11,
-                color: '#ff6b8b',
-                fontFamily: 'monospace',
+                color: 'var(--error)',
+                fontFamily: 'var(--mono)',
                 overflowX: 'auto',
               }}>
-                <summary style={{ cursor: 'pointer', color: '#8e929e', userSelect: 'none' }}>
+                <summary style={{ cursor: 'pointer', color: 'var(--text-secondary)', userSelect: 'none' }}>
                   Technical diagnostic details
                 </summary>
                 <div style={{ marginTop: 8, whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>

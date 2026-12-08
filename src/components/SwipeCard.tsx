@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { motion, useMotionValue, useTransform, useAnimation, type PanInfo } from 'framer-motion'
 import { formatUnits } from 'viem'
-import { Star } from 'lucide-react'
+import { Car, FileText, GraduationCap, Home, Lightbulb, ShoppingCart, Smartphone, Star, Stethoscope } from 'lucide-react'
 import type { Bill } from '../types'
 import { CATEGORY_COLORS } from '../types'
 import { USDC_DECIMALS, formatAddress } from '../contract'
@@ -38,14 +38,19 @@ function Avatar({ addr }: { addr?: string }) {
   )
 }
 
-/** Category emoji placeholder */
-function catEmoji(cat?: string) {
-  if (!cat) return '📄'
-  const m: Record<string, string> = {
-    Medical: '🏥', Rent: '🏠', Groceries: '🛒', Education: '🎓',
-    Transport: '🚗', Utilities: '💡', Subscription: '📱', Other: '📄',
+/** Category icon placeholder */
+function CategoryIcon({ cat }: { cat?: string }) {
+  const props = { size: 48, strokeWidth: 1.5 }
+  switch (cat) {
+    case 'Medical': return <Stethoscope {...props} />
+    case 'Rent': return <Home {...props} />
+    case 'Groceries': return <ShoppingCart {...props} />
+    case 'Education': return <GraduationCap {...props} />
+    case 'Transport': return <Car {...props} />
+    case 'Utilities': return <Lightbulb {...props} />
+    case 'Subscription': return <Smartphone {...props} />
+    default: return <FileText {...props} />
   }
-  return m[cat] ?? '📄'
 }
 
 export function SwipeCard({ bill, onSwipeRight, onSwipeLeft, zIndex, isTop, offset, isBookmarked, onToggleBookmark }: SwipeCardProps) {
@@ -129,13 +134,36 @@ export function SwipeCard({ bill, onSwipeRight, onSwipeLeft, zIndex, isTop, offs
       {/* subtle inner shine */}
       <div style={{ position: 'absolute', inset: 0, borderRadius: 22, pointerEvents: 'none', background: 'linear-gradient(120deg,transparent 30%,rgba(212,175,55,0.04) 50%,transparent 70%)' }} />
 
-      {/* image / placeholder */}
+      {/* image / cover text / placeholder */}
       <div style={{ position: 'relative', height: 'clamp(120px, 20vh, 180px)', flexShrink: 0, overflow: 'hidden', background: 'var(--card2)' }}>
         {bill.imageUrl ? (
-          <img src={bill.imageUrl} alt={bill.title ?? ''} style={{ width: '100%', height: '100%', objectFit: 'cover', filter: 'blur(7px)', transform: 'scale(1.14)' }} />
+          <img
+            src={bill.imageUrl}
+            alt={bill.title ?? ''}
+            style={
+              bill.imageUrl.includes('/goodburn/presets/')
+                ? { width: '100%', height: '100%', objectFit: 'cover' }
+                : { width: '100%', height: '100%', objectFit: 'cover', filter: 'blur(7px)', transform: 'scale(1.14)' }
+            }
+          />
+        ) : bill.coverText ? (
+          <div style={{
+            width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center',
+            padding: '44px 20px 18px', textAlign: 'center',
+            background: 'radial-gradient(circle at 20% 20%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 65%), var(--card2)',
+          }}>
+            <p style={{
+              font: '600 clamp(15px, 2.6vw, 19px)/1.3 var(--serif)',
+              color: 'var(--ink)',
+              margin: 0,
+              maxWidth: '90%',
+            }}>
+              “{bill.coverText}”
+            </p>
+          </div>
         ) : (
-          <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 56, opacity: .06 }}>
-            {catEmoji(bill.category)}
+          <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: .08, color: 'var(--ink)' }}>
+            <CategoryIcon cat={bill.category} />
           </div>
         )}
         {/* gradient overlay to blend into card */}

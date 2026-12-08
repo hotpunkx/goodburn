@@ -28,7 +28,7 @@ export function useProfile(address: string | undefined, bills: Bill[], activity:
       return { moniker: '', bio: '', avatarUrl: '', socialHandle: '' }
     }
     try {
-      const saved = localStorage.getItem(`billswipe_profile_${normAddress}`)
+      const saved = localStorage.getItem(`goodburn_profile_${normAddress}`)
       if (saved) return JSON.parse(saved)
     } catch { /* fallback */ }
     return {
@@ -46,7 +46,7 @@ export function useProfile(address: string | undefined, bills: Bill[], activity:
       return
     }
     try {
-      const saved = localStorage.getItem(`billswipe_profile_${normAddress}`)
+      const saved = localStorage.getItem(`goodburn_profile_${normAddress}`)
       if (saved) setMetadata(JSON.parse(saved))
       else setMetadata({
         moniker: '',
@@ -68,7 +68,7 @@ export function useProfile(address: string | undefined, bills: Bill[], activity:
           socialHandle: remote.socialHandle ?? '',
         }
         setMetadata(next)
-        try { localStorage.setItem(`billswipe_profile_${normAddress}`, JSON.stringify(next)) } catch { /* ignore */ }
+        try { localStorage.setItem(`goodburn_profile_${normAddress}`, JSON.stringify(next)) } catch { /* ignore */ }
       })
       .catch(() => { /* offline fallback */ })
     return () => { cancelled = true }
@@ -82,7 +82,7 @@ export function useProfile(address: string | undefined, bills: Bill[], activity:
     setMetadata(prev => {
       const updated = { ...prev, ...patch }
       try {
-        localStorage.setItem(`billswipe_profile_${normAddress}`, JSON.stringify(updated))
+        localStorage.setItem(`goodburn_profile_${normAddress}`, JSON.stringify(updated))
       } catch { /* ignore */ }
       if (auth?.signature && auth.issuedAt) fetch('/api/profile', {
         method: 'PUT',
@@ -100,7 +100,7 @@ export function useProfile(address: string | undefined, bills: Bill[], activity:
   // ── Bookmarks Management ───────────────────────────────────────────────────
   const [bookmarks, setBookmarks] = useState<Set<string>>(() => {
     try {
-      const saved = localStorage.getItem('billswipe_bookmarks')
+      const saved = localStorage.getItem('goodburn_bookmarks')
       return saved ? new Set<string>(JSON.parse(saved)) : new Set<string>()
     } catch {
       return new Set<string>()
@@ -115,7 +115,7 @@ export function useProfile(address: string | undefined, bills: Bill[], activity:
       if (next.has(idStr)) next.delete(idStr)
       else next.add(idStr)
       try {
-        localStorage.setItem('billswipe_bookmarks', JSON.stringify(Array.from(next)))
+        localStorage.setItem('goodburn_bookmarks', JSON.stringify(Array.from(next)))
       } catch { /* ignore */ }
       return next
     })

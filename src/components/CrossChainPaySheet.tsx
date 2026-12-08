@@ -6,6 +6,7 @@
  * requester's wallet. No custody, no bridge UI for the requester.
  */
 import { useState } from 'react'
+import { Check } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { formatUnits } from 'viem'
 import type { Bill } from '../types'
@@ -88,13 +89,15 @@ export function CrossChainPaySheet({ bill, onClose, onSuccess }: Props) {
               {step === 'done' ? (
                 // ── SUCCESS ──────────────────────────────────────────────
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '24px 0', gap: 16, textAlign: 'center' }}>
-                  <div style={{ width: 64, height: 64, borderRadius: '50%', background: 'var(--ok-dim)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 30, color: 'var(--ok)' }}>✓</div>
+                  <div style={{ width: 64, height: 64, borderRadius: '50%', background: 'var(--ok-dim)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--ok)' }}>
+                    <Check size={28} strokeWidth={2.2} />
+                  </div>
                   <h2 style={{ font: '700 26px var(--serif)', color: 'var(--ink)' }}>Paid Cross-Chain!</h2>
                   <p style={{ color: 'var(--mute)', fontSize: 14 }}>USDC landed on Arc {isMainnet ? 'Mainnet' : 'Testnet'} via Circle Gateway. Instant, no bridging UI needed.</p>
                   {mintTx && (
                     <a href={txUrl(mintTx)} target="_blank" rel="noreferrer" style={{ color: 'var(--gold)', fontSize: 13, fontWeight: 600 }}>View mint tx on Arc ↗</a>
                   )}
-                  <button onClick={handleClose} style={{ marginTop: 8, width: '100%', background: gold, color: '#17130e', border: 0, borderRadius: 16, padding: '14px 0', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>Done</button>
+                  <button onClick={handleClose} style={{ marginTop: 8, width: '100%', background: 'var(--primary)', color: 'var(--on-primary)', border: 0, borderRadius: 16, padding: '14px 0', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>Done</button>
                 </div>
               ) : (
                 <>
@@ -123,8 +126,8 @@ export function CrossChainPaySheet({ bill, onClose, onSuccess }: Props) {
                     {sourceChainList.map(c => (
                       <button key={c.id} onClick={() => setSrcChain(c)} style={{
                         padding: '8px 16px', borderRadius: 99, fontSize: 13, fontWeight: 600, cursor: 'pointer', border: '1px solid var(--line)', transition: '.2s',
-                        background: effectiveSrc?.id === c.id ? gold : 'var(--s1)',
-                        color: effectiveSrc?.id === c.id ? '#17130e' : 'var(--mute)',
+                        background: effectiveSrc?.id === c.id ? 'var(--primary)' : 'var(--s1)',
+                        color: effectiveSrc?.id === c.id ? 'var(--on-primary)' : 'var(--mute)',
                       }}>{c.label}</button>
                     ))}
                   </div>
@@ -162,7 +165,7 @@ export function CrossChainPaySheet({ bill, onClose, onSuccess }: Props) {
                   <button
                     onClick={() => { if (bill && effectiveSrc) void pay(effectiveSrc, parseFloat(formatUnits(remaining, USDC_DECIMALS)).toFixed(6), bill.requester as `0x${string}`) }}
                     disabled={isPending || !effectiveSrc}
-                    style={{ width: '100%', background: 'linear-gradient(135deg,var(--rose),var(--gold))', color: '#17130e', border: 0, borderRadius: 16, padding: '14px 0', fontSize: 15, fontWeight: 700, cursor: isPending ? 'not-allowed' : 'pointer', opacity: isPending ? 0.5 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, transition: '.2s' }}
+                    style={{ width: '100%', background: 'var(--primary)', color: 'var(--on-primary)', border: 0, borderRadius: 16, padding: '14px 0', fontSize: 15, fontWeight: 700, cursor: isPending ? 'not-allowed' : 'pointer', opacity: isPending ? 0.5 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, transition: '.2s' }}
                   >
                     {isPending ? '⏳ Processing…' : `Pay $${remFmt} via Gateway`}
                   </button>

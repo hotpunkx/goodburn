@@ -22,6 +22,7 @@ export async function readBillMetadata(response: Response) {
       pitch: typeof fields.pitch === 'string' ? fields.pitch.slice(0, 280) : undefined,
       category: typeof fields.category === 'string' ? fields.category.slice(0, 64) : undefined,
       imageUrl: typeof fields.imageUrl === 'string' ? fields.imageUrl : undefined,
+      coverText: typeof fields.coverText === 'string' ? fields.coverText.trim().slice(0, 120) : undefined,
     }
   } finally {
     void reader.cancel().catch(() => {})

@@ -1,6 +1,6 @@
 import { readBillMetadata, resolveBillMetadataUrl } from '../src/metadata-response'
 /**
- * GoodBurn / BillSwipe — Production Cloudflare Worker API
+ * GoodBurn / GoodBurn — Production Cloudflare Worker API
  * Uses Cloudflare D1 (SQLite), Cloudflare R2 (Media), Workers Static Assets (SPA),
  * and Cron Triggers for on-chain indexing.
  * Types are generated in worker-configuration.d.ts via `npx wrangler types`.
@@ -28,8 +28,8 @@ type WorkerEnv = Env & {
   ADMIN_JWT_SECRET?: string
   ADMIN_WALLETS?: string
   ALLOWED_ORIGIN?: string
-  BILLSWIPE_MAINNET_ADDRESS?: string
-  VITE_BILLSWIPE_MAINNET_ADDRESS?: string
+  GOODBURN_MAINNET_ADDRESS?: string
+  VITE_GOODBURN_MAINNET_ADDRESS?: string
   CIRCLE_API_KEY?: string
   VITE_ONRAMP_WIDGET_BASE_URL?: string
   GOODBURN_EXTERNAL_TESTNET_ADDRESS?: string
@@ -258,8 +258,8 @@ function resolveChainConfig(env: WorkerEnv, chainId: number) {
     ? (env.ARC_MAINNET_RPC || 'https://rpc.mainnet.arc.io')
     : (env.ARC_TESTNET_RPC || 'https://rpc.testnet.arc.io')
   const contractAddress = isMainnet
-    ? (env.BILLSWIPE_MAINNET_ADDRESS || env.VITE_BILLSWIPE_MAINNET_ADDRESS || '')
-    : (env.BILLSWIPE_TESTNET_ADDRESS || env.VITE_BILLSWIPE_ADDRESS || DEFAULT_TESTNET_CONTRACT)
+    ? (env.GOODBURN_MAINNET_ADDRESS || env.VITE_GOODBURN_MAINNET_ADDRESS || '')
+    : (env.GOODBURN_TESTNET_ADDRESS || env.VITE_GOODBURN_ADDRESS || DEFAULT_TESTNET_CONTRACT)
   return { rpcUrl, contractAddress }
 }
 

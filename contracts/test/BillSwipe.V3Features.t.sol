@@ -4,7 +4,7 @@ pragma solidity 0.8.28;
 import {GoodBurnTestBase} from "./GoodBurn.Base.t.sol";
 import {GoodBurn} from "../GoodBurn.sol";
 
-contract BillSwipeV3FeaturesTest is GoodBurnTestBase {
+contract GoodBurnV3FeaturesTest is GoodBurnTestBase {
     address internal manualTreasury = makeAddr("manualTreasury");
     address internal requester1 = alice;
     address internal requester2 = carol;

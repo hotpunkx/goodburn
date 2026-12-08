@@ -151,7 +151,7 @@ contract GoodBurnHandler is Test {
 
 // ─────────────────────────────────────────────────────────────────────────────
 
-contract BillSwipeInvariantTest is Test {
+contract GoodBurnInvariantTest is Test {
 
     GoodBurn        internal bill;
     MockERC20        internal usdc;

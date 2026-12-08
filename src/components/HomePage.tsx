@@ -15,17 +15,17 @@ export function HomePage({ onSwitchRole, onNavigate }: HomePageProps) {
         headlineLit1="burn count."
         headlineMid=""
         headlineLit2="Fund a bill that matters."
-        lead="Approved requests can be discovered by donors. Direct-wallet bills settle in USDC on Arc."
+        lead="Pick a real bill and settle in USDC — straight to their wallet."
         primaryCta={{
-          label: 'Write a request',
-          onClick: () => onNavigate('upload'),
-        }}
-        secondaryCta={{
-          label: 'Browse requests',
+          label: 'Swipe requests',
           onClick: () => {
             onSwitchRole('donor')
             onNavigate('swipe')
           },
+        }}
+        secondaryCta={{
+          label: 'Write a request',
+          onClick: () => onNavigate('upload'),
         }}
         data={GOODBURN_REQUESTER_DATA}
         className="w-full"

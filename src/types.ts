@@ -17,6 +17,7 @@ export interface Bill {
   pitch?: string
   category?: string
   imageUrl?: string
+  coverText?: string
   requestId?: string
   contractAddress?: `0x${string}`
   payoutMode?: 'direct' | 'external'

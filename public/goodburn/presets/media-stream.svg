@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 360" fill="none">
+  <rect width="800" height="360" fill="#231B18"/>
+  <circle cx="660" cy="290" r="190" fill="#B94734" fill-opacity="0.3"/>
+  <circle cx="140" cy="70" r="150" fill="#C9A76B" fill-opacity="0.2"/>
+  <rect x="44" y="44" width="712" height="272" rx="20" stroke="#FAF6EF" stroke-opacity="0.14" stroke-width="1.5"/>
+  <g transform="translate(88 124)">
+    <circle cx="56" cy="56" r="48" fill="#FAF6EF" fill-opacity="0.08" stroke="#E9C5AF" stroke-width="2"/>
+    <path d="M46 38L74 56L46 74V38Z" fill="#E9C5AF"/>
+  </g>
+  <text x="236" y="168" fill="#FAF6EF" font-family="Georgia, serif" font-size="38" font-weight="700">Streaming &amp; Culture</text>
+  <text x="236" y="208" fill="#C9A76B" font-family="system-ui, sans-serif" font-size="18" font-weight="600" letter-spacing="1.5">DAILY ENTERTAINMENT PASS</text>
+</svg>

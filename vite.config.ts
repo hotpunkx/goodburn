@@ -34,6 +34,17 @@ export default defineConfig({
       'vite-plugin-node-polyfills/shims/process',
     ],
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'react-vendor': ['react', 'react-dom'],
+          'motion-vendor': ['framer-motion', 'motion'],
+          'web3-vendor': ['wagmi', 'viem', 'connectkit', '@tanstack/react-query'],
+        },
+      },
+    },
+  },
   server: {
     allowedHosts: true,
     cors: true,
