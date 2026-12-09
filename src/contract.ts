@@ -8,88 +8,7 @@
 import artifact from '../contracts/out/GoodBurn.sol/GoodBurn.json'
 import { requireChain, buildTxExplorerUrl, buildAddressExplorerUrl } from './onchain-facts'
 
-const V3_EXTRA_ABI = [
-  {
-    type: 'function',
-    name: 'createBill',
-    inputs: [
-      { name: 'amount', type: 'uint256' },
-      { name: 'metadataURI', type: 'string' },
-      { name: 'deadline', type: 'uint256' },
-      { name: 'payoutAddress', type: 'address' },
-      { name: 'isExternalLink', type: 'bool' },
-    ],
-    outputs: [{ name: 'billId', type: 'uint256' }],
-    stateMutability: 'nonpayable',
-  },
-  {
-    type: 'function',
-    name: 'payBatch',
-    inputs: [
-      { name: 'ids', type: 'uint256[]' },
-      { name: 'txNote', type: 'string' },
-    ],
-    outputs: [],
-    stateMutability: 'nonpayable',
-  },
-  {
-    type: 'function',
-    name: 'deposit',
-    inputs: [{ name: 'amount', type: 'uint256' }],
-    outputs: [],
-    stateMutability: 'nonpayable',
-  },
-  {
-    type: 'function',
-    name: 'withdraw',
-    inputs: [{ name: 'amount', type: 'uint256' }],
-    outputs: [],
-    stateMutability: 'nonpayable',
-  },
-  {
-    type: 'function',
-    name: 'payFromVault',
-    inputs: [
-      { name: 'id', type: 'uint256' },
-      { name: 'txNote', type: 'string' },
-    ],
-    outputs: [],
-    stateMutability: 'nonpayable',
-  },
-  {
-    type: 'function',
-    name: 'payBatchFromVault',
-    inputs: [
-      { name: 'ids', type: 'uint256[]' },
-      { name: 'txNote', type: 'string' },
-    ],
-    outputs: [],
-    stateMutability: 'nonpayable',
-  },
-  {
-    type: 'function',
-    name: 'donorBalance',
-    inputs: [{ name: '', type: 'address' }],
-    outputs: [{ name: '', type: 'uint256' }],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
-    name: 'isExternalBill',
-    inputs: [{ name: '', type: 'uint256' }],
-    outputs: [{ name: '', type: 'bool' }],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
-    name: 'manualFulfillmentProof',
-    inputs: [{ name: '', type: 'uint256' }],
-    outputs: [{ name: '', type: 'string' }],
-    stateMutability: 'view',
-  },
-] as const
-
-export const GOODBURN_ABI = [...artifact.abi, ...V3_EXTRA_ABI]
+export const GOODBURN_ABI = artifact.abi
 
 // ── Chain IDs (Base Sepolia + Base Mainnet) ────────────────────────────────
 export const BASE_SEPOLIA_ID = 84532
@@ -116,7 +35,7 @@ export const USDC_ADDRESS = USDC_ADDRESS_BY_CHAIN[BASE_SEPOLIA_ID]
 
 // ── Contract addresses per chain ───────────────────────────────────────────
 // Set VITE_GOODBURN_SEPOLIA_ADDRESS and VITE_GOODBURN_MAINNET_ADDRESS in .env
-const TESTNET_CONTRACT = (import.meta.env.VITE_GOODBURN_SEPOLIA_ADDRESS ?? '0xb01885C3933d58B39b75c7f0f28c1613320cE3B8') as `0x${string}`
+const TESTNET_CONTRACT = (import.meta.env.VITE_GOODBURN_SEPOLIA_ADDRESS || '0xb01885C3933d58B39b75c7f0f28c1613320cE3B8') as `0x${string}`
 const MAINNET_CONTRACT = (import.meta.env.VITE_GOODBURN_MAINNET_ADDRESS ?? '') as `0x${string}`
 
 export const GOODBURN_ADDRESS_BY_CHAIN: Record<ArcChainId, `0x${string}`> = {

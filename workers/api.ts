@@ -367,7 +367,7 @@ async function syncChainToD1(env: WorkerEnv, chainId: number): Promise<void> {
 
   try {
     const head = await client.getBlockNumber()
-    const fromBlock = head > 15_000n ? head - 15_000n : 0n
+    const fromBlock = head > 190n ? head - 190n : 0n
     const logs = await client.getLogs({
       address: contractAddress as `0x${string}`,
       event: PAID_EVENT_ABI,

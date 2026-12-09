@@ -14,7 +14,7 @@ function useArcChainId() {
 
 export function usePayBill(targetContractAddress?: `0x${string}`) {
   const { chainId, address } = useAccount()
-  const { switchChain } = useSwitchChain()
+  const { switchChainAsync } = useSwitchChain()
   const arcChainId = useArcChainId()
   const contractAddress = targetContractAddress ?? getGoodBurnAddress(arcChainId)
   const usdcAddress = USDC_ADDRESS_BY_CHAIN[arcChainId]
@@ -43,8 +43,9 @@ export function usePayBill(targetContractAddress?: `0x${string}`) {
 
   async function approveIfNeeded(amountRaw: bigint) {
     if (allowance && allowance >= amountRaw) return
-    if (!publicClient) throw new Error('Arc RPC is unavailable')
+    if (!publicClient) throw new Error('Base RPC is unavailable')
     const approvalHash = await approve.writeContractAsync({
+      chainId: arcChainId,
       address: usdcAddress,
       abi: erc20Abi,
       functionName: 'approve',
@@ -61,13 +62,13 @@ export function usePayBill(targetContractAddress?: `0x${string}`) {
 
   async function payBill(billId: bigint, amountUSDC: string, txNote: string) {
     if (wrongChain) {
-      switchChain({ chainId: isArcChain(chainId) ? chainId : ARC_TESTNET_ID })
-      return
+      await switchChainAsync({ chainId: ARC_TESTNET_ID })
     }
     const amountRaw = parseUnits(amountUSDC, USDC_DECIMALS)
     // Only approve if current allowance is insufficient
     await approveIfNeeded(amountRaw)
     await pay.writeContractAsync({
+      chainId: arcChainId,
       address: contractAddress,
       abi: GOODBURN_ABI,
       functionName: 'payBill',
@@ -77,12 +78,12 @@ export function usePayBill(targetContractAddress?: `0x${string}`) {
 
   async function contribute(billId: bigint, amountUSDC: string, txNote: string) {
     if (wrongChain) {
-      switchChain({ chainId: isArcChain(chainId) ? chainId : ARC_TESTNET_ID })
-      return
+      await switchChainAsync({ chainId: ARC_TESTNET_ID })
     }
     const amountRaw = parseUnits(amountUSDC, USDC_DECIMALS)
     await approveIfNeeded(amountRaw)
     await pay.writeContractAsync({
+      chainId: arcChainId,
       address: contractAddress,
       abi: GOODBURN_ABI,
       functionName: 'contribute',
@@ -97,12 +98,12 @@ export function usePayBill(targetContractAddress?: `0x${string}`) {
   ) {
     if (items.length === 0) return
     if (wrongChain) {
-      switchChain({ chainId: isArcChain(chainId) ? chainId : ARC_TESTNET_ID })
-      return
+      await switchChainAsync({ chainId: ARC_TESTNET_ID })
     }
     const totalRaw = items.reduce((sum, item) => sum + item.remainingRaw, 0n)
     await approveIfNeeded(totalRaw)
     await pay.writeContractAsync({
+      chainId: arcChainId,
       address: contractAddress,
       abi: GOODBURN_ABI,
       functionName: 'payBatch',
@@ -118,10 +119,10 @@ export function usePayBill(targetContractAddress?: `0x${string}`) {
   ) {
     if (items.length === 0) return
     if (wrongChain) {
-      switchChain({ chainId: isArcChain(chainId) ? chainId : ARC_TESTNET_ID })
-      return
+      await switchChainAsync({ chainId: ARC_TESTNET_ID })
     }
     await pay.writeContractAsync({
+      chainId: arcChainId,
       address: contractAddress,
       abi: GOODBURN_ABI,
       functionName: 'payBatchFromVault',
@@ -212,9 +213,7 @@ export function useDonorVault() {
 
 export function useCreateBill() {
   const { chainId } = useAccount()
-  const { switchChain } = useSwitchChain()
-  const arcChainId      = useArcChainId()
-  const contractAddress = getGoodBurnAddress(arcChainId)
+  const { switchChainAsync } = useSwitchChain()
   const { writeContractAsync, isPending, data: hash, error, reset } = useWriteContract()
   const { isLoading: isConfirming, data: createReceipt } = useWaitForTransactionReceipt({ hash, pollingInterval: 500 })
   const isSuccess = createReceipt?.status === 'success'
@@ -228,14 +227,14 @@ export function useCreateBill() {
     payoutAddress: `0x${string}` = '0x0000000000000000000000000000000000000000',
     isExternalLink = false,
   ) {
+    const targetChainId = wrongChain ? ARC_TESTNET_ID : (chainId as number)
     if (wrongChain) {
-      switchChain({ chainId: isArcChain(chainId) ? chainId : ARC_TESTNET_ID })
-      return
+      await switchChainAsync({ chainId: ARC_TESTNET_ID })
     }
     const amountRaw = parseUnits(amountUSDC, USDC_DECIMALS)
     return await writeContractAsync({
-      chainId: arcChainId,
-      address: contractAddress,
+      chainId: targetChainId,
+      address: getGoodBurnAddress(targetChainId),
       abi: GOODBURN_ABI,
       functionName: 'createBill',
       args: isExternalLink
