@@ -48,10 +48,10 @@ export function SwapSheet({ bill, onClose, onSuccess }: SwapSheetProps) {
 
   async function getAdapter() {
     if (!connectorClient) throw new Error('Wallet not connected')
-    // Switch to Base Sepolia (5042002) which is the only testnet Swap Kit supports
-    const arcTestnetId = 5042002
-    if (chainId !== arcTestnetId) {
-      await switchChainAsync({ chainId: arcTestnetId })
+    // Switch to Base Sepolia (84532)
+    const baseSepoliaId = 84532
+    if (chainId !== baseSepoliaId) {
+      await switchChainAsync({ chainId: baseSepoliaId })
     }
     // The wagmi connector client's transport is an EIP-1193 provider
     const provider = connectorClient.transport as unknown as EIP1193Provider

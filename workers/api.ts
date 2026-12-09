@@ -1182,6 +1182,12 @@ export default {
         if (!signature || !message || !address || !/^0x[0-9a-fA-F]{40}$/.test(address)) {
           return json({ error: 'signature, message, and valid wallet address are required' }, 400)
         }
+        // Validate SIWE message contains required Base Verify provider & action URNs
+        const hasProviderResource = message.includes(`urn:verify:provider:${provider}`)
+        const hasActionResource = message.includes('urn:verify:action:')
+        if (!hasProviderResource || !hasActionResource) {
+          return json({ error: 'Invalid trait requirements in SIWE message' }, 400)
+        }
         if (!env.BASE_VERIFY_SECRET_KEY) {
           return json({ error: 'BASE_VERIFY_SECRET_KEY not configured on Worker', configured: false }, 503)
         }

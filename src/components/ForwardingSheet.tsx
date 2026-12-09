@@ -17,7 +17,6 @@ const ACCENT = 'var(--primary)'
 
 // Supported destination chains for forwarding
 const DEST_CHAINS: { label: string; id: string; chainId?: number }[] = [
-  { label: 'Base Sepolia',      id: 'Arc_Testnet',      chainId: 5042002  },
   { label: 'Base Sepolia',     id: 'Base_Sepolia',     chainId: 84532    },
   { label: 'Arbitrum Sepolia', id: 'Arbitrum_Sepolia', chainId: 421614   },
   { label: 'OP Sepolia',       id: 'Optimism_Sepolia', chainId: 11155420 },
@@ -53,9 +52,9 @@ export function ForwardingSheet({ bill, onClose, onSuccess }: ForwardingSheetPro
     try {
       // 1. Switch to Base Sepolia (source chain for deposit)
       setStatus('switching')
-      const arcTestnetId = 5042002
-      if (chainId !== arcTestnetId) {
-        await switchChainAsync({ chainId: arcTestnetId })
+      const baseSepoliaId = 84532
+      if (chainId !== baseSepoliaId) {
+        await switchChainAsync({ chainId: baseSepoliaId })
       }
       const provider = (await connector.getProvider()) as EIP1193Provider
       const adapter  = await createViemAdapterFromProvider({ provider })
@@ -63,7 +62,7 @@ export function ForwardingSheet({ bill, onClose, onSuccess }: ForwardingSheetPro
       // 2. Deposit USDC into unified balance on Base Sepolia
       setStatus('depositing')
       const depositResult = await appKit.unifiedBalance.deposit({
-        from:   { adapter, chain: 'Arc_Testnet' },
+        from:   { adapter, chain: 'Base_Sepolia' },
         amount: amountStr,
       })
       console.log('[forwarding] deposited:', depositResult.txHash)
@@ -190,7 +189,7 @@ export function ForwardingSheet({ bill, onClose, onSuccess }: ForwardingSheetPro
 
             {status === 'done' && txHash && (
               <p style={{ fontSize: 13, color: 'var(--gold)', marginBottom: 12, textAlign: 'center' }}>
-                Sent! <a href={`https://explorer.testnet.arc.io/tx/${txHash}`} target="_blank" rel="noreferrer" style={{ color: 'var(--gold)' }}>View tx ↗</a>
+                Sent! <a href={`https://sepolia.basescan.org/tx/${txHash}`} target="_blank" rel="noreferrer" style={{ color: 'var(--gold)' }}>View tx ↗</a>
               </p>
             )}
 

@@ -50,7 +50,7 @@ export function OnrampSheet({ destinationAddress, onClose, onSettled }: Props) {
         const widget: { close(): void } = onramp.mountIframe({
           container: containerRef.current!,
           session:   { sessionToken },
-          widgetBaseUrl: import.meta.env.VITE_ONRAMP_WIDGET_BASE_URL ?? 'https://onramp-sandbox.arc.io',
+          widgetBaseUrl: import.meta.env.VITE_ONRAMP_WIDGET_BASE_URL ?? 'https://pay.coinbase.com',
           onDepositSettled: (e: { event: string; payload?: { transactionHash?: string } }) => {
             if (onSettled && e.payload?.transactionHash) onSettled(e.payload.transactionHash)
           },

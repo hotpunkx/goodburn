@@ -140,7 +140,7 @@ app.post('/api/onramp/session', async (req, res) => {
   }
 
   try {
-    const widgetBaseUrl = process.env.VITE_ONRAMP_WIDGET_BASE_URL ?? 'https://onramp-sandbox.arc.io'
+    const widgetBaseUrl = process.env.VITE_ONRAMP_WIDGET_BASE_URL ?? 'https://pay.coinbase.com'
     const baseUrl       = widgetBaseUrl.includes('sandbox')
       ? 'https://api-test.circle.com'
       : 'https://api.circle.com'

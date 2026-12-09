@@ -17,6 +17,7 @@ import {
   isNavFresh,
   type TokenizedStock,
 } from '../services/tokenizedStocks'
+import { appendBuilderCode } from '../utils/builderCode'
 
 const spring  = { type: 'spring' as const, stiffness: 380, damping: 38 }
 const ACCENT  = 'var(--primary)'
@@ -153,7 +154,7 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
     setStockBusy(true)
     setStockStatus('Fetching 0x AllowanceHolder v2 quote…')
     try {
-      const q = await fetchStockSwapQuote({
+      let q = await fetchStockSwapQuote({
         sellToken: selectedStock.contract_address,
         buyToken: USDC_ADDRESS_BY_CHAIN[BASE_MAINNET_ID],
         sellAmount,
@@ -161,7 +162,7 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
         slippageBps: 100,
       })
       if (!q.ok) throw new Error(q.error)
-      if (!q.quote.liquidityAvailable || !q.quote.transaction) {
+      if (!q.quote.liquidityAvailable) {
         throw new Error(`No Base 0x route currently available for ${selectedStock.symbol} → USDC`)
       }
       if (q.quote.issues.balance) {
@@ -176,11 +177,24 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
           args: [q.quote.issues.allowance.spender, BigInt(sellAmount)],
         })
         await publicClient.waitForTransactionReceipt({ hash: approveTx })
+        setStockStatus('Refreshing 0x firm quote after approval…')
+        q = await fetchStockSwapQuote({
+          sellToken: selectedStock.contract_address,
+          buyToken: USDC_ADDRESS_BY_CHAIN[BASE_MAINNET_ID],
+          sellAmount,
+          taker: address,
+          slippageBps: 100,
+        })
+        if (!q.ok) throw new Error(q.error)
       }
+      if (q.quote.issues.allowance) throw new Error('Token allowance is still insufficient after approval')
+      if (q.quote.issues.simulationIncomplete) throw new Error('0x could not complete route simulation')
+      if (!q.quote.transaction) throw new Error('0x quote did not include executable transaction data')
+
       setStockStatus(`Swapping ${estStockUnits} ${selectedStock.symbol} → USDC…`)
       const swapTx = await sendTransactionAsync({
         to: q.quote.transaction.to,
-        data: q.quote.transaction.data,
+        data: appendBuilderCode(q.quote.transaction.data),
         value: BigInt(q.quote.transaction.value ?? '0'),
       })
       if (publicClient) await publicClient.waitForTransactionReceipt({ hash: swapTx })

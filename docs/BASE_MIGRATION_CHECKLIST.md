@@ -40,7 +40,7 @@
 
 ## Part 6: Verification & Launch Actions (User Steps)
 - [x] Verify `npx tsc --noEmit` & `npm run build` pass with 0 errors
-- [ ] Apply D1 migrations remotely: `npx wrangler d1 migrations apply goodburn-db --remote`
-- [ ] Set Cloudflare Worker secrets (`ADMIN_JWT_SECRET`, `ADMIN_WALLETS`, `ADMIN_SECRET`, optional `ZERO_EX_API_KEY`, `BASE_VERIFY_SECRET_KEY`)
-- [ ] Push to GitHub & verify live Cloudflare deploy
+- [x] Apply D1 migrations remotely: `npx wrangler d1 migrations apply goodburn-db --remote`
+- [x] Set Cloudflare Worker secrets (`ADMIN_JWT_SECRET`, `ADMIN_WALLETS`, `ADMIN_SECRET`, optional `ZERO_EX_API_KEY`, `BASE_VERIFY_SECRET_KEY`)
+- [x] Push to GitHub & verify live Cloudflare deploy
 - [ ] Deploy `GoodBurn.sol` to Base Mainnet (`8453`) & submit to Stocks Maxxing before Dec 12, 23:59 UTC
