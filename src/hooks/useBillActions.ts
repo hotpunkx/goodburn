@@ -234,6 +234,7 @@ export function useCreateBill() {
     }
     const amountRaw = parseUnits(amountUSDC, USDC_DECIMALS)
     return await writeContractAsync({
+      chainId: arcChainId,
       address: contractAddress,
       abi: GOODBURN_ABI,
       functionName: 'createBill',

@@ -525,25 +525,24 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
       )
       if (!createdTxHash) return // wallet is switching to Base; keep the draft for retry
       if (!publicClient || !connectedAddress) throw new Error('Base wallet connection is unavailable')
-      try {
-        const receipt = await publicClient.waitForTransactionReceipt({
-          hash: createdTxHash,
-          pollingInterval: 1_000,
-          timeout: 20_000,
-        })
-        pendingLinkRef.current = { key: requestKey, requestId, txHash: createdTxHash, receipt, chainId: publicClient.chain.id }
-        if (!requestId.startsWith('local-')) {
-          try {
-            await linkCreatedRequest({
-              requestId, txHash: createdTxHash, receipt, requester: connectedAddress,
-              contractAddress: getGoodBurnAddress(publicClient.chain.id),
-            })
-          } catch {
-            // Backend API unavailable; onchain tx is already confirmed
-          }
+      const receipt = await publicClient.waitForTransactionReceipt({
+        hash: createdTxHash,
+        pollingInterval: 1_500,
+        timeout: 45_000,
+      })
+      if (receipt.status !== 'success') {
+        throw new Error(`Transaction reverted on Base Sepolia (${createdTxHash})`)
+      }
+      pendingLinkRef.current = { key: requestKey, requestId, txHash: createdTxHash, receipt, chainId: publicClient.chain.id }
+      if (!requestId.startsWith('local-')) {
+        try {
+          await linkCreatedRequest({
+            requestId, txHash: createdTxHash, receipt, requester: connectedAddress,
+            contractAddress: getGoodBurnAddress(publicClient.chain.id),
+          })
+        } catch {
+          // Backend API unavailable; onchain tx is already confirmed
         }
-      } catch {
-        // RPC receipt polling timed out, but txHash was already submitted & confirmed in wallet
       }
       pendingLinkRef.current = null
       setLinkedRequestId(requestId)
