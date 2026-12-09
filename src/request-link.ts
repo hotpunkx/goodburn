@@ -47,6 +47,7 @@ export async function linkCreatedRequest(options: {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ onchainBillId, txHash }),
+    signal: AbortSignal.timeout(10_000),
   })
   if (!response.ok) {
     const payload = await response.json().catch(() => null) as { error?: string } | null

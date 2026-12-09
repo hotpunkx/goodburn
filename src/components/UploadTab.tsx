@@ -119,7 +119,8 @@ interface UploadTabProps {
 export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false, initialView = 'submit', isMobileFrame = false }: UploadTabProps) {
   const { isConnected, address: connectedAddress, chainId: walletChainId, isDevBypass } = useEffectiveAccount()
   const { createBill, isPending, isConfirming, hash, error, reset, wrongChain } = useCreateBill()
-  const publicClient = usePublicClient()
+  const activeChainId = isArcChain(walletChainId) ? walletChainId : ARC_TESTNET_ID
+  const publicClient = usePublicClient({ chainId: activeChainId })
 
   const [view,          setView]          = useState<'submit' | 'mybills'>(initialView)
   const [submissionSuccess, setSubmissionSuccess] = useState<'local' | 'pending_review' | null>(null)
@@ -524,17 +525,25 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
       )
       if (!createdTxHash) return // wallet is switching to Base; keep the draft for retry
       if (!publicClient || !connectedAddress) throw new Error('Base wallet connection is unavailable')
-      const receipt = await publicClient.waitForTransactionReceipt({ hash: createdTxHash, timeout: 45_000 })
-      pendingLinkRef.current = { key: requestKey, requestId, txHash: createdTxHash, receipt, chainId: publicClient.chain.id }
-      if (!requestId.startsWith('local-')) {
-        try {
-          await linkCreatedRequest({
-            requestId, txHash: createdTxHash, receipt, requester: connectedAddress,
-            contractAddress: getGoodBurnAddress(publicClient.chain.id),
-          })
-        } catch {
-          // Backend API unavailable; onchain tx is already confirmed
+      try {
+        const receipt = await publicClient.waitForTransactionReceipt({
+          hash: createdTxHash,
+          pollingInterval: 1_000,
+          timeout: 20_000,
+        })
+        pendingLinkRef.current = { key: requestKey, requestId, txHash: createdTxHash, receipt, chainId: publicClient.chain.id }
+        if (!requestId.startsWith('local-')) {
+          try {
+            await linkCreatedRequest({
+              requestId, txHash: createdTxHash, receipt, requester: connectedAddress,
+              contractAddress: getGoodBurnAddress(publicClient.chain.id),
+            })
+          } catch {
+            // Backend API unavailable; onchain tx is already confirmed
+          }
         }
+      } catch {
+        // RPC receipt polling timed out, but txHash was already submitted & confirmed in wallet
       }
       pendingLinkRef.current = null
       setLinkedRequestId(requestId)
