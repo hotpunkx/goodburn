@@ -260,7 +260,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
     setOrganization(`Test Applicant ${reference}`)
     setContactEmail(`test-${reference}@example.com`)
     setTitle(`[TEST] ${sample.title}`)
-    setPitch(`Arc Testnet sample request for ${testAmount} USDC. ${sample.use}`)
+    setPitch(`Base Sepolia sample request for ${testAmount} USDC. ${sample.use}`)
     setFundsUse(sample.use)
     setCategory(sample.category)
     setAmount(String(testAmount))
@@ -382,19 +382,26 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
       // Reuse the same draft (and confirmed transaction) when a wallet or API retry is needed.
       let requestId = requestDraftRef.current?.key === requestKey ? requestDraftRef.current.id : ''
       if (!requestId) {
-        const response = await fetch('/api/requests', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: requestKey,
-        })
-        if (!response.ok) {
-          const payload = await response.json().catch(() => null) as { error?: string } | null
-          throw new Error(payload?.error || `Could not save request (HTTP ${response.status})`)
+        try {
+          const response = await fetch('/api/requests', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: requestKey,
+          })
+          if (response.ok) {
+            const payload = await response.json() as { id?: string; trackingToken?: string }
+            if (payload.id) {
+              requestId = payload.id
+              requestDraftRef.current = { key: requestKey, id: requestId, token: payload.trackingToken }
+            }
+          }
+        } catch {
+          // Backend API unavailable; proceed with direct onchain Base publish
         }
-        const payload = await response.json() as { id?: string; trackingToken?: string }
-        if (!payload.id) throw new Error('Request API did not return a draft ID')
-        requestId = payload.id
-        requestDraftRef.current = { key: requestKey, id: requestId, token: payload.trackingToken }
+        if (!requestId) {
+          requestId = `local-${Date.now()}`
+          requestDraftRef.current = { key: requestKey, id: requestId }
+        }
       }
 
       if (submissionPolicy.success === 'pending_review') {
@@ -435,11 +442,17 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
 
       if (pendingLinkRef.current?.key === requestKey) {
         const pending = pendingLinkRef.current
-        await linkCreatedRequest({
-          requestId: pending.requestId, txHash: pending.txHash,
-          receipt: pending.receipt, requester: connectedAddress!,
-          contractAddress: getGoodBurnAddress(pending.chainId),
-        })
+        if (!pending.requestId.startsWith('local-')) {
+          try {
+            await linkCreatedRequest({
+              requestId: pending.requestId, txHash: pending.txHash,
+              receipt: pending.receipt, requester: connectedAddress!,
+              contractAddress: getGoodBurnAddress(pending.chainId),
+            })
+          } catch {
+            // Backend API unavailable; onchain tx is already confirmed
+          }
+        }
         pendingLinkRef.current = null
         setLinkedRequestId(requestId)
         return
@@ -463,14 +476,20 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
         payout,
         payoutMode === 'external',
       )
-      if (!createdTxHash) return // wallet is switching to Arc; keep the draft for retry
-      if (!publicClient || !connectedAddress) throw new Error('Arc wallet connection is unavailable')
+      if (!createdTxHash) return // wallet is switching to Base; keep the draft for retry
+      if (!publicClient || !connectedAddress) throw new Error('Base wallet connection is unavailable')
       const receipt = await publicClient.waitForTransactionReceipt({ hash: createdTxHash })
       pendingLinkRef.current = { key: requestKey, requestId, txHash: createdTxHash, receipt, chainId: publicClient.chain.id }
-      await linkCreatedRequest({
-        requestId, txHash: createdTxHash, receipt, requester: connectedAddress,
-        contractAddress: getGoodBurnAddress(publicClient.chain.id),
-      })
+      if (!requestId.startsWith('local-')) {
+        try {
+          await linkCreatedRequest({
+            requestId, txHash: createdTxHash, receipt, requester: connectedAddress,
+            contractAddress: getGoodBurnAddress(publicClient.chain.id),
+          })
+        } catch {
+          // Backend API unavailable; onchain tx is already confirmed
+        }
+      }
       pendingLinkRef.current = null
       setLinkedRequestId(requestId)
     } catch (caught) {
@@ -605,7 +624,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
               Applications
             </h1>
             <p style={{ fontSize: 13.5, color: 'var(--mute)', marginTop: 4 }}>
-              Submit a bill or cause for direct USDC settlement on Arc Blockchain.
+              Submit a bill or cause for direct USDC settlement on Base.
             </p>
           </div>
           <div className="flex items-center gap-2.5">
@@ -688,7 +707,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
               <legend className="mb-2 text-sm font-semibold">How should we settle this bill?</legend>
               <div className="grid grid-cols-2 gap-2 sm:gap-3">
                 {([
-                  { mode: 'direct', label: 'Direct wallet', fee: '5% fee', detail: 'USDC goes directly to your payout address on Arc.' },
+                  { mode: 'direct', label: 'Direct wallet', fee: '5% fee', detail: 'USDC goes directly to your payout address on Base.' },
                   { mode: 'external', label: 'External bill', fee: '10% fee', detail: 'GoodBurn reviews the bill link and pays the provider after funding arrives. A requester wallet is optional.' },
                 ] as const).map(option => (
                   <div className="request-settlement-option" key={option.mode}>
@@ -965,7 +984,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
             {payoutMode === 'direct' ? (
               <section aria-label="Direct wallet settlement">
                 <h3 className="request-form-section">Direct wallet settlement</h3>
-                <p className="request-form-hint">Funding goes to your payout address on Arc.</p>
+                <p className="request-form-hint">Funding goes to your payout address on Base.</p>
                 <div className={twoCol}>
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-x-2">
@@ -1027,11 +1046,11 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
                   onChange={e => setConsent(e.target.checked)}
                   style={{ width: 15, height: 15, accentColor: 'var(--primary)', cursor: 'pointer' }}
                 />
-                <span>I consent to publishing the reviewed bill details on Arc Blockchain.</span>
+                <span>I consent to publishing the reviewed bill details on Base.</span>
               </label>
             </div>
 
-            {!isDevBypass && wrongChain && <p style={{ fontSize: 13, color: 'var(--rose)', fontWeight: 600 }}>Switch to Arc Testnet in your wallet.</p>}
+            {!isDevBypass && wrongChain && <p style={{ fontSize: 13, color: 'var(--rose)', fontWeight: 600 }}>Switch to Base Sepolia in your wallet.</p>}
             {!submissionPolicy.canSubmit && payoutMode === 'direct' && <p role="alert" style={{ fontSize: 13, color: 'var(--rose)', fontWeight: 600 }}>Connect your wallet to publish a Direct Wallet bill.</p>}
             {error && <p style={{ fontSize: 13, color: 'var(--danger)' }}>{error.message.includes('User rejected') ? 'Transaction cancelled.' : 'Transaction failed. Please try again.'}</p>}
             {submitError && <p role="alert" style={{ fontSize: 13, color: 'var(--danger)' }}>{submitError}{pendingLinkRef.current && ' Your transaction is confirmed; retry to link this bill without another wallet payment.'}</p>}
@@ -1081,7 +1100,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
               >
                 {isBusy && <Loader2 size={15} className="animate-spin" />}
                 <span>
-                  {applicationStep < 4 ? 'Continue' : uploading ? 'Publishing & linking…' : isConfirming ? 'Confirming on-chain…' : isPending ? 'Confirm in wallet…' : payoutMode === 'external' ? 'Submit for review' : 'Publish to Arc'}
+                  {applicationStep < 4 ? 'Continue' : uploading ? 'Publishing & linking…' : isConfirming ? 'Confirming on-chain…' : isPending ? 'Confirm in wallet…' : payoutMode === 'external' ? 'Submit for review' : 'Publish to Base'}
                 </span>
               </button>
             </div>

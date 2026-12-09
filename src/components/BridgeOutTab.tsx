@@ -49,7 +49,7 @@ export function BridgeOutTab() {
 
   const isBusy = status === 'estimating' || status === 'bridging'
   const canSubmit = isConnected && !!amount && parseFloat(amount) > 0 && !isBusy
-  const arcLabel = isMainnet ? 'Arc Mainnet' : 'Arc Testnet'
+  const arcLabel = isMainnet ? 'Arc Mainnet' : 'Base Sepolia'
 
   if (!isConnected) {
     return (

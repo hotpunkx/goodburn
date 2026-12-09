@@ -17,7 +17,7 @@ const ACCENT = 'var(--primary)'
 
 // Supported destination chains for forwarding
 const DEST_CHAINS: { label: string; id: string; chainId?: number }[] = [
-  { label: 'Arc Testnet',      id: 'Arc_Testnet',      chainId: 5042002  },
+  { label: 'Base Sepolia',      id: 'Arc_Testnet',      chainId: 5042002  },
   { label: 'Base Sepolia',     id: 'Base_Sepolia',     chainId: 84532    },
   { label: 'Arbitrum Sepolia', id: 'Arbitrum_Sepolia', chainId: 421614   },
   { label: 'OP Sepolia',       id: 'Optimism_Sepolia', chainId: 11155420 },
@@ -51,7 +51,7 @@ export function ForwardingSheet({ bill, onClose, onSuccess }: ForwardingSheetPro
     setStatus('idle')
     setErrMsg('')
     try {
-      // 1. Switch to Arc Testnet (source chain for deposit)
+      // 1. Switch to Base Sepolia (source chain for deposit)
       setStatus('switching')
       const arcTestnetId = 5042002
       if (chainId !== arcTestnetId) {
@@ -60,7 +60,7 @@ export function ForwardingSheet({ bill, onClose, onSuccess }: ForwardingSheetPro
       const provider = (await connector.getProvider()) as EIP1193Provider
       const adapter  = await createViemAdapterFromProvider({ provider })
 
-      // 2. Deposit USDC into unified balance on Arc Testnet
+      // 2. Deposit USDC into unified balance on Base Sepolia
       setStatus('depositing')
       const depositResult = await appKit.unifiedBalance.deposit({
         from:   { adapter, chain: 'Arc_Testnet' },
@@ -68,7 +68,7 @@ export function ForwardingSheet({ bill, onClose, onSuccess }: ForwardingSheetPro
       })
       console.log('[forwarding] deposited:', depositResult.txHash)
 
-      // 3. Spend (burn on Arc, mint on dest via Forwarding Service)
+      // 3. Spend (burn on Base, mint on dest via Forwarding Service)
       setStatus('spending')
       const recipientAddress = bill.requester as `0x${string}`
       const spendResult = await appKit.unifiedBalance.spend({

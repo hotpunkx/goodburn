@@ -29,8 +29,19 @@
     "BASE_SEPOLIA_RPC": "https://sepolia.base.org",
     "BASE_MAINNET_RPC": "https://mainnet.base.org",
     "GOODBURN_SEPOLIA_ADDRESS": "0xb01885C3933d58B39b75c7f0f28c1613320cE3B8"
-  }
-  // Optional: To enable D1 + R2 backend storage, create them in your Cloudflare account:
-  // 1. npx wrangler d1 create goodburn-db
-  // 2. npx wrangler r2 bucket create goodburn-media
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "goodburn-db",
+      "database_id": "012de50b-f53f-4ce3-b193-ddd35fa93e8d",
+      "migrations_dir": "server/migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "MEDIA",
+      "bucket_name": "goodburn-media"
+    }
+  ]
 }

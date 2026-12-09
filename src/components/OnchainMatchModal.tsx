@@ -37,7 +37,7 @@ export function OnchainMatchModal({
     const url = typeof window !== 'undefined'
       ? `${window.location.origin}/?bill=${bill?.id?.toString() ?? ''}`
       : ''
-    const summary = `Settled $${amtUSD.toLocaleString('en-US', { maximumFractionDigits: 2 })} USDC on GoodBurn (Arc Blockchain) for "${bill?.title || `Bill #${bill?.id?.toString()}`}"${txHash ? ` · ${txUrl(txHash)}` : ''}${url ? ` · ${url}` : ''}`
+    const summary = `Settled $${amtUSD.toLocaleString('en-US', { maximumFractionDigits: 2 })} USDC on GoodBurn (Base) for "${bill?.title || `Bill #${bill?.id?.toString()}`}"${txHash ? ` · ${txUrl(txHash)}` : ''}${url ? ` · ${url}` : ''}`
     void navigator.clipboard?.writeText(summary)
     setCopiedProof(true)
     setTimeout(() => setCopiedProof(false), 2000)
@@ -244,7 +244,7 @@ export function OnchainMatchModal({
                 textUnderlineOffset: '3px',
               }}
             >
-              <span>View Arc Blockchain receipt</span>
+              <span>View Base receipt</span>
               <ExternalLink size={12} />
             </a>
           )}

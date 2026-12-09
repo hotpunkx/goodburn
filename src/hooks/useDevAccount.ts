@@ -1,7 +1,7 @@
 import { useAccount } from 'wagmi'
 import { ARC_TESTNET_ID } from '../contract'
 
-export const WALLET_CONNECT_FROZEN = import.meta.env.DEV
+export const WALLET_CONNECT_FROZEN = false
 export const DEV_WALLET_ADDRESS = '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266' as const
 
 /**

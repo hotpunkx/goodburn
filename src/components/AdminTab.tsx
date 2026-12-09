@@ -205,7 +205,7 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
         } catch { /* retry normally */ }
       }
       if (!linked) {
-        if (!publisher || !publicClient) throw new Error('Connect an admin wallet to publish this bill on Arc Testnet')
+        if (!publisher || !publicClient) throw new Error('Connect an admin wallet to publish this bill on Base Sepolia')
         if (walletChainId !== ARC_TESTNET_ID) await switchChainAsync({ chainId: ARC_TESTNET_ID })
         const intentRes = await fetch(`/api/admin/requests/${encodeURIComponent(id)}/publish-intent`, {
           headers: { Authorization: `Bearer ${token}` },
@@ -676,7 +676,7 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
                         onClick={() => void publishExternal(r.id)}
                         style={{ padding: '7px 12px', borderRadius: 8, border: '1px solid var(--border-strong)', background: 'var(--primary)', color: 'var(--on-primary)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
                       >
-                        {publishRetry[r.id] ? 'Retry bill link' : 'Publish on Arc'}
+                        {publishRetry[r.id] ? 'Retry bill link' : 'Publish on Base'}
                       </button>
                     )}
                     {!isVerified && r.onchainBillId && r.txHash && (

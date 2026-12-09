@@ -17,7 +17,7 @@ const appKit = new AppKit()
 const SPRING = { type: 'spring' as const, stiffness: 380, damping: 38 }
 const ACCENT = 'var(--primary)'
 
-// Tokens swappable on Arc Testnet via Circle Swap Kit (testnet only supports Arc_Testnet)
+// Tokens swappable on Base Sepolia via Circle Swap Kit (testnet only supports Arc_Testnet)
 const SWAP_TOKENS = ['USDC', 'EURC'] as const
 type SwapToken = typeof SWAP_TOKENS[number]
 
@@ -48,7 +48,7 @@ export function SwapSheet({ bill, onClose, onSuccess }: SwapSheetProps) {
 
   async function getAdapter() {
     if (!connectorClient) throw new Error('Wallet not connected')
-    // Switch to Arc Testnet (5042002) which is the only testnet Swap Kit supports
+    // Switch to Base Sepolia (5042002) which is the only testnet Swap Kit supports
     const arcTestnetId = 5042002
     if (chainId !== arcTestnetId) {
       await switchChainAsync({ chainId: arcTestnetId })
@@ -64,8 +64,8 @@ export function SwapSheet({ bill, onClose, onSuccess }: SwapSheetProps) {
     setErrorMsg('')
     try {
       const adapter = await getAdapter()
-      // On Arc Testnet, USDC IS the native asset, so USDC->USDC is a no-op.
-      // We estimate the swap from tokenIn -> USDC on Arc_Testnet.
+      // On Base Sepolia, USDC IS the native asset, so USDC->USDC is a no-op.
+      // We estimate the swap from tokenIn -> USDC on Base_Testnet.
       if (tokenIn === 'USDC') {
         // USDC->USDC is a pass-through; synthesise a matching estimate shape
         const passthrough = { estimatedOutput: { amount: remAmount, token: 'USDC' }, fees: [] as readonly never[] } as unknown as SwapEstimate
@@ -163,7 +163,7 @@ export function SwapSheet({ bill, onClose, onSuccess }: SwapSheetProps) {
 
             {/* notice */}
             <div style={{ background: 'rgba(233,200,128,.08)', border: '1px solid rgba(233,200,128,.25)', borderRadius: 12, padding: '10px 14px', marginBottom: 18, fontSize: 12, color: 'var(--mute)', lineHeight: 1.5 }}>
-              Swaps on Arc Testnet are routed through Circle Swap Kit (via LiFi or Circle). USDC and EURC are the supported tokens on Arc Testnet. After swapping you will receive USDC which you can then pay this bill with.
+              Swaps on Base Sepolia are routed through Circle Swap Kit (via LiFi or Circle). USDC and EURC are the supported tokens on Base Sepolia. After swapping you will receive USDC which you can then pay this bill with.
             </div>
 
             {/* bill summary */}

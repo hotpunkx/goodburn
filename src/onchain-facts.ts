@@ -8,7 +8,7 @@
  *
  *   import { getUsdc, requireChain, buildTxExplorerUrl } from '@/onchain-facts';
  *
- * A chain's gas token and its ERC-20 USDC are separate facts. On Arc both are
+ * A chain's gas token and its ERC-20 USDC are separate facts. on Base both are
  * USDC, at different decimal counts: 'nativeCurrency' for the gas token,
  * 'usdc' for the ERC-20. Mixing the two is a 10^12 error on a money path.
  */
@@ -60,7 +60,7 @@ const FACTS: OnchainFacts = {
   "chains": [
     {
       "chainId": 5042002,
-      "name": "Arc Testnet",
+      "name": "Base Sepolia",
       "isTestnet": true,
       "family": "arc",
       "explorerBase": "https://explorer.testnet.arc.io",

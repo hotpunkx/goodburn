@@ -1,5 +1,5 @@
 /**
- * GoodBurn contract config — Arc Testnet + Arc Mainnet
+ * GoodBurn contract config — Base Sepolia + Arc Mainnet
  * Built with Arc Studio
  *
  * Mainnet deploy: set VITE_GOODBURN_MAINNET_ADDRESS in .env, then deploy

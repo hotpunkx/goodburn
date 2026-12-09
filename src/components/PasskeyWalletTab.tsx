@@ -76,7 +76,7 @@ export function PasskeyWalletTab() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18, maxWidth: 680, margin: '0 auto' }}>
       <h2 style={{ font: '700 var(--text-h1)/1.15 var(--font-body)', marginBottom: 2 }}>Wallets &amp; Identity</h2>
       <p style={{ color: 'var(--mute)', fontSize: 14, marginBottom: 6 }}>
-        Passkey-powered smart accounts (ERC-4337) on Arc. No seed phrase, gasless transactions via Circle Gas Station.
+        Passkey-powered smart accounts (ERC-4337) on Base. No seed phrase, gasless transactions via Circle Gas Station.
       </p>
 
       {/* Console setup gate */}

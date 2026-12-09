@@ -7,7 +7,7 @@
  *  3. User signs the EIP-712 typed data in their wallet.
  *  4. We POST to Gateway API → receive attestation + mint signature.
  *  5. We switch wallet to Arc and call gatewayMint on GatewayMinter.
- *  6. USDC lands directly in the requester's wallet on Arc.
+ *  6. USDC lands directly in the requester's wallet on Base.
  *
  * References:
  *   skills/built-in/use-gateway/references/evm-to-evm-browser-wallet.md
@@ -35,7 +35,7 @@ export interface SourceChain {
   bridgeChainKey: string // Circle bridge-kit chain identifier
 }
 
-/** Testnet source chains (pair with Arc Testnet destination) */
+/** Testnet source chains (pair with Base Sepolia destination) */
 export const SOURCE_CHAINS_TESTNET: SourceChain[] = [
   {
     id: baseSepolia.id,
@@ -278,7 +278,7 @@ export function useGatewayPay() {
       setStep('switching-arc')
       await ensureChain(eth, arcViemChain)
 
-      // 6. Mint on Arc
+      // 6. Mint on Base
       setStep('minting')
       const arcWalletClient = createWalletClient({
         account, chain: arcViemChain, transport: custom(eth),

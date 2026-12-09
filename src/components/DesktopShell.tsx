@@ -241,7 +241,7 @@ export function DesktopShell({
                 Donor
               </b>
               <small style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)' }}>
-                {isMainnet ? 'Arc Mainnet' : 'Arc Testnet'}
+                {isMainnet ? 'Arc Mainnet' : 'Base Sepolia'}
               </small>
             </span>
             <ChevronsUpDown size={15} color="var(--text-secondary)" />
@@ -274,7 +274,7 @@ export function DesktopShell({
                 <GoodBurnLogo />
               </button>
             )}
-            {!isConnected && <span>{isMainnet ? 'Arc Mainnet' : 'Arc Testnet'}</span>}
+            {!isConnected && <span>{isMainnet ? 'Arc Mainnet' : 'Base Sepolia'}</span>}
 
             {isConnected && (
               <div

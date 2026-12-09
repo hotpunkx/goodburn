@@ -3,7 +3,7 @@ import { AppearanceToggle, useAppearance } from './components/AppearanceSelect'
 import CinematicThemeSwitcher from './components/ui/cinematic-theme-switcher'
 /**
  * GoodBurn — Upload bills. Bored billionaires pay them.
- * Built with Arc Studio · Arc Testnet + Mainnet · USDC
+ * Built with Arc Studio · Base Sepolia + Mainnet · USDC
  */
 import { useState, useCallback, useEffect, lazy, Suspense } from 'react'
 import { Wallet } from 'lucide-react'
@@ -369,7 +369,7 @@ export default function App() {
                         }}
                       >
                         <span style={{ fontSize: 14 }}>↗</span>
-                        <span style={{ flex: 1, fontWeight: 500 }}>View on ArcScan</span>
+                        <span style={{ flex: 1, fontWeight: 500 }}>View on BaseScan</span>
                       </a>
                     )}
 
@@ -378,7 +378,7 @@ export default function App() {
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
                         <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--mute)' }}>Network</span>
                         <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--gold)' }}>
-                          {isMainnet ? 'Arc Mainnet' : 'Arc Testnet'}
+                          {isMainnet ? 'Arc Mainnet' : 'Base Sepolia'}
                         </span>
                       </div>
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
@@ -702,7 +702,7 @@ export default function App() {
             <NetworkPill chainId={activeChainId} />
           </div>
           {tab === 'home' && userRole === 'requester' && (
-            <span className="requester-home-network">{isMainnet ? 'Arc Mainnet' : 'Arc Testnet'}</span>
+            <span className="requester-home-network">{isMainnet ? 'Arc Mainnet' : 'Base Sepolia'}</span>
           )}
 
           {tab === 'home' && (

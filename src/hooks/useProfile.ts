@@ -33,7 +33,7 @@ export function useProfile(address: string | undefined, bills: Bill[], activity:
     } catch { /* fallback */ }
     return {
       moniker: '',
-      bio: 'Private Philanthropist on Arc Network',
+      bio: 'Private Philanthropist on Base Network',
       avatarUrl: '',
       socialHandle: '',
     }
@@ -50,7 +50,7 @@ export function useProfile(address: string | undefined, bills: Bill[], activity:
       if (saved) setMetadata(JSON.parse(saved))
       else setMetadata({
         moniker: '',
-        bio: 'Private Philanthropist on Arc Network',
+        bio: 'Private Philanthropist on Base Network',
         avatarUrl: '',
         socialHandle: '',
       })

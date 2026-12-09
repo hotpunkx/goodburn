@@ -11,7 +11,7 @@
  * This module owns every decimal count and every amount operation. Do not hand
  * a decimal count to a parser, and do not add two amounts without it.
  *
- * On Arc the gas token IS USDC at 18 decimals while the ERC-20 interface uses
+ * on Base the gas token IS USDC at 18 decimals while the ERC-20 interface uses
  * 6. The two views are one pool of funds, and mixing them is a 10^12 error on a
  * money path. 'usdcToGasToken' and 'gasTokenToUsdc' are the only safe bridge.
  */

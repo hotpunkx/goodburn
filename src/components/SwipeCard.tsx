@@ -185,7 +185,7 @@ export function SwipeCard({ bill, onSwipeRight, onSwipeLeft, zIndex, isTop, offs
             color: 'var(--ok)', fontSize: 11, fontWeight: 600,
             padding: '3px 8px', borderRadius: 6, backdropFilter: 'blur(8px)',
           }}>
-            Verified on Arc
+            Verified on Base
           </span>
         </div>
 
@@ -304,7 +304,7 @@ export function SwipeCard({ bill, onSwipeRight, onSwipeLeft, zIndex, isTop, offs
             {daysLeft(bill.deadline)}
           </span>
           <span style={{ fontSize: 11, fontWeight: 500, background: 'var(--s1)', border: '1px solid var(--line)', padding: '3px 8px', borderRadius: 6, color: 'var(--gold)' }}>
-            Arc Blockchain USDC
+            Base USDC
           </span>
         </div>
 

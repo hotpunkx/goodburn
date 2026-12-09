@@ -59,7 +59,7 @@ export function GivingControlsSidebar({
               color: 'var(--text-primary)',
             }}
           >
-            Arc Blockchain
+            Base
           </span>
         </div>
         <div style={{ font: '700 var(--text-balance)/1.1 var(--font-body)', letterSpacing: '-0.04em', marginTop: 10, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>
@@ -287,7 +287,7 @@ export function GivingControlsSidebar({
               <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {latestActTitle}
               </div>
-              <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>Paid on Arc</div>
+              <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>Paid on Base</div>
             </div>
             <strong style={{ fontSize: 13, fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: 'var(--text-primary)' }}>
               ${(Number(latestAct.amount) / 1e6).toFixed(0)}

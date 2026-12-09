@@ -5,7 +5,7 @@ import { GoodBurnLogo } from '../GoodBurnLogo'
    Open Peeps (CC0) walking crowd + canvas settlement beams.
    When a requester's bill signal pops over them, the GoodBurn engine targets
    their distress request, types their 280-char story, beams USDC along an arc
-   to their wallet on Arc Blockchain, and the cleared bill confirmation flips open. */
+   to their wallet on Base, and the cleared bill confirmation flips open. */
 import React, { useEffect, useRef } from "react";
 import { animate, stagger } from "motion";
 import { ArrowRight, FileText, Receipt, Sparkles } from "lucide-react";
@@ -940,12 +940,12 @@ export interface ColdEmailCrowdHeroProps {
 
 export function ColdEmailCrowdHero({
   brand = "GoodBurn",
-  kick = "Arc Blockchain · Zero-Custody Relief",
+  kick = "Base · Zero-Custody Relief",
   headlinePre = "Rent due.",
   headlineLit1 = "Vet bill waiting.",
   headlineMid = "",
   headlineLit2 = "Put it in his phone.",
-  lead = "Publish your invoice in 30 seconds with a 280-character pitch. Bored patrons settle directly in USDC on Arc Blockchain with no middleman custody.",
+  lead = "Publish your invoice in 30 seconds with a 280-character pitch. Bored patrons settle directly in USDC on Base with no middleman custody.",
   primaryCta,
   secondaryCta,
   switchRoleCta,
@@ -1832,7 +1832,7 @@ export function ColdEmailCrowdHero({
               <a href="#">Requests</a>
               <a href="#">Ledger</a>
               <a href="#">Passkeys</a>
-              <a href="#">Arc Blockchain</a>
+              <a href="#">Base</a>
             </nav>
             <div className="acts">
               <button

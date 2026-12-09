@@ -176,7 +176,7 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
                   </div>
                   <h2 style={{ font: '400 var(--text-display-md)/1.1 var(--font-display)' }}>Bill Paid!</h2>
                   <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 10px', borderRadius: 99, background: 'var(--ok-dim)', color: 'var(--ok)' }}>
-                    ⚡ Settled in ~0.5s on Arc
+                    ⚡ Settled in ~0.5s on Base
                   </span>
                   <p style={{ color: 'var(--mute)', fontSize: 14 }}>The billionaire has spoken. The bill is handled.</p>
                   {hash && (
@@ -185,7 +185,7 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
                   {recordState === 'syncing' && <p style={{ color: 'var(--mute)', fontSize: 13 }}>Syncing payment record…</p>}
                   {recordState === 'error' && (
                     <div role="alert" style={{ color: 'var(--danger)', fontSize: 13 }}>
-                      <p>Payment confirmed on Arc, but its app record did not sync: {recordError}</p>
+                      <p>Payment confirmed on Base, but its app record did not sync: {recordError}</p>
                       <button type="button" onClick={() => { void syncPaymentRecord() }} style={{ marginTop: 8, textDecoration: 'underline', color: 'inherit' }}>
                         Retry record sync (no wallet payment)
                       </button>

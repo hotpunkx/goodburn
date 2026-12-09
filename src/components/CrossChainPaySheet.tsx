@@ -1,8 +1,8 @@
 /**
  * CrossChainPaySheet — "Pay from any chain" bottom sheet.
  *
- * Shows when payer selects a source chain other than Arc Testnet.
- * Uses Gateway burn → mint so USDC lands on Arc directly in the
+ * Shows when payer selects a source chain other than Base Sepolia.
+ * Uses Gateway burn → mint so USDC lands on Base directly in the
  * requester's wallet. No custody, no bridge UI for the requester.
  */
 import { useState } from 'react'
@@ -25,7 +25,7 @@ const STEP_LABELS: Record<string, string> = {
   'signing':           'Sign the transfer in your wallet…',
   'submitting-gateway':'Submitting to Circle Gateway…',
   'switching-arc':     'Switching to Arc…',
-  'minting':           'Minting USDC on Arc…',
+  'minting':           'Minting USDC on Base…',
 }
 
 interface Props {
@@ -93,9 +93,9 @@ export function CrossChainPaySheet({ bill, onClose, onSuccess }: Props) {
                     <Check size={28} strokeWidth={2.2} />
                   </div>
                   <h2 style={{ font: '700 26px var(--serif)', color: 'var(--ink)' }}>Paid Cross-Chain!</h2>
-                  <p style={{ color: 'var(--mute)', fontSize: 14 }}>USDC landed on Arc {isMainnet ? 'Mainnet' : 'Testnet'} via Circle Gateway. Instant, no bridging UI needed.</p>
+                  <p style={{ color: 'var(--mute)', fontSize: 14 }}>USDC landed on Base {isMainnet ? 'Mainnet' : 'Testnet'} via Circle Gateway. Instant, no bridging UI needed.</p>
                   {mintTx && (
-                    <a href={txUrl(mintTx)} target="_blank" rel="noreferrer" style={{ color: 'var(--gold)', fontSize: 13, fontWeight: 600 }}>View mint tx on Arc ↗</a>
+                    <a href={txUrl(mintTx)} target="_blank" rel="noreferrer" style={{ color: 'var(--gold)', fontSize: 13, fontWeight: 600 }}>View mint tx on Base ↗</a>
                   )}
                   <button onClick={handleClose} style={{ marginTop: 8, width: '100%', background: 'var(--primary)', color: 'var(--on-primary)', border: 0, borderRadius: 16, padding: '14px 0', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>Done</button>
                 </div>
@@ -105,7 +105,7 @@ export function CrossChainPaySheet({ bill, onClose, onSuccess }: Props) {
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 }}>
                     <div>
                       <h2 style={{ font: '700 20px var(--serif)', color: 'var(--ink)' }}>Pay from Any Chain</h2>
-                      <p style={{ fontSize: 12, color: 'var(--mute)', marginTop: 3 }}>USDC arrives on Arc in &lt;1s via Circle Gateway</p>
+                      <p style={{ fontSize: 12, color: 'var(--mute)', marginTop: 3 }}>USDC arrives on Base in &lt;1s via Circle Gateway</p>
                     </div>
                     <button onClick={handleClose} style={{ background: 'var(--s2)', border: 0, borderRadius: '50%', width: 34, height: 34, cursor: 'pointer', color: 'var(--mute)', fontSize: 18, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>×</button>
                   </div>
@@ -138,7 +138,7 @@ export function CrossChainPaySheet({ bill, onClose, onSuccess }: Props) {
                     <span>→</span>
                     <span style={{ fontSize: 11, background: 'var(--s2)', borderRadius: 99, padding: '2px 8px' }}>Circle Gateway</span>
                     <span>→</span>
-                    <span style={{ fontWeight: 600, color: 'var(--gold)' }}>{isMainnet ? 'Arc Mainnet' : 'Arc Testnet'}</span>
+                    <span style={{ fontWeight: 600, color: 'var(--gold)' }}>{isMainnet ? 'Arc Mainnet' : 'Base Sepolia'}</span>
                     <span>→</span>
                     <span style={{ fontWeight: 600, color: 'var(--ok)' }}>Requester</span>
                   </div>

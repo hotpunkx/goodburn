@@ -141,7 +141,7 @@ export function BillDetailModal({
             <Tag size={13} color="var(--gold)" /> {slide.category || 'Invoice'}
           </span>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'var(--bg)', border: '1px solid var(--line)', borderRadius: 99, padding: '6px 12px', fontSize: 12, color: 'var(--ink2)' }}>
-            <Layers size={13} color="var(--ok)" /> Arc Blockchain USDC
+            <Layers size={13} color="var(--ok)" /> Base USDC
           </span>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'var(--bg)', border: '1px solid var(--line)', borderRadius: 99, padding: '6px 12px', fontSize: 12, color: 'var(--ink2)' }}>
             <Clock size={13} color="var(--mute)" /> {slide.deadlineText}

@@ -193,7 +193,7 @@ export function SwipeTab({
       image: b.imageUrl || undefined,
       noImage: !b.imageUrl,
       title: b.title?.trim() || (category ? `${category} bill` : `Bill #${b.id}`),
-      caption: b.pitch?.trim() || 'This bill is open for funding on Arc.',
+      caption: b.pitch?.trim() || 'This bill is open for funding on Base.',
       palette: palettes[i % palettes.length],
       seed: Number((b.id ?? 1n) % 100n) + 1,
       category,
@@ -353,7 +353,7 @@ export function SwipeTab({
                   fontVariantNumeric: 'tabular-nums',
                 }}>
                   <SlidersHorizontal size={11} />
-                <span>{sl.noImage ? `${fundedPct}% funded` : `Bill #${sl.billId} · ${fundedPct}% funded · Arc Blockchain`}</span>
+                <span>{sl.noImage ? `${fundedPct}% funded` : `Bill #${sl.billId} · ${fundedPct}% funded · Base`}</span>
                 </div>
               </div>
             </div>

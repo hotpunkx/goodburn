@@ -277,7 +277,7 @@ export function ProfileDrawer({
                         color: 'var(--mute)', display: 'grid', placeItems: 'center',
                         textDecoration: 'none', marginLeft: 'auto',
                       }}
-                      title="View on ArcScan"
+                      title="View on BaseScan"
                     >
                       <ExternalLink size={14} />
                     </a>
@@ -347,7 +347,7 @@ export function ProfileDrawer({
                       type="text"
                       value={editBio}
                       onChange={e => setEditBio(e.target.value)}
-                      placeholder="e.g. Relieving medical debt on Arc Blockchain"
+                      placeholder="e.g. Relieving medical debt on Base"
                       maxLength={120}
                       style={{
                         width: '100%', background: 'var(--s1)', border: '1px solid var(--line)',
@@ -440,7 +440,7 @@ export function ProfileDrawer({
                         {formatUSD(totalSettledUSD)}
                       </b>
                       <span style={{ fontSize: 10, color: 'var(--mute)', display: 'block', marginTop: 2, fontFamily: 'var(--mono)' }}>
-                        USDC on Arc
+                        USDC on Base
                       </span>
                     </div>
 
@@ -578,7 +578,7 @@ export function ProfileDrawer({
                           No Past Settlements
                         </p>
                         <p style={{ fontSize: 11, color: 'var(--mute)', maxWidth: 260, margin: '0 auto', lineHeight: 1.4 }}>
-                          When you pay bills on Arc, your verified transaction receipts will be archived here.
+                          When you pay bills on Base, your verified transaction receipts will be archived here.
                         </p>
                       </div>
                     ) : (
