@@ -26,6 +26,7 @@ export function usePayBill(targetContractAddress?: `0x${string}`) {
     abi: erc20Abi,
     functionName: 'allowance',
     args: address ? [address, contractAddress] : undefined,
+    chainId: arcChainId,
     query: { enabled: !!address },
   })
 
@@ -155,6 +156,7 @@ export function useDonorVault() {
     abi: GOODBURN_ABI,
     functionName: 'donorBalance',
     args: address ? [address] : undefined,
+    chainId: arcChainId,
     query: { enabled: !!address },
   })
 
@@ -163,6 +165,7 @@ export function useDonorVault() {
     abi: erc20Abi,
     functionName: 'allowance',
     args: address ? [address, contractAddress] : undefined,
+    chainId: arcChainId,
     query: { enabled: !!address },
   })
 
@@ -173,6 +176,7 @@ export function useDonorVault() {
     const amountRaw = parseUnits(amountUSDC, USDC_DECIMALS)
     if (!allowance || allowance < amountRaw) {
       await write.writeContractAsync({
+        chainId: arcChainId,
         address: usdcAddress,
         abi: erc20Abi,
         functionName: 'approve',
@@ -180,6 +184,7 @@ export function useDonorVault() {
       })
     }
     await write.writeContractAsync({
+      chainId: arcChainId,
       address: contractAddress,
       abi: GOODBURN_ABI,
       functionName: 'deposit',
@@ -192,6 +197,7 @@ export function useDonorVault() {
   async function withdraw(amountUSDC: string) {
     const amountRaw = parseUnits(amountUSDC, USDC_DECIMALS)
     await write.writeContractAsync({
+      chainId: arcChainId,
       address: contractAddress,
       abi: GOODBURN_ABI,
       functionName: 'withdraw',

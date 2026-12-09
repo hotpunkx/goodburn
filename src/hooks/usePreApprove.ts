@@ -25,6 +25,7 @@ export function usePreApprove() {
     abi: erc20Abi,
     functionName: 'allowance',
     args: address ? [address, contractAddress] : undefined,
+    chainId: arcChainId,
     query: { enabled: !!address, refetchInterval: 8000 },
   })
 
@@ -36,6 +37,7 @@ export function usePreApprove() {
 
   async function preApprove() {
     await writeContractAsync({
+      chainId: arcChainId,
       address: usdcAddress,
       abi: erc20Abi,
       functionName: 'approve',
