@@ -524,7 +524,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
       )
       if (!createdTxHash) return // wallet is switching to Base; keep the draft for retry
       if (!publicClient || !connectedAddress) throw new Error('Base wallet connection is unavailable')
-      const receipt = await publicClient.waitForTransactionReceipt({ hash: createdTxHash })
+      const receipt = await publicClient.waitForTransactionReceipt({ hash: createdTxHash, timeout: 45_000 })
       pendingLinkRef.current = { key: requestKey, requestId, txHash: createdTxHash, receipt, chainId: publicClient.chain.id }
       if (!requestId.startsWith('local-')) {
         try {
