@@ -6,6 +6,7 @@ import { http, createConfig } from 'wagmi'
 import { base, baseSepolia, mainnet } from 'wagmi/chains'
 import { injected } from 'wagmi/connectors'
 import { registerChain } from './tracing'
+import { encodeBuilderCodeSuffix } from './utils/builderCode'
 
 // Pre-register chain RPC URLs so trace events show correct chain names immediately
 registerChain(baseSepolia.id, baseSepolia.rpcUrls.default.http[0])
@@ -25,6 +26,7 @@ export const arcMainnet = base
 export const config = createConfig({
   chains: [baseSepolia, base, mainnet],
   connectors: [injected()],
+  dataSuffix: encodeBuilderCodeSuffix(),
   transports: {
     [baseSepolia.id]: http(),
     [base.id]:        http(),

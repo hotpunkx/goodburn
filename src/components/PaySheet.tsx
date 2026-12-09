@@ -17,7 +17,6 @@ import {
   isNavFresh,
   type TokenizedStock,
 } from '../services/tokenizedStocks'
-import { appendBuilderCode } from '../utils/builderCode'
 
 const spring  = { type: 'spring' as const, stiffness: 380, damping: 38 }
 const ACCENT  = 'var(--primary)'
@@ -194,7 +193,7 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
       setStockStatus(`Swapping ${estStockUnits} ${selectedStock.symbol} → USDC…`)
       const swapTx = await sendTransactionAsync({
         to: q.quote.transaction.to,
-        data: appendBuilderCode(q.quote.transaction.data),
+        data: q.quote.transaction.data,
         value: BigInt(q.quote.transaction.value ?? '0'),
       })
       if (publicClient) await publicClient.waitForTransactionReceipt({ hash: swapTx })
