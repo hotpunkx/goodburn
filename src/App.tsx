@@ -311,7 +311,7 @@ export default function App() {
                         {profile.patronTier.badge} {profile.patronTier.name}
                       </span>
                       <span style={{ fontSize: 12, color: isDevBypass ? 'var(--gold)' : 'var(--ok)', fontWeight: 600 }}>
-                        {isDevBypass ? 'Dev mode' : 'Arc'}
+                        {isDevBypass ? 'Dev mode' : 'Base'}
                       </span>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
