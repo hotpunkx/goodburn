@@ -49,7 +49,7 @@ const CHAIN_CFGS: ChainCfg[] = [
   {
     id:         BASE_SEPOLIA_ID,
     compassKey: 'Base_Sepolia',
-    contract:   (process.env.VITE_GOODBURN_SEPOLIA_ADDRESS ?? process.env.VITE_GOODBURN_ADDRESS ?? '0xb01885C3933d58B39b75c7f0f28c1613320cE3B8').toLowerCase(),
+    contract:   (process.env.VITE_GOODBURN_SEPOLIA_ADDRESS ?? process.env.VITE_GOODBURN_ADDRESS ?? '0x27ef62de23e9Be6548b9F928E519646DD6ebF608').toLowerCase(),
   },
   {
     id:         BASE_MAINNET_ID,

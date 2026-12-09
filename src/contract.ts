@@ -35,7 +35,7 @@ export const USDC_ADDRESS = USDC_ADDRESS_BY_CHAIN[BASE_SEPOLIA_ID]
 
 // ── Contract addresses per chain ───────────────────────────────────────────
 // Set VITE_GOODBURN_SEPOLIA_ADDRESS and VITE_GOODBURN_MAINNET_ADDRESS in .env
-const TESTNET_CONTRACT = (import.meta.env.VITE_GOODBURN_SEPOLIA_ADDRESS || '0xb01885C3933d58B39b75c7f0f28c1613320cE3B8') as `0x${string}`
+const TESTNET_CONTRACT = (import.meta.env.VITE_GOODBURN_SEPOLIA_ADDRESS || '0x27ef62de23e9Be6548b9F928E519646DD6ebF608') as `0x${string}`
 const MAINNET_CONTRACT = (import.meta.env.VITE_GOODBURN_MAINNET_ADDRESS ?? '') as `0x${string}`
 
 export const GOODBURN_ADDRESS_BY_CHAIN: Record<ArcChainId, `0x${string}`> = {
