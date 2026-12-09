@@ -8,7 +8,7 @@ import {Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {Pausable} from "@openzeppelin/contracts/utils/Pausable.sol";
 
-/// @title GoodBurn — Zero-custody & Vault-enabled USDC bill settlement on Arc
+/// @title GoodBurn — Zero-custody & Vault-enabled USDC/Stock bill settlement on Base
 contract GoodBurn is Ownable2Step, ReentrancyGuard, Pausable {
     using SafeERC20 for IERC20;
 
@@ -52,6 +52,8 @@ contract GoodBurn is Ownable2Step, ReentrancyGuard, Pausable {
     mapping(address => bool) public trustedAgents;
     /// @notice Approved Escrow contracts allowed to settle external bills upon proof release.
     mapping(address => bool) public trustedEscrows;
+    /// @notice Optional preferred payout token (e.g. Base B20 Tokenized Stock) declared by requester.
+    mapping(uint256 => address) public preferredPayoutToken;
 
     uint256 public constant MAX_OPEN_BILLS = 5;
     uint256 public constant MAX_FEE_BPS = 1000; // 10.00%
@@ -116,9 +118,10 @@ contract GoodBurn is Ownable2Step, ReentrancyGuard, Pausable {
     event TrustedPaymasterUpdated(address indexed paymaster, bool active);
     event TrustedAgentUpdated(address indexed agent, bool active);
     event TrustedEscrowUpdated(address indexed escrow, bool active);
+    event BillPayoutTokenSet(uint256 indexed id, address indexed token);
 
     /// @notice Creates a new GoodBurn contract.
-    /// @param _usdc Official USDC ERC-20 token address on Arc.
+    /// @param _usdc Official USDC ERC-20 token address on Base.
     /// @param _owner Initial admin/owner address (2-step ownership transfer).
     /// @param _feeBps Direct-wallet fee in bps (e.g. 500 = 5%, max 1000 = 10%).
     /// @param _feeRecipient Recipient of protocol fees (required if _feeBps > 0).
@@ -314,6 +317,14 @@ contract GoodBurn is Ownable2Step, ReentrancyGuard, Pausable {
         if (bytes(proofURI).length == 0) revert EmptyProof();
         manualFulfillmentProof[id] = proofURI;
         emit ManualBillFulfilled(id, proofURI);
+    }
+
+    /// @notice Sets an optional preferred Base Tokenized Stock / ERC-20 payout token for an open bill.
+    function setPreferredPayoutToken(uint256 id, address token) external {
+        Bill storage bill = _requireOpenBill(id);
+        if (msg.sender != bill.requester) revert NotRequester(id);
+        preferredPayoutToken[id] = token;
+        emit BillPayoutTokenSet(id, token);
     }
 
     /// @notice Emits an event to indicate a bill was passed.

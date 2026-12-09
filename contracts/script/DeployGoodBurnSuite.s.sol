@@ -10,19 +10,20 @@ import {GoodBurnAgent} from "../GoodBurnAgent.sol";
 import {GoodBurnBadges} from "../GoodBurnBadges.sol";
 import {GoodBurnPaymaster} from "../GoodBurnPaymaster.sol";
 
-/// @title DeployGoodBurnSuite — Deploys the full GoodBurn contract suite on Arc Testnet or Arc Mainnet
+/// @title DeployGoodBurnSuite — Deploys the full GoodBurn contract suite on Base Sepolia (84532) or Base Mainnet (8453)
 contract DeployGoodBurnSuite is Script {
-    // Official Arc USDC ERC-20 address (identical on Arc Testnet 5042002 and Arc Mainnet 5042)
-    address internal constant ARC_USDC = 0x3600000000000000000000000000000000000000;
+    address internal constant BASE_SEPOLIA_USDC = 0x036CbD53842c5426634e7929541eC2318f3dCF7e;
+    address internal constant BASE_MAINNET_USDC = 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913;
 
     function run() external {
         uint256 deployerKey = vm.envUint("PRIVATE_KEY");
         address owner = vm.addr(deployerKey);
-        address usdcAddr = vm.envOr("USDC_ADDRESS", ARC_USDC);
+        address defaultUsdc = block.chainid == 8453 ? BASE_MAINNET_USDC : BASE_SEPOLIA_USDC;
+        address usdcAddr = vm.envOr("USDC_ADDRESS", defaultUsdc);
 
         vm.startBroadcast(deployerKey);
 
-        GoodBurn goodBurn = new GoodBurn(usdcAddr, owner, 500, owner); // 5% direct settlement fee
+        GoodBurn goodBurn = new GoodBurn(usdcAddr, owner, 0, owner); // 0% direct fee; owner & treasury stay deployer
         goodBurn.setManualFee(1000, owner); // 10% external-link manual fee
 
         GoodBurnVerifier verifier = new GoodBurnVerifier(owner);
