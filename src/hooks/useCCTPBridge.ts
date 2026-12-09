@@ -57,7 +57,6 @@ export interface CCTPChainOption {
 }
 
 export const CCTP_TESTNET_CHAINS: CCTPChainOption[] = [
-  { id: baseSepolia.id,     label: 'Base Sepolia',     viemChain: baseSepolia,     kitChainKey: 'Base_Sepolia',         explorer: 'https://sepolia.basescan.org' },
   { id: sepolia.id,         label: 'ETH Sepolia',      viemChain: sepolia,         kitChainKey: 'Ethereum_Sepolia',     explorer: 'https://sepolia.etherscan.io' },
   { id: arbitrumSepolia.id, label: 'Arbitrum Sepolia', viemChain: arbitrumSepolia, kitChainKey: 'Arbitrum_Sepolia',     explorer: 'https://sepolia.arbiscan.io' },
   { id: optimismSepolia.id, label: 'OP Sepolia',       viemChain: optimismSepolia, kitChainKey: 'Optimism_Sepolia',     explorer: 'https://sepolia-optimism.etherscan.io' },
@@ -66,7 +65,6 @@ export const CCTP_TESTNET_CHAINS: CCTPChainOption[] = [
 ]
 
 export const CCTP_MAINNET_CHAINS: CCTPChainOption[] = [
-  { id: base.id,       label: 'Base',         viemChain: base,       kitChainKey: 'Base',      explorer: 'https://basescan.org' },
   { id: ethMainnet.id, label: 'Ethereum',     viemChain: ethMainnet, kitChainKey: 'Ethereum',  explorer: 'https://etherscan.io' },
   { id: arbitrum.id,   label: 'Arbitrum One', viemChain: arbitrum,   kitChainKey: 'Arbitrum',  explorer: 'https://arbiscan.io' },
   { id: optimism.id,   label: 'Optimism',     viemChain: optimism,   kitChainKey: 'Optimism',  explorer: 'https://optimistic.etherscan.io' },
@@ -147,7 +145,7 @@ export function useCCTPBridge() {
 
   const isMainnet = isArcChain(walletChainId) && walletChainId === ARC_MAINNET_ID
   const arcChainId = isMainnet ? ARC_MAINNET_ID : ARC_TESTNET_ID
-  const arcKitChain: CCTPChainKey = isMainnet ? 'Arc' : 'Arc_Testnet'
+  const arcKitChain: CCTPChainKey = isMainnet ? 'Base' : 'Base_Sepolia'
   const arcExplorer = EXPLORER_BASE_BY_CHAIN[arcChainId]
   const peerChains = isMainnet ? CCTP_MAINNET_CHAINS : CCTP_TESTNET_CHAINS
 

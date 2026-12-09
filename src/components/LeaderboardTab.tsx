@@ -45,7 +45,7 @@ export function LeaderboardTab({ leaderboard, activity, loading }: {
   )
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 18, maxWidth: 680, margin: '0 auto' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 18, maxWidth: 1040, margin: '0 auto', padding: '0 16px' }}>
 
       {/* ── TOP PAYERS ─────────────────────────────────────────────────── */}
       <div style={panel}>

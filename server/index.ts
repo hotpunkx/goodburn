@@ -64,7 +64,7 @@ app.get('/api/health', (_req, res) => {
 })
 
 app.get('/api/ready', (req, res) => {
-  const chainId = parseInt((req.query.chainId as string) || '5042002', 10)
+  const chainId = parseInt((req.query.chainId as string) || '84532', 10)
   res.json({ ready: isReady(chainId), chainId })
 })
 
@@ -178,12 +178,12 @@ function isSafeHttpUrl(raw: unknown, allowRelativeMedia = false): boolean {
 }
 
 function resolveChainVerifyConfig(chainId: number) {
-  const isMainnet = chainId === 5042
+  const isMainnet = chainId === 8453
   return {
-    rpcUrl: isMainnet ? 'https://rpc.mainnet.arc.io' : 'https://rpc.testnet.arc.io',
+    rpcUrl: isMainnet ? 'https://mainnet.base.org' : 'https://sepolia.base.org',
     contractAddress: isMainnet
       ? (process.env.VITE_GOODBURN_MAINNET_ADDRESS || '')
-      : (process.env.VITE_GOODBURN_ADDRESS || DEFAULT_TESTNET_CONTRACT),
+      : (process.env.VITE_GOODBURN_SEPOLIA_ADDRESS || process.env.VITE_GOODBURN_ADDRESS || DEFAULT_TESTNET_CONTRACT),
   }
 }
 
@@ -251,7 +251,7 @@ app.post('/api/requests', async (req, res) => {
     const trackingToken = crypto.randomUUID()
     const rec = createRequestRecord({
       trackingTokenHash: await hashTrackingToken(trackingToken),
-      chainId: Number(body.chainId || 5042002),
+      chainId: Number(body.chainId || 84532),
       onchainBillId: null,
       txHash: null,
       requesterAddress,
@@ -278,7 +278,7 @@ app.post('/api/requests', async (req, res) => {
 })
 
 app.get('/api/requests', (req, res) => {
-  const chainId = Number(req.query.chainId || 5042002)
+  const chainId = Number(req.query.chainId || 84532)
   const category = req.query.category ? String(req.query.category) : undefined
   const limit = Math.min(100, Math.max(1, Number(req.query.limit || 50)))
   const offset = Math.max(0, Number(req.query.offset || 0))
@@ -524,9 +524,9 @@ if (process.env.GOODBURN_DISABLE_LISTEN !== '1') {
     console.log(`         POST /api/requests      (Local JSON -> D1 ready)`)
     console.log(`         GET  /api/requests`)
     console.log(`         GET  /api/profile/:address & PUT /api/profile`)
-    console.log(`         GET  /api/bills?chainId=5042002`)
-    console.log(`         GET  /api/activity?chainId=5042002`)
-    console.log(`         GET  /api/ready?chainId=5042002`)
+    console.log(`         GET  /api/bills?chainId=84532`)
+    console.log(`         GET  /api/activity?chainId=84532`)
+    console.log(`         GET  /api/ready?chainId=84532`)
     console.log(`         POST /api/onramp/session`)
     console.log(`         POST /api/review`)
     console.log(`         POST /api/webhooks/circle`)

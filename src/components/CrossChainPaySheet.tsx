@@ -24,7 +24,7 @@ const STEP_LABELS: Record<string, string> = {
   'building-intent':   'Building transfer intent…',
   'signing':           'Sign the transfer in your wallet…',
   'submitting-gateway':'Submitting to Circle Gateway…',
-  'switching-arc':     'Switching to Arc…',
+  'switching-arc':     'Switching to Base…',
   'minting':           'Minting USDC on Base…',
 }
 
@@ -138,7 +138,7 @@ export function CrossChainPaySheet({ bill, onClose, onSuccess }: Props) {
                     <span>→</span>
                     <span style={{ fontSize: 11, background: 'var(--s2)', borderRadius: 99, padding: '2px 8px' }}>Circle Gateway</span>
                     <span>→</span>
-                    <span style={{ fontWeight: 600, color: 'var(--gold)' }}>{isMainnet ? 'Arc Mainnet' : 'Base Sepolia'}</span>
+                    <span style={{ fontWeight: 600, color: 'var(--gold)' }}>{isMainnet ? 'Base Mainnet' : 'Base Sepolia'}</span>
                     <span>→</span>
                     <span style={{ fontWeight: 600, color: 'var(--ok)' }}>Requester</span>
                   </div>

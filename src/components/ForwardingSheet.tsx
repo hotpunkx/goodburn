@@ -1,5 +1,5 @@
 // ForwardingSheet: Feature 10 — auto-bridge USDC payment via Circle Unified Balance + Forwarding Service
-// The requester receives USDC on their preferred chain; the payer pays from Arc USDC.
+// The requester receives USDC on their preferred chain; the payer pays from Base USDC.
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { formatUnits } from 'viem'
@@ -136,7 +136,7 @@ export function ForwardingSheet({ bill, onClose, onSuccess }: ForwardingSheetPro
               <div>
                 <h2 style={{ font: '700 22px var(--serif)', marginBottom: 4 }}>Auto-Bridge Payment</h2>
                 <p style={{ fontSize: 13, color: 'var(--mute)', maxWidth: 320 }}>
-                  Pay from Arc. USDC is delivered to the requester on any chain — instantly via Circle Forwarding.
+                  Pay from Base. USDC is delivered to the requester on any chain — instantly via Circle Forwarding.
                 </p>
               </div>
               <button onClick={onClose}
@@ -147,7 +147,7 @@ export function ForwardingSheet({ bill, onClose, onSuccess }: ForwardingSheetPro
 
             {/* amount */}
             <div style={{ background: 'var(--s1)', border: '1px solid var(--line)', borderRadius: 16, padding: '14px 18px', marginBottom: 18 }}>
-              <p style={{ fontSize: 12, color: 'var(--mute)', marginBottom: 2, letterSpacing: '.04em' }}>YOU PAY (Arc USDC)</p>
+              <p style={{ fontSize: 12, color: 'var(--mute)', marginBottom: 2, letterSpacing: '.04em' }}>YOU PAY (Base USDC)</p>
               <p style={{ font: '700 40px var(--serif)', lineHeight: 1 }}>${remDisplay}</p>
               <p style={{ fontSize: 12, color: 'var(--mute)', marginTop: 4 }}>Requester receives on selected chain</p>
             </div>
@@ -177,7 +177,7 @@ export function ForwardingSheet({ bill, onClose, onSuccess }: ForwardingSheetPro
               background: 'var(--s1)', border: '1px solid var(--line)', borderRadius: 14, padding: '12px 16px',
               fontSize: 12, color: 'var(--mute)', marginBottom: 20,
             }}>
-              <span>Arc USDC</span>
+              <span>Base USDC</span>
               <span style={{ color: 'var(--gold)' }}>→ Gateway → Forwarder →</span>
               <span style={{ color: 'var(--ink)', fontWeight: 600 }}>{selectedDest.label}</span>
             </div>

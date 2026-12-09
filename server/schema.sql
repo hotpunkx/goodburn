@@ -5,7 +5,7 @@
 
 CREATE TABLE IF NOT EXISTS requests (
   id TEXT PRIMARY KEY,
-  chain_id INTEGER NOT NULL DEFAULT 5042002,
+  chain_id INTEGER NOT NULL DEFAULT 84532,
   onchain_bill_id TEXT,
   onchain_contract_address TEXT,
   tx_hash TEXT,
@@ -37,6 +37,9 @@ CREATE TABLE IF NOT EXISTS requests (
   admin_note TEXT,
   verified_by TEXT,
   verified_at INTEGER,
+  verify_provider TEXT,
+  verify_token_hash TEXT,
+  verify_traits TEXT,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
@@ -62,6 +65,8 @@ CREATE TABLE IF NOT EXISTS profiles (
   bio TEXT NOT NULL DEFAULT '',
   avatar_url TEXT NOT NULL DEFAULT '',
   social_handle TEXT NOT NULL DEFAULT '',
+  verify_provider TEXT,
+  verify_token_hash TEXT,
   updated_at INTEGER NOT NULL
 );
 

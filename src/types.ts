@@ -25,6 +25,8 @@ export interface Bill {
   verificationStatus?: 'pending_review' | 'unverified' | 'verified' | 'rejected'
   fulfillmentStatus?: 'awaiting_donor' | 'donor_paid_pending_manual' | 'verified' | 'rejected'
   fulfillmentProof?: string
+  verifyProvider?: string | null
+  verifyTraits?: string | null
   isOffchain?: boolean
   txHash?: string
 }

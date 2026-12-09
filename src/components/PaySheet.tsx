@@ -1,15 +1,22 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { ArrowLeftRight, Check, Link2, Loader2, Zap } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { formatUnits, parseUnits } from 'viem'
+import { formatUnits, parseAbi, parseUnits } from 'viem'
 import type { Bill } from '../types'
-import { USDC_DECIMALS, txUrl, formatAddress } from '../contract'
+import { USDC_DECIMALS, USDC_ADDRESS_BY_CHAIN, BASE_MAINNET_ID, txUrl, formatAddress } from '../contract'
 import { usePayBill } from '../hooks/useBillActions'
 import { usePreApprove } from '../hooks/usePreApprove'
 import { useUSDCBalance } from '../hooks/useUSDCBalance'
-import { useAccount } from 'wagmi'
+import { useAccount, usePublicClient, useSendTransaction, useWriteContract } from 'wagmi'
 import { recordPaidRequest } from '../request-link'
 import { AmountReadout, AmountSlider } from './ui/amount-slider'
+import {
+  fetchTokenizedStocks,
+  fetchStockSwapQuote,
+  isTransferPaused,
+  isNavFresh,
+  type TokenizedStock,
+} from '../services/tokenizedStocks'
 
 const spring  = { type: 'spring' as const, stiffness: 380, damping: 38 }
 const ACCENT  = 'var(--primary)'
@@ -23,10 +30,26 @@ interface PaySheetProps {
 }
 
 export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: PaySheetProps) {
-  const { address }  = useAccount()
+  const { address, chainId } = useAccount()
+  const publicClient = usePublicClient()
+  const { writeContractAsync } = useWriteContract()
+  const { sendTransactionAsync } = useSendTransaction()
   const [txNote,     setTxNote]     = useState('')
   const [mode,       setMode]       = useState<'full' | 'partial'>('full')
+  const [payAsset,   setPayAsset]   = useState<'usdc' | 'stock'>('usdc')
+  const [stocks,     setStocks]     = useState<TokenizedStock[]>([])
+  const [selectedStockAddr, setSelectedStockAddr] = useState<string>('')
+  const [stockBusy,  setStockBusy]  = useState(false)
+  const [stockStatus, setStockStatus] = useState<string | null>(null)
   const [partialAmt, setPartialAmt] = useState('')
+
+  useEffect(() => {
+    if (!bill) return
+    fetchTokenizedStocks().then(list => {
+      setStocks(list)
+      if (!selectedStockAddr && list.length > 0) setSelectedStockAddr(list[0].contract_address)
+    })
+  }, [bill, selectedStockAddr])
   const { raw: balance, display: balDisplay } = useUSDCBalance(address)
   const { payBill, contribute, isPending, isConfirming, isSuccess, hash, error, reset, isApproved } = usePayBill(bill?.contractAddress)
   const preApprove = usePreApprove()
@@ -108,8 +131,77 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
     } catch {}
   }
 
+  const selectedStock = stocks.find(s => s.contract_address.toLowerCase() === selectedStockAddr.toLowerCase())
+
+  async function handleStockSwapAndPay() {
+    if (!bill || !address || !selectedStock) return
+    setActionError(null)
+    if (isTransferPaused(selectedStock)) {
+      setActionError(`${selectedStock.symbol} transfers are currently paused onchain (B20 TRANSFER pause).`)
+      return
+    }
+    if (chainId !== BASE_MAINNET_ID) {
+      setActionError('Live 0x Tokenized Stock swaps execute on Base Mainnet (8453). Switch to Base Mainnet or pay with USDC on Base Sepolia.')
+      return
+    }
+    const targetUsd = mode === 'full' ? remFloat : parseFloat(partialAmt || '0')
+    if (!Number.isFinite(targetUsd) || targetUsd <= 0) return
+    const nav = selectedStock.nav_price || 100
+    const estStockUnits = ((targetUsd * 1.02) / nav).toFixed(6)
+    const sellAmount = parseUnits(estStockUnits, selectedStock.decimals || 18).toString()
+
+    setStockBusy(true)
+    setStockStatus('Fetching 0x AllowanceHolder v2 quote…')
+    try {
+      const q = await fetchStockSwapQuote({
+        sellToken: selectedStock.contract_address,
+        buyToken: USDC_ADDRESS_BY_CHAIN[BASE_MAINNET_ID],
+        sellAmount,
+        taker: address,
+        slippageBps: 100,
+      })
+      if (!q.ok) throw new Error(q.error)
+      if (!q.quote.liquidityAvailable || !q.quote.transaction) {
+        throw new Error(`No Base 0x route currently available for ${selectedStock.symbol} → USDC`)
+      }
+      if (q.quote.issues.balance) {
+        throw new Error(`Insufficient ${selectedStock.symbol} balance in wallet`)
+      }
+      if (q.quote.issues.allowance && publicClient) {
+        setStockStatus(`Approving ${selectedStock.symbol} for 0x AllowanceHolder…`)
+        const approveTx = await writeContractAsync({
+          address: selectedStock.contract_address as `0x${string}`,
+          abi: parseAbi(['function approve(address spender, uint256 amount) returns (bool)']),
+          functionName: 'approve',
+          args: [q.quote.issues.allowance.spender, BigInt(sellAmount)],
+        })
+        await publicClient.waitForTransactionReceipt({ hash: approveTx })
+      }
+      setStockStatus(`Swapping ${estStockUnits} ${selectedStock.symbol} → USDC…`)
+      const swapTx = await sendTransactionAsync({
+        to: q.quote.transaction.to,
+        data: q.quote.transaction.data,
+        value: BigInt(q.quote.transaction.value ?? '0'),
+      })
+      if (publicClient) await publicClient.waitForTransactionReceipt({ hash: swapTx })
+      setStockStatus('Settling bill in USDC…')
+      const stockNote = `Funded via ${selectedStock.symbol} (${txNote.trim() || 'GoodBurn Stock Swap'})`
+      if (mode === 'full') await payBill(bill.id, fullAmt, stockNote)
+      else await contribute(bill.id, partialAmt, stockNote)
+    } catch (caught) {
+      setActionError(caught instanceof Error ? caught.message : 'Tokenized stock payment failed')
+    } finally {
+      setStockBusy(false)
+      setStockStatus(null)
+    }
+  }
+
   async function handlePay() {
     if (!bill) return
+    if (payAsset === 'stock') {
+      await handleStockSwapAndPay()
+      return
+    }
     setActionError(null)
     const finalNote = anonMode ? (txNote.trim() ? `[anon] ${txNote.trim()}` : '[anon]') : txNote
     try {
@@ -353,14 +445,70 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
                     <span>Hide my address on Leaderboard (UI-only; on-chain tx stays public)</span>
                   </label>
 
-                  {/* CTA — Pay with Arc USDC */}
+                  {/* Asset Mode: USDC vs Tokenized Stock (B20 -> USDC via 0x) */}
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 10 }}>
+                    <button
+                      type="button"
+                      onClick={() => setPayAsset('usdc')}
+                      style={{
+                        padding: '8px 10px', borderRadius: 12, fontSize: 12, fontWeight: 700, cursor: 'pointer',
+                        border: payAsset === 'usdc' ? '1px solid var(--ink)' : '1px solid var(--line)',
+                        background: payAsset === 'usdc' ? 'var(--ink)' : 'var(--s2)',
+                        color: payAsset === 'usdc' ? 'var(--s1)' : 'var(--ink)',
+                      }}
+                    >
+                      Base USDC
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPayAsset('stock')}
+                      style={{
+                        padding: '8px 10px', borderRadius: 12, fontSize: 12, fontWeight: 700, cursor: 'pointer',
+                        border: payAsset === 'stock' ? '1px solid var(--ink)' : '1px solid var(--line)',
+                        background: payAsset === 'stock' ? 'var(--ink)' : 'var(--s2)',
+                        color: payAsset === 'stock' ? 'var(--s1)' : 'var(--ink)',
+                      }}
+                    >
+                      Tokenized Stock (0x)
+                    </button>
+                  </div>
+
+                  {payAsset === 'stock' && selectedStock && (
+                    <div style={{ background: 'var(--s2)', border: '1px solid var(--line)', borderRadius: 12, padding: '10px 12px', marginBottom: 12 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                        <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink)' }}>Select B20 Equity</span>
+                        <span style={{ fontSize: 10.5, color: 'var(--mute)' }}>
+                          NAV: ${selectedStock.nav_price?.toFixed(2) ?? '—'} {isNavFresh(selectedStock.nav_price_updated_at) ? '· Fresh' : '· Ref'}
+                        </span>
+                      </div>
+                      <select
+                        value={selectedStockAddr}
+                        onChange={e => setSelectedStockAddr(e.target.value)}
+                        style={{ width: '100%', padding: '7px 10px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--bg)', color: 'var(--ink)', fontSize: 12.5, fontWeight: 600 }}
+                      >
+                        {stocks.map(s => (
+                          <option key={s.contract_address} value={s.contract_address}>
+                            {s.symbol} — {s.name} ({isTransferPaused(s) ? 'Paused' : `~$${s.nav_price?.toFixed(2) ?? '?'}`})
+                          </option>
+                        ))}
+                      </select>
+                      {stockStatus && (
+                        <p style={{ fontSize: 11, color: 'var(--gold)', marginTop: 6, fontWeight: 600 }}>{stockStatus}</p>
+                      )}
+                    </div>
+                  )}
+
+                  {/* CTA — Pay with Base USDC or Tokenized Stock */}
                   <button
                     onClick={() => { void handlePay() }}
-                    disabled={isPending || isConfirming || !hasEnough}
+                    disabled={isPending || isConfirming || stockBusy || (payAsset === 'usdc' && !hasEnough)}
                     className="gb-sheet-btn-primary"
                   >
-                    {isPending    ? <><Loader2 size={16} className="animate-spin" /> Confirm in wallet…</>
+                    {stockBusy ? <><Loader2 size={16} className="animate-spin" /> {stockStatus || 'Swapping Stock…'}</>
+                     : isPending    ? <><Loader2 size={16} className="animate-spin" /> Confirm in wallet…</>
                      : isConfirming ? <><Loader2 size={16} className="animate-spin" /> Confirming…</>
+                     : payAsset === 'stock'
+                       ? `Swap ${selectedStock?.symbol ?? 'Stock'} → $${mode === 'full' ? remDisplay : partialAmt ? parseFloat(partialAmt).toFixed(2) : ''} USDC`
                      : (isApproved || preApprove.isApproved)
                        ? <><Zap size={15} strokeWidth={1.75} /> {`Pay $${mode === 'full' ? remDisplay : partialAmt ? parseFloat(partialAmt).toFixed(2) : ''} instantly`}</>
                        : `Pay ${mode === 'full' ? `$${remDisplay}` : partialAmt ? `$${parseFloat(partialAmt).toFixed(2)}` : ''} USDC`}

@@ -18,8 +18,8 @@ import { GOODBURN_ABI } from '../src/contract'
 
 // ── Chain IDs ─────────────────────────────────────────────────────────────────
 
-const ARC_TESTNET_ID = 5042002
-const ARC_MAINNET_ID = 5042
+const BASE_SEPOLIA_ID = 84532
+const BASE_MAINNET_ID = 8453
 
 // ── RPC URL resolution ────────────────────────────────────────────────────────
 
@@ -47,13 +47,13 @@ interface ChainCfg {
 
 const CHAIN_CFGS: ChainCfg[] = [
   {
-    id:         ARC_TESTNET_ID,
-    compassKey: 'Arc_Testnet',
-    contract:   (process.env.VITE_GOODBURN_ADDRESS ?? '0x628132116771354caab1d2c4385150a1c66ce15b').toLowerCase(),
+    id:         BASE_SEPOLIA_ID,
+    compassKey: 'Base_Sepolia',
+    contract:   (process.env.VITE_GOODBURN_SEPOLIA_ADDRESS ?? process.env.VITE_GOODBURN_ADDRESS ?? '0xb01885C3933d58B39b75c7f0f28c1613320cE3B8').toLowerCase(),
   },
   {
-    id:         ARC_MAINNET_ID,
-    compassKey: 'Arc',
+    id:         BASE_MAINNET_ID,
+    compassKey: 'Base',
     contract:   (process.env.VITE_GOODBURN_MAINNET_ADDRESS ?? '').toLowerCase(),
   },
 ]

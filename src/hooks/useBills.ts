@@ -192,6 +192,8 @@ function fromDbRequest(r: StoredRequest, idx: number): Bill {
     verificationStatus: r.verificationStatus,
     fulfillmentStatus:  r.fulfillmentStatus,
     fulfillmentProof:   r.fulfillmentProof ?? undefined,
+    verifyProvider:     (r as StoredRequest & { verifyProvider?: string | null }).verifyProvider ?? null,
+    verifyTraits:       (r as StoredRequest & { verifyTraits?: string | null }).verifyTraits ?? null,
     isOffchain:         !r.onchainBillId,
     txHash:             r.donorTxHash ?? r.txHash ?? undefined,
   }
@@ -233,6 +235,8 @@ function mergeChainAndDbBills(chainBills: Bill[], dbRequests: StoredRequest[]): 
         verificationStatus: match.verificationStatus,
         fulfillmentStatus:  match.fulfillmentStatus,
         fulfillmentProof:   match.fulfillmentProof ?? undefined,
+        verifyProvider:     (match as StoredRequest & { verifyProvider?: string | null }).verifyProvider ?? null,
+        verifyTraits:       (match as StoredRequest & { verifyTraits?: string | null }).verifyTraits ?? null,
         status:             match.fulfillmentStatus === 'verified' && match.status === 'Paid' ? ('Paid' as BillStatus) : b.status,
       }
     })

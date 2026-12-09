@@ -48,7 +48,7 @@ export function MyBillsTab({ bills, loading }: { bills: Bill[]; loading: boolean
   )
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 680, margin: '0 auto' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 1040, margin: '0 auto', padding: '0 16px' }}>
       <TrackedExternalBills />
       <h2 style={{ font: '700 22px var(--serif)', marginBottom: 4 }}>My Bills</h2>
 

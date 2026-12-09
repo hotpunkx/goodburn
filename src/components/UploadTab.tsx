@@ -1,11 +1,12 @@
 import './request-form.css'
 import { useState, useEffect, useRef } from 'react'
-import { Check, Loader2, ArrowLeft, Eye } from 'lucide-react'
+import { Check, Loader2, ArrowLeft, Eye, ShieldCheck } from 'lucide-react'
 import { useEffectiveAccount } from '../hooks/useDevAccount'
 import { ConnectWalletButton } from './ConnectWalletButton'
 import { MyBillsTab } from './MyBillsTab'
 import { useCreateBill } from '../hooks/useBillActions'
-import { usePublicClient } from 'wagmi'
+import { usePublicClient, useSignMessage } from 'wagmi'
+import { buildBaseVerifySiweMessage, verifySocialAccountWithWorker, type BaseVerifyProvider } from '../services/baseVerify'
 import { linkCreatedRequest, type CreatedReceipt } from '../request-link'
 import { resolveSubmissionPolicy } from '../request-submission-policy'
 import { readTrackedRequests, saveTrackedRequest } from '../request-status'
@@ -150,6 +151,48 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
   const [uploading, setUploading] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [linkedRequestId, setLinkedRequestId] = useState<string | null>(null)
+  const { signMessageAsync } = useSignMessage()
+  const [verifyProvider, setVerifyProvider] = useState<BaseVerifyProvider>('x')
+  const [verifyTokenHash, setVerifyTokenHash] = useState<string | null>(null)
+  const [verifyStatus, setVerifyStatus] = useState<'idle' | 'signing' | 'verified' | 'error'>('idle')
+  const [verifyMsg, setVerifyMsg] = useState<string | null>(null)
+
+  async function handleBaseVerify() {
+    if (!connectedAddress) {
+      setVerifyStatus('error')
+      setVerifyMsg('Connect your Base wallet first to sign a Base Verify check.')
+      return
+    }
+    setVerifyStatus('signing')
+    setVerifyMsg(null)
+    try {
+      const msg = buildBaseVerifySiweMessage({
+        address: connectedAddress,
+        provider: verifyProvider,
+        action: 'submit_bill',
+        chainId: publicClient?.chain.id ?? ARC_TESTNET_ID,
+      })
+      const sig = await signMessageAsync({ message: msg })
+      const res = await verifySocialAccountWithWorker({
+        address: connectedAddress,
+        provider: verifyProvider,
+        message: msg,
+        signature: sig,
+        traits: verifyProvider === 'x' ? 'verified:true' : 'active',
+      })
+      if (res.verified) {
+        setVerifyTokenHash(res.tokenHash ?? 'verified')
+        setVerifyStatus('verified')
+        setVerifyMsg(`Verified via Base Verify (${verifyProvider})`)
+      } else {
+        setVerifyStatus('error')
+        setVerifyMsg(res.redirectUrl ? `${res.error} — verify at ${res.redirectUrl}` : (res.error || 'Verification did not pass'))
+      }
+    } catch (err) {
+      setVerifyStatus('error')
+      setVerifyMsg(err instanceof Error ? err.message : 'Base Verify signing cancelled')
+    }
+  }
   const calledRef = useRef(false)
   const requestDraftRef = useRef<{ key: string; id: string; token?: string } | null>(null)
   const pendingLinkRef = useRef<{
@@ -376,6 +419,9 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
         contactEmail: contactEmail.trim() || undefined,
         fundsUse: fundsUse.trim() || undefined,
         urgent,
+        verifyProvider: verifyStatus === 'verified' ? verifyProvider : undefined,
+        verifyTokenHash: verifyTokenHash || undefined,
+        verifyTraits: verifyStatus === 'verified' ? `${verifyProvider}:verified` : undefined,
       }
       const requestKey = JSON.stringify(requestBody)
 
@@ -499,7 +545,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
   }
 
   const viewSwitcher = (
-    <div className="request-form-nav max-w-[520px] lg:max-w-[820px] mx-auto mb-3.5 flex justify-between items-center flex-wrap gap-2">
+    <div className="request-form-nav max-w-[520px] lg:max-w-[1040px] mx-auto mb-3.5 flex justify-between items-center flex-wrap gap-2">
       {onBackHome ? (
         <button
           type="button"
@@ -612,7 +658,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
   const twoCol = isMobileFrame ? 'grid grid-cols-1 gap-4 items-start' : 'grid grid-cols-1 lg:grid-cols-2 gap-4 items-start'
 
   return (
-    <div className={isMobileFrame ? 'max-w-[440px] mx-auto' : 'max-w-[520px] lg:max-w-[920px] mx-auto'}>
+    <div className={isMobileFrame ? 'max-w-[440px] mx-auto' : 'max-w-[520px] lg:max-w-[1040px] mx-auto'}>
       {/* Mobile switcher */}
       <div className={isMobileFrame ? 'block' : 'lg:hidden'}>{viewSwitcher}</div>
 
@@ -988,7 +1034,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
                 <div className={twoCol}>
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-x-2">
-                      <label htmlFor="bill-payout" style={lbl}>Arc payout wallet</label>
+                      <label htmlFor="bill-payout" style={lbl}>Base payout wallet</label>
                       {connectedAddress && !payoutAddress && (
                         <button type="button" className="text-xs font-semibold" style={{ color: 'var(--primary)' }}
                           onClick={() => setPayoutAddress(connectedAddress)}>Fill my wallet</button>
@@ -1024,10 +1070,47 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
             <dl className="application-receipt">
               <div><dt>Applicant</dt><dd>{organization.trim() || applicantType}</dd><button type="button" onClick={() => goToApplicationStep(1)}>Edit applicant</button></div>
               <div><dt>Bill details</dt><dd>{title} · {amount} USDC · Due {deadline}</dd><button type="button" onClick={() => goToApplicationStep(2)}>Edit bill</button></div>
-              <div><dt>Settlement</dt><dd>{payoutMode === 'direct' ? (payoutAddress.trim() || connectedAddress || 'Connect your Arc wallet') : externalUrl}</dd><button type="button" onClick={() => goToApplicationStep(3)}>Edit settlement</button></div>
+              <div><dt>Settlement</dt><dd>{payoutMode === 'direct' ? (payoutAddress.trim() || connectedAddress || 'Connect your Base wallet') : externalUrl}</dd><button type="button" onClick={() => goToApplicationStep(3)}>Edit settlement</button></div>
               <div><dt>Fee</dt><dd>{payoutMode === 'direct' ? '5% · Direct Wallet' : '10% · External Bill'}</dd></div>
               <div><dt>Visible to donors</dt><dd>Title, category, funding goal, deadline, pitch and public image if attached.</dd></div>
             </dl>
+            {/* Base Verify Social Attestation (Sybil Guard) */}
+            <div style={{ border: '1px solid var(--line)', borderRadius: 14, padding: '12px 14px', background: 'var(--s2)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 700, color: 'var(--ink)' }}>
+                  <ShieldCheck size={15} /> Base Verify (Sybil-Resistant Trust Badge)
+                </span>
+                {verifyStatus === 'verified' && (
+                  <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 99, background: 'var(--ok-dim)', color: 'var(--ok)' }}>
+                    Verified ({verifyProvider})
+                  </span>
+                )}
+              </div>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                <select
+                  value={verifyProvider}
+                  onChange={e => setVerifyProvider(e.target.value as BaseVerifyProvider)}
+                  style={{ ...inp, width: 'auto', minWidth: 150, padding: '6px 10px', fontSize: 12 }}
+                >
+                  <option value="x">X (Twitter) Account</option>
+                  <option value="coinbase_one">Coinbase One</option>
+                  <option value="coinbase">Coinbase Account</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() => { void handleBaseVerify() }}
+                  disabled={verifyStatus === 'signing'}
+                  style={{ padding: '7px 12px', borderRadius: 10, border: '1px solid var(--ink)', background: 'var(--ink)', color: 'var(--s1)', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
+                >
+                  {verifyStatus === 'signing' ? 'Signing SIWE…' : verifyStatus === 'verified' ? 'Re-verify Account' : 'Verify Account'}
+                </button>
+              </div>
+              {verifyMsg && (
+                <p style={{ fontSize: 11.5, color: verifyStatus === 'verified' ? 'var(--ok)' : 'var(--mute)', margin: 0 }}>
+                  {verifyMsg}
+                </p>
+              )}
+            </div>
             {/* Checkboxes */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 4 }}>
               <label style={{ display: 'flex', alignItems: 'center', gap: 9, fontSize: 13, color: 'var(--ink)', cursor: 'pointer' }}>

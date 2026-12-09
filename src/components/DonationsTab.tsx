@@ -325,7 +325,7 @@ export function DonationsTab({ bills, activity, leaderboard = [], loading = fals
   }), [items])
 
   return (
-    <div className="donations-ledger" style={{ maxWidth: 460, margin: '8px auto 0', width: '100%', paddingBottom: selectedBills.length > 0 ? 86 : 24 }}>
+    <div className="donations-ledger" style={{ maxWidth: 1080, margin: '8px auto 0', padding: '0 20px', width: '100%', paddingBottom: selectedBills.length > 0 ? 86 : 24 }}>
       {/* Header */}
       <div className="donations-ledger__header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 12 }}>
         <div className="donations-ledger__heading" style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>

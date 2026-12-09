@@ -260,7 +260,7 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
   // ── Admin Auth Gate ──────────────────────────────────────────────────────────
   if (!token) {
     return (
-      <div style={{ maxWidth: 440, margin: '48px auto', padding: '0 16px' }}>
+      <div style={{ maxWidth: 960, margin: '32px auto', padding: '0 20px' }}>
         <div style={{
           background: 'var(--surface)',
           border: '1px solid var(--border-strong)',
@@ -372,7 +372,7 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
   })
 
   return (
-    <div style={{ maxWidth: 960, margin: '0 auto', padding: '16px 16px 80px' }}>
+    <div style={{ maxWidth: 1120, margin: '0 auto', padding: '16px 20px 80px' }}>
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
         <div>
@@ -561,6 +561,11 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
                       {isRejected && (
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 6, background: 'var(--error-bg)', color: 'var(--error)' }}>
                           <XCircle size={11} /> Rejected
+                        </span>
+                      )}
+                      {(r as StoredRequest & { verifyProvider?: string | null }).verifyProvider && (
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 800, padding: '2px 8px', borderRadius: 6, background: 'rgba(0,82,255,0.12)', color: '#0052FF' }}>
+                          <ShieldCheck size={11} /> Base Verified ({(r as StoredRequest & { verifyProvider?: string | null }).verifyProvider})
                         </span>
                       )}
                     </div>

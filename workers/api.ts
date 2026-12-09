@@ -29,14 +29,22 @@ type WorkerEnv = Env & {
   ADMIN_WALLETS?: string
   ALLOWED_ORIGIN?: string
   GOODBURN_MAINNET_ADDRESS?: string
+  GOODBURN_SEPOLIA_ADDRESS?: string
+  GOODBURN_TESTNET_ADDRESS?: string
   VITE_GOODBURN_MAINNET_ADDRESS?: string
+  VITE_GOODBURN_SEPOLIA_ADDRESS?: string
+  VITE_GOODBURN_ADDRESS?: string
+  BASE_SEPOLIA_RPC?: string
+  BASE_MAINNET_RPC?: string
+  ZERO_EX_API_KEY?: string
+  BASE_VERIFY_SECRET_KEY?: string
   CIRCLE_API_KEY?: string
   VITE_ONRAMP_WIDGET_BASE_URL?: string
   GOODBURN_EXTERNAL_TESTNET_ADDRESS?: string
 }
 
-const ARC_TESTNET_ID = 5042002
-const ARC_MAINNET_ID = 5042
+const BASE_SEPOLIA_ID = 84532
+const BASE_MAINNET_ID = 8453
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024 // 5 MB
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif'])
 
@@ -84,6 +92,9 @@ interface RequestRow {
   admin_note?: string | null
   verified_by?: string | null
   verified_at?: number | null
+  verify_provider?: string | null
+  verify_token_hash?: string | null
+  verify_traits?: string | null
   created_at: number
   updated_at?: number
 }
@@ -116,6 +127,8 @@ function mapRequestRow(r: RequestRow, includeAdminFields = false) {
     paidBy: r.paid_by,
     donorTxHash: r.donor_tx_hash,
     paidAt: r.paid_at,
+    verifyProvider: r.verify_provider ?? null,
+    verifyTraits: r.verify_traits ?? null,
     createdAt: r.created_at,
     updatedAt: r.updated_at ?? r.created_at,
   }
@@ -253,13 +266,13 @@ async function readJsonBody<T>(request: Request): Promise<{ ok: true; data: T } 
 }
 
 function resolveChainConfig(env: WorkerEnv, chainId: number) {
-  const isMainnet = chainId === ARC_MAINNET_ID
+  const isMainnet = chainId === BASE_MAINNET_ID
   const rpcUrl = isMainnet
-    ? (env.ARC_MAINNET_RPC || 'https://rpc.mainnet.arc.io')
-    : (env.ARC_TESTNET_RPC || 'https://rpc.testnet.arc.io')
+    ? (env.BASE_MAINNET_RPC || 'https://mainnet.base.org')
+    : (env.BASE_SEPOLIA_RPC || 'https://sepolia.base.org')
   const contractAddress = isMainnet
     ? (env.GOODBURN_MAINNET_ADDRESS || env.VITE_GOODBURN_MAINNET_ADDRESS || '')
-    : (env.GOODBURN_TESTNET_ADDRESS || env.VITE_GOODBURN_ADDRESS || DEFAULT_TESTNET_CONTRACT)
+    : (env.GOODBURN_SEPOLIA_ADDRESS || env.GOODBURN_TESTNET_ADDRESS || env.VITE_GOODBURN_SEPOLIA_ADDRESS || env.VITE_GOODBURN_ADDRESS || DEFAULT_TESTNET_CONTRACT)
   return { rpcUrl, contractAddress }
 }
 
@@ -416,7 +429,7 @@ export default {
       }
 
       if (path === '/api/ready' && request.method === 'GET') {
-        const chainId = Number(url.searchParams.get('chainId') || ARC_TESTNET_ID)
+        const chainId = Number(url.searchParams.get('chainId') || BASE_SEPOLIA_ID)
         const state = await env.DB.prepare('SELECT ready FROM indexer_state WHERE chain_id = ?')
           .bind(chainId).first<{ ready: number }>()
         return json({ ready: Boolean(state?.ready), chainId })
@@ -424,7 +437,7 @@ export default {
 
       // Indexed Bills & Activity (cached in D1, synced via Cron or on-demand)
       if (path === '/api/bills' && request.method === 'GET') {
-        const chainId = Number(url.searchParams.get('chainId') || ARC_TESTNET_ID)
+        const chainId = Number(url.searchParams.get('chainId') || BASE_SEPOLIA_ID)
         const state = await env.DB.prepare('SELECT updated_at FROM indexer_state WHERE chain_id = ?')
           .bind(chainId).first<{ updated_at: number }>()
         if (!state) {
@@ -439,7 +452,7 @@ export default {
       }
 
       if (path === '/api/activity' && request.method === 'GET') {
-        const chainId = Number(url.searchParams.get('chainId') || ARC_TESTNET_ID)
+        const chainId = Number(url.searchParams.get('chainId') || BASE_SEPOLIA_ID)
         const rows = await env.DB.prepare(
           'SELECT payload_json FROM indexed_activity WHERE chain_id = ? ORDER BY timestamp_num DESC LIMIT 100',
         ).bind(chainId).all<{ payload_json: string }>()
@@ -566,7 +579,7 @@ export default {
         }
         if (!isSafeHttpUrl(body.externalUrl)) return json({ error: 'Invalid externalUrl scheme (http/https only)' }, 400)
         if (!isSafeHttpUrl(body.imageUrl, true)) return json({ error: 'Invalid imageUrl scheme' }, 400)
-        const chainIdNum = Number(body.chainId || ARC_TESTNET_ID)
+        const chainIdNum = Number(body.chainId || BASE_SEPOLIA_ID)
         const deadlineNum = Number(body.deadline || Math.floor(Date.now() / 1000) + 30 * 86400)
         if (!Number.isFinite(chainIdNum) || !Number.isFinite(deadlineNum)) return json({ error: 'Invalid chainId or deadline' }, 400)
 
@@ -579,8 +592,9 @@ export default {
             id, chain_id, onchain_bill_id, tx_hash, requester_address, payout_address,
             payout_mode, external_url, tracking_token_hash, title, pitch, category, amount_usdc, funded_usdc, deadline,
             image_key, image_url, applicant_type, organization, contact_email, funds_use,
-            urgent, status, fulfillment_status, verification_status, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '0', ?, ?, ?, ?, ?, ?, ?, ?, 'Open', 'awaiting_donor', 'pending_review', ?, ?)`,
+            urgent, verify_provider, verify_token_hash, verify_traits,
+            status, fulfillment_status, verification_status, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '0', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Open', 'awaiting_donor', 'pending_review', ?, ?)`,
         ).bind(
           id,
           chainIdNum,
@@ -603,6 +617,9 @@ export default {
           body.contactEmail ? String(body.contactEmail) : null,
           body.fundsUse ? String(body.fundsUse) : null,
           body.urgent ? 1 : 0,
+          body.verifyProvider ? String(body.verifyProvider) : null,
+          body.verifyTokenHash ? String(body.verifyTokenHash) : null,
+          body.verifyTraits ? String(body.verifyTraits) : null,
           now,
           now,
         ).run()
@@ -761,7 +778,7 @@ export default {
 
       // List Public Requests (omits private contact_email & admin_note; returns camelCase StoredRequest)
       if (path === '/api/requests' && request.method === 'GET') {
-        const chainId = Number(url.searchParams.get('chainId') || ARC_TESTNET_ID)
+        const chainId = Number(url.searchParams.get('chainId') || BASE_SEPOLIA_ID)
         const category = url.searchParams.get('category')
         const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit') || 50)))
         const offset = Math.max(0, Number(url.searchParams.get('offset') || 0))
@@ -770,7 +787,7 @@ export default {
                           payout_mode, title, pitch, category, amount_usdc, funded_usdc, deadline,
                           image_key, image_url, applicant_type, organization, funds_use, urgent,
                           status, fulfillment_status, verification_status, paid_by, donor_tx_hash, paid_at,
-                          created_at, updated_at
+                          verify_provider, verify_traits, created_at, updated_at
                    FROM requests WHERE chain_id = ? AND verification_status = 'verified'`
         const binds: unknown[] = [chainId]
         if (category && category !== 'All') {
@@ -873,7 +890,7 @@ export default {
             return json({ error: 'Request is not awaiting external publication' }, 409)
           }
           const contractAddress = env.GOODBURN_EXTERNAL_TESTNET_ADDRESS
-          if (row.chain_id !== ARC_TESTNET_ID || !validExternalContract(contractAddress)) {
+          if (row.chain_id !== BASE_SEPOLIA_ID || !validExternalContract(contractAddress)) {
             return json({ error: 'External testnet contract is not configured' }, 503)
           }
           const { rpcUrl } = resolveChainConfig(env, row.chain_id)
@@ -906,7 +923,7 @@ export default {
             return json({ error: 'Request is not awaiting external publication' }, 409)
           }
           const contractAddress = env.GOODBURN_EXTERNAL_TESTNET_ADDRESS
-          if (row.chain_id !== ARC_TESTNET_ID || !validExternalContract(contractAddress)) {
+          if (row.chain_id !== BASE_SEPOLIA_ID || !validExternalContract(contractAddress)) {
             return json({ error: 'External testnet contract is not configured' }, 503)
           }
           const { rpcUrl } = resolveChainConfig(env, row.chain_id)
@@ -1011,7 +1028,7 @@ export default {
         const row = await env.DB.prepare(
           'SELECT address, moniker, bio, avatar_url, social_handle, updated_at FROM profiles WHERE address = ?',
         ).bind(address).first()
-        return json(row ?? { address, moniker: '', bio: 'Private Philanthropist on Arc Network', avatar_url: '', social_handle: '' })
+        return json(row ?? { address, moniker: '', bio: 'Private Philanthropist on Base', avatar_url: '', social_handle: '' })
       }
 
       if (path === '/api/profile' && request.method === 'PUT') {
@@ -1101,7 +1118,7 @@ export default {
         if (!appUserId || !destinationAddress) {
           return json({ error: 'appUserId and destinationAddress are required' }, 400)
         }
-        const widgetBaseUrl = env.VITE_ONRAMP_WIDGET_BASE_URL || 'https://onramp-sandbox.arc.io'
+        const widgetBaseUrl = env.VITE_ONRAMP_WIDGET_BASE_URL || 'https://pay.coinbase.com'
         const baseUrl = widgetBaseUrl.includes('sandbox') ? 'https://api-test.circle.com' : 'https://api.circle.com'
         const sessionRes = await fetch(`${baseUrl}/v1/w3s/onramp/sessions`, {
           method: 'POST',
@@ -1119,6 +1136,141 @@ export default {
         return json({ error: 'Circle webhook is disabled until signature verification is configured' }, 503)
       }
 
+      // 0x AllowanceHolder v2 Swap Proxy for Tokenized Stocks (Base Mainnet 8453)
+      if ((path === '/api/stocks/quote' || path === '/api/stocks/price') && request.method === 'GET') {
+        if (!env.ZERO_EX_API_KEY) {
+          return json({ error: 'ZERO_EX_API_KEY not configured on Worker', configured: false }, 503)
+        }
+        const sellToken = url.searchParams.get('sellToken') || ''
+        const buyToken = url.searchParams.get('buyToken') || ''
+        const sellAmount = url.searchParams.get('sellAmount') || ''
+        const taker = url.searchParams.get('taker') || ''
+        const slippageBps = url.searchParams.get('slippageBps') || '50'
+        if (!/^0x[0-9a-fA-F]{40}$/.test(sellToken) || !/^0x[0-9a-fA-F]{40}$/.test(buyToken) || !/^\d+$/.test(sellAmount)) {
+          return json({ error: 'Valid sellToken, buyToken, and sellAmount required' }, 400)
+        }
+        const endpoint = path.endsWith('/price') ? 'price' : 'quote'
+        const qs = new URLSearchParams({
+          chainId: String(BASE_MAINNET_ID),
+          sellToken,
+          buyToken,
+          sellAmount,
+          slippageBps,
+        })
+        if (/^0x[0-9a-fA-F]{40}$/.test(taker)) qs.set('taker', taker)
+        const zeroExRes = await fetch(`https://api.0x.org/swap/allowance-holder/${endpoint}?${qs.toString()}`, {
+          headers: {
+            '0x-api-key': env.ZERO_EX_API_KEY,
+            '0x-version': 'v2',
+          },
+          signal: AbortSignal.timeout(8000),
+        })
+        const text = await zeroExRes.text()
+        return new Response(text, {
+          status: zeroExRes.status,
+          headers: { 'Content-Type': 'application/json', ...cors },
+        })
+      }
+
+      // Base Verify Social Account & Attribute Check
+      if (path === '/api/verify/social' && request.method === 'POST') {
+        const parsed = await readJsonBody<{
+          signature?: string; message?: string; address?: string; provider?: string; traits?: string
+        }>(request)
+        if (!parsed.ok) return json({ error: 'Invalid JSON body' }, 400)
+        const { signature, message, address, provider = 'x', traits = '' } = parsed.data
+        if (!signature || !message || !address || !/^0x[0-9a-fA-F]{40}$/.test(address)) {
+          return json({ error: 'signature, message, and valid wallet address are required' }, 400)
+        }
+        if (!env.BASE_VERIFY_SECRET_KEY) {
+          return json({ error: 'BASE_VERIFY_SECRET_KEY not configured on Worker', configured: false }, 503)
+        }
+        const bvRes = await fetch('https://verify.base.dev/v1/base_verify_token', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${env.BASE_VERIFY_SECRET_KEY}`,
+          },
+          body: JSON.stringify({ signature, message }),
+          signal: AbortSignal.timeout(8000),
+        })
+        const bvBody = await bvRes.json().catch(() => ({})) as { token?: string; action?: string; wallet?: string; error?: string; message?: string }
+        if (!bvRes.ok) {
+          return json({
+            verified: false,
+            error: bvBody.error || bvBody.message || 'Verification failed',
+            redirectUrl: bvRes.status === 404 ? 'https://verify.base.dev' : undefined,
+          }, bvRes.status)
+        }
+        const tokenHash = bvBody.token ? await hashTrackingToken(bvBody.token) : null
+        const normAddr = address.toLowerCase()
+        await env.DB.prepare(
+          `INSERT INTO profiles (address, moniker, bio, avatar_url, social_handle, verify_provider, verify_token_hash, updated_at)
+           VALUES (?, '', 'Verified on Base', '', '', ?, ?, ?)
+           ON CONFLICT(address) DO UPDATE SET verify_provider = excluded.verify_provider, verify_token_hash = excluded.verify_token_hash, updated_at = excluded.updated_at`,
+        ).bind(normAddr, provider, tokenHash, Date.now()).run()
+        return json({
+          verified: true,
+          provider,
+          traits,
+          tokenHash,
+          action: bvBody.action ?? null,
+          wallet: normAddr,
+        })
+      }
+
+      // Agentic Stock Finance Evaluator (Workers AI + Base Verify + B20 Signal)
+      if (path === '/api/agent/evaluate' && request.method === 'POST') {
+        const parsed = await readJsonBody<{
+          billId?: string; title?: string; pitch?: string; amountUsd?: number;
+          verified?: boolean; stockSymbol?: string; stockNav?: number; maxAutoPayUsd?: number;
+        }>(request)
+        if (!parsed.ok) return json({ error: 'Invalid JSON body' }, 400)
+        const d = parsed.data
+        const amountUsd = Number(d.amountUsd || 0)
+        const maxCap = Number(d.maxAutoPayUsd || 50)
+        const pitchScore = scorePitch(String(d.pitch || ''))
+        let aiSummary = ''
+
+        if (env.AI && d.pitch) {
+          try {
+            const peer = request.headers.get('CF-Connecting-IP') ?? 'unknown'
+            const lim = await env.ABUSE_LIMIT.limit({ key: `agent-eval:${peer}` })
+            if (lim.success) {
+              const aiRes = await env.AI.run('@cf/meta/llama-3.1-8b-instruct', {
+                messages: [
+                  {
+                    role: 'system',
+                    content: 'You are GoodBurn Agent, an autonomous financial philanthropy agent on Base. Give a concise 1-sentence underwriting verdict (max 140 chars) considering bill pitch clarity, verification, and tokenized stock funding.',
+                  },
+                  {
+                    role: 'user',
+                    content: `Title: ${d.title || 'Bill'} | Amount: $${amountUsd} | Verified: ${Boolean(d.verified)} | Funding Stock: ${d.stockSymbol || 'USDC'} | Pitch: ${d.pitch}`,
+                  },
+                ],
+                max_tokens: 70,
+              }) as { response?: unknown }
+              if (typeof aiRes?.response === 'string') {
+                aiSummary = aiRes.response.trim().slice(0, 160)
+              }
+            }
+          } catch {
+            // Fall back cleanly to deterministic scoring
+          }
+        }
+
+        const baseConf = pitchScore.score * 7 + (d.verified ? 25 : 0) + (amountUsd > 0 && amountUsd <= maxCap ? 10 : -15)
+        const confidence = Math.max(0, Math.min(100, baseConf))
+        const recommendation = confidence >= 70 ? 'SWIPE_RIGHT' : confidence >= 45 ? 'REVIEW' : 'SWIPE_LEFT'
+        return json({
+          billId: d.billId ?? '0',
+          recommendation,
+          confidence,
+          verdict: aiSummary || pitchScore.verdict,
+          tips: pitchScore.tips,
+        })
+      }
+
       return json({ error: 'Not found' }, 404)
     } catch (err) {
       return json({ error: err instanceof Error ? err.message : 'Internal server error' }, 500)
@@ -1128,8 +1280,8 @@ export default {
   async scheduled(_controller: ScheduledController, env: WorkerEnv, ctx: ExecutionContext): Promise<void> {
     ctx.waitUntil(
       Promise.all([
-        syncChainToD1(env, ARC_TESTNET_ID).catch(() => {}),
-        syncChainToD1(env, ARC_MAINNET_ID).catch(() => {}),
+        syncChainToD1(env, BASE_SEPOLIA_ID).catch(() => {}),
+        syncChainToD1(env, BASE_MAINNET_ID).catch(() => {}),
       ]),
     )
   },

@@ -38,14 +38,6 @@ export interface SourceChain {
 /** Testnet source chains (pair with Base Sepolia destination) */
 export const SOURCE_CHAINS_TESTNET: SourceChain[] = [
   {
-    id: baseSepolia.id,
-    label: 'Base Sepolia',
-    viemChain: baseSepolia,
-    gatewayDomain: 6,
-    usdcAddress: '0x036CbD53842c5426634e7929541eC2318f3dCF7e',
-    bridgeChainKey: 'Base_Sepolia',
-  },
-  {
     id: sepolia.id,
     label: 'Ethereum Sepolia',
     viemChain: sepolia,
@@ -63,16 +55,8 @@ export const SOURCE_CHAINS_TESTNET: SourceChain[] = [
   },
 ]
 
-/** Mainnet source chains (pair with Arc Mainnet destination) */
+/** Mainnet source chains (pair with Base Mainnet destination) */
 export const SOURCE_CHAINS_MAINNET: SourceChain[] = [
-  {
-    id: base.id,
-    label: 'Base',
-    viemChain: base,
-    gatewayDomain: 6,
-    usdcAddress: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
-    bridgeChainKey: 'Base',
-  },
   {
     id: ethMainnet.id,
     label: 'Ethereum',
@@ -108,7 +92,7 @@ const ARC_USDC_MAINNET = getUsdc(ARC_MAINNET_ID)!.address as `0x${string}`
 
 // Max fee the payer is willing to pay (2 USDC in 6-decimal units)
 const MAX_FEE = 2_000000n
-const ARC_CCTP_DOMAIN = 26
+const BASE_CCTP_DOMAIN = 6
 
 const gatewayMinterAbi = [
   {
@@ -232,7 +216,7 @@ export function useGatewayPay() {
         spec: {
           version: 1,
           sourceDomain:         sourceChain.gatewayDomain,
-          destinationDomain:    ARC_CCTP_DOMAIN,
+          destinationDomain:    BASE_CCTP_DOMAIN,
           sourceContract:       toBytes32(GATEWAY_WALLET),
           destinationContract:  toBytes32(GATEWAY_MINTER),
           sourceToken:          toBytes32(sourceChain.usdcAddress),

@@ -1,8 +1,14 @@
 /**
  * Base Tokenized Stocks (B20) Service
- * Fetches live Coinbase-issued tokenized stocks on Base from:
- * https://api.coinbase.com/v1/tokenized-stocks
+ * Implements Base Docs guidelines:
+ *  - GET https://api.coinbase.com/v1/tokenized-stocks
+ *  - GET https://api.coinbase.com/v1/tokenized-stocks/corporate-actions
+ *  - Key strictly by contract_address (never mutable ticker alone)
+ *  - Enforce paused_features check (0 = TRANSFER) & Chainlink NAV staleness bounds
+ *  - 0x AllowanceHolder v2 quote proxy via /api/stocks/quote
  */
+
+import type { Address, Hex } from 'viem'
 
 export interface TokenizedStock {
   contract_address: string
@@ -22,7 +28,45 @@ export interface TokenizedStock {
   feed?: string
 }
 
+export interface CorporateAction {
+  id: string
+  contract_address: string
+  symbol: string
+  description: string
+  status: 'CORPORATE_ACTION_STATUS_ANNOUNCED' | 'CORPORATE_ACTION_STATUS_APPLIED' | string
+  announced_at?: string
+  applied_at?: string
+  multiplier_before?: number
+  multiplier_after?: number
+}
+
+export interface ZeroExQuote {
+  liquidityAvailable: boolean
+  buyAmount: string
+  minBuyAmount: string
+  sellAmount?: string
+  issues: {
+    allowance: null | { spender: Address }
+    balance: null | { actual: string; expected: string }
+    simulationIncomplete: boolean
+  }
+  transaction?: {
+    to: Address
+    data: Hex
+    value: string | null
+  }
+}
+
 export const TOKENIZED_STOCKS_API = 'https://api.coinbase.com/v1/tokenized-stocks'
+export const CORPORATE_ACTIONS_API = 'https://api.coinbase.com/v1/tokenized-stocks/corporate-actions'
+
+/** B20 PausableFeature enum bit ordinals */
+export const B20_PAUSABLE = {
+  TRANSFER: 0,
+  MINT: 1,
+  BURN: 2,
+  SEIZE: 3,
+} as const
 
 /** Curated Base Mainnet tokenized stocks + Chainlink NAV feeds from Base Docs */
 export const FALLBACK_TOKENIZED_STOCKS: TokenizedStock[] = [
@@ -77,6 +121,15 @@ export const FALLBACK_TOKENIZED_STOCKS: TokenizedStock[] = [
     description: 'Tokenized Meta Platforms Inc. (META) equity on Base',
   },
   {
+    symbol: 'MSFTc',
+    name: 'Microsoft Corp.',
+    contract_address: '0xb20000000000000000000037c470b5c717c8d8E5',
+    decimals: 18,
+    multiplier: 1.0,
+    nav_price: 420.0,
+    description: 'Tokenized Microsoft Corp. (MSFT) equity on Base',
+  },
+  {
     symbol: 'ANTc',
     name: 'Anthropic, PBC',
     contract_address: '0xb20000000000000000000016e38FD364d271Ba28',
@@ -89,11 +142,20 @@ export const FALLBACK_TOKENIZED_STOCKS: TokenizedStock[] = [
 
 export async function fetchTokenizedStocks(includeZeroSupply = false): Promise<TokenizedStock[]> {
   try {
-    const res = await fetch(`${TOKENIZED_STOCKS_API}?include_zero_supply=${includeZeroSupply}&page_size=50`)
+    const res = await fetch(`${TOKENIZED_STOCKS_API}?include_zero_supply=${includeZeroSupply}&page_size=100`, {
+      signal: AbortSignal.timeout(5000),
+    })
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
-    const data = await res.json()
+    const data = await res.json() as { tokens?: TokenizedStock[] }
     if (Array.isArray(data.tokens) && data.tokens.length > 0) {
-      return data.tokens
+      // Deduplicate by lowercase contract_address per B20 best practices
+      const byAddress = new Map<string, TokenizedStock>()
+      for (const token of data.tokens) {
+        if (token.contract_address) {
+          byAddress.set(token.contract_address.toLowerCase(), token)
+        }
+      }
+      return Array.from(byAddress.values())
     }
     return FALLBACK_TOKENIZED_STOCKS
   } catch {
@@ -101,8 +163,60 @@ export async function fetchTokenizedStocks(includeZeroSupply = false): Promise<T
   }
 }
 
+export async function fetchCorporateActions(ticker?: string): Promise<CorporateAction[]> {
+  try {
+    const qs = ticker ? `?ticker=${encodeURIComponent(ticker)}&page_size=25` : '?page_size=25'
+    const res = await fetch(`${CORPORATE_ACTIONS_API}${qs}`, {
+      signal: AbortSignal.timeout(5000),
+    })
+    if (!res.ok) return []
+    const data = await res.json() as { corporate_actions?: CorporateAction[]; items?: CorporateAction[] }
+    return data.corporate_actions ?? data.items ?? []
+  } catch {
+    return []
+  }
+}
+
+export function isTransferPaused(stock: TokenizedStock): boolean {
+  return Array.isArray(stock.paused_features) && stock.paused_features.includes(B20_PAUSABLE.TRANSFER)
+}
+
 export function isNavFresh(updatedAt?: string, maxAgeHours = 24): boolean {
   if (!updatedAt) return false
   const ageMs = Date.now() - new Date(updatedAt).getTime()
   return ageMs >= 0 && ageMs <= maxAgeHours * 3600 * 1000
+}
+
+export function tokensToShares(tokenUnits: number, multiplier = 1): number {
+  return tokenUnits * (multiplier > 0 ? multiplier : 1)
+}
+
+export function getStockIconUrl(stock: TokenizedStock): string {
+  return stock.icon_url || `${TOKENIZED_STOCKS_API}/images/${encodeURIComponent(stock.symbol)}.png`
+}
+
+export async function fetchStockSwapQuote(params: {
+  sellToken: string
+  buyToken: string
+  sellAmount: string
+  taker: string
+  slippageBps?: number
+}): Promise<{ ok: true; quote: ZeroExQuote } | { ok: false; error: string; configured?: boolean }> {
+  try {
+    const qs = new URLSearchParams({
+      sellToken: params.sellToken,
+      buyToken: params.buyToken,
+      sellAmount: params.sellAmount,
+      taker: params.taker,
+      slippageBps: String(params.slippageBps ?? 50),
+    })
+    const res = await fetch(`/api/stocks/quote?${qs.toString()}`)
+    const body = await res.json().catch(() => ({})) as ZeroExQuote & { error?: string; configured?: boolean }
+    if (!res.ok) {
+      return { ok: false, error: body.error || `0x quote error (HTTP ${res.status})`, configured: body.configured }
+    }
+    return { ok: true, quote: body }
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Swap quote request failed' }
+  }
 }

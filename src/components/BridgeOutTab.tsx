@@ -49,7 +49,7 @@ export function BridgeOutTab() {
 
   const isBusy = status === 'estimating' || status === 'bridging'
   const canSubmit = isConnected && !!amount && parseFloat(amount) > 0 && !isBusy
-  const arcLabel = isMainnet ? 'Arc Mainnet' : 'Base Sepolia'
+  const arcLabel = isMainnet ? 'Base Mainnet' : 'Base Sepolia'
 
   if (!isConnected) {
     return (
@@ -128,7 +128,7 @@ export function BridgeOutTab() {
   )
 
   return (
-    <div style={{ maxWidth: 440, margin: '8px auto 0' }}>
+    <div style={{ maxWidth: 920, margin: '8px auto 0', padding: '0 20px' }}>
       <div
         style={{
           background: 'var(--s1)',
@@ -193,7 +193,7 @@ export function BridgeOutTab() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
               <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--mute)' }}>From</span>
               <span style={{ fontSize: 11.5, color: 'var(--mute)' }}>
-                {direction === 'out' ? `Arc Bal: ${balDisplay}` : 'Native USDC'}
+                {direction === 'out' ? `Base Bal: ${balDisplay}` : 'Native USDC'}
               </span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>

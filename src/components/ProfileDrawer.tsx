@@ -159,7 +159,7 @@ export function ProfileDrawer({
                   background: 'var(--s1)', border: '1px solid var(--line)',
                   borderRadius: 6, fontSize: 10, padding: '2px 7px', color: 'var(--ink2)', fontFamily: 'var(--mono)',
                 }}>
-                  Arc / 5042002
+                  Base Sepolia / 84532
                 </span>
               </div>
               <button

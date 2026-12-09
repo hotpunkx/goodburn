@@ -5,7 +5,7 @@
 
 import { decodeEventLog, formatUnits, parseAbi, parseUnits, verifyMessage } from 'viem'
 
-export const DEFAULT_TESTNET_CONTRACT = '0x628132116771354caab1d2c4385150a1c66ce15b'
+export const DEFAULT_TESTNET_CONTRACT = '0xb01885C3933d58B39b75c7f0f28c1613320cE3B8'
 export const USDC_DECIMALS = 6
 
 export const GOODBURN_EVENT_ABI = parseAbi([
