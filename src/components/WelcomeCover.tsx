@@ -1,4 +1,4 @@
-import { ArrowRight, Layers, ShieldCheck, Users, Zap } from 'lucide-react'
+import { ArrowRight, Bot, Layers, ShieldCheck, TrendingUp } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { Tab } from '../types'
 import './welcome-cover.css'
@@ -26,7 +26,7 @@ export function WelcomeCover({ onComplete }: WelcomeCoverProps) {
           <div className="welcome-pill-badge">
             <Layers size={14} strokeWidth={2} aria-hidden="true" />
             <span>
-              <strong>Stablecoin Payments</strong> for Real Life
+              <strong>Agentic Stock Finance</strong> on Base Mainnet
             </span>
           </div>
 
@@ -52,7 +52,7 @@ export function WelcomeCover({ onComplete }: WelcomeCoverProps) {
           </h1>
 
           <p className="welcome-hero-lead">
-            Pay everyday bills for your family, friends, or anyone with USDC. One swipe, no custody, no delay.
+            Fund real-world bills with Tokenized Stocks or Stables— autonomously via Donor Vaults.
           </p>
 
           <div className="welcome-hero-actions">
@@ -68,19 +68,19 @@ export function WelcomeCover({ onComplete }: WelcomeCoverProps) {
 
           <div className="welcome-trust-row" aria-label="Core guarantees">
             <div className="welcome-trust-item">
+              <Bot size={18} strokeWidth={1.75} aria-hidden="true" />
+              <strong>Agentic Giving</strong>
+              <span>Workers AI &amp; Vault guardrails</span>
+            </div>
+            <div className="welcome-trust-item">
+              <TrendingUp size={18} strokeWidth={1.75} aria-hidden="true" />
+              <strong>Tokenized Stocks</strong>
+              <span>Live B20 equities &amp; 0x auto-trade</span>
+            </div>
+            <div className="welcome-trust-item">
               <ShieldCheck size={18} strokeWidth={1.75} aria-hidden="true" />
               <strong>Non-Custodial</strong>
-              <span>You stay in control</span>
-            </div>
-            <div className="welcome-trust-item">
-              <Zap size={18} strokeWidth={1.75} aria-hidden="true" />
-              <strong>Instant &amp; Low Cost</strong>
-              <span>USDC payments</span>
-            </div>
-            <div className="welcome-trust-item">
-              <Users size={18} strokeWidth={1.75} aria-hidden="true" />
-              <strong>For Everyone</strong>
-              <span>Family, friends, anyone</span>
+              <span>Donors stay in control on Base</span>
             </div>
           </div>
         </div>
@@ -100,11 +100,6 @@ export function WelcomeCover({ onComplete }: WelcomeCoverProps) {
 
       <footer className="welcome-hero-footer">
         <div className="welcome-powered">
-          <span className="welcome-powered-chip">
-            <img src="/goodburn/welcome/circle-logo.png" alt="Circle" className="welcome-partner-logo" width={20} height={20} />
-            <span>Powered by <strong>Circle</strong> stack</span>
-          </span>
-          <span className="welcome-powered-sep" aria-hidden="true">|</span>
           <span className="welcome-powered-chip">
             <svg width="18" height="18" viewBox="0 0 111 111" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Base" style={{ borderRadius: 4, flexShrink: 0 }}>
               <path d="M54.921 110.034C85.359 110.034 110.034 85.402 110.034 55.017C110.034 24.6319 85.359 0 54.921 0C26.0432 0 2.35281 22.1714 0 50.3923H72.8467V59.6416H0C2.35281 87.8625 26.0432 110.034 54.921 110.034Z" fill="#0052FF" />

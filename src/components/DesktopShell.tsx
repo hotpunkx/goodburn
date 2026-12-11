@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { useUSDCBalance } from '../hooks/useUSDCBalance'
 import { ARC_MAINNET_CHAIN_ID } from '../config'
+import { DocsDropdown } from './DocsDropdown'
 import { ARC_TESTNET_ID } from '../contract'
 import type { Tab } from '../types'
 import type { UserRole } from './WelcomeCover'
@@ -241,7 +242,7 @@ export function DesktopShell({
                 Donor
               </b>
               <small style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)' }}>
-                {isMainnet ? 'Base Mainnet' : 'Base Sepolia'}
+                Base Mainnet
               </small>
             </span>
             <ChevronsUpDown size={15} color="var(--text-secondary)" />
@@ -274,55 +275,30 @@ export function DesktopShell({
                 <GoodBurnLogo />
               </button>
             )}
-            {!isConnected && <span>{isMainnet ? 'Base Mainnet' : 'Base Sepolia'}</span>}
+            {!isConnected && <span>Base Mainnet</span>}
 
             {isConnected && (
-              <div
+              <button
+                type="button"
+                onClick={() => { if (!isMainnet) onSwitchChain(ARC_MAINNET_CHAIN_ID) }}
                 style={{
-                  display: 'inline-flex',
-                  padding: 2,
+                  padding: '5px 12px',
                   borderRadius: 99,
-                  border: '1px solid var(--border-strong)',
-                  background: 'var(--card)',
+                  border: isMainnet ? '1px solid var(--border-strong)' : '1px solid var(--rose)',
+                  fontSize: 11.5,
+                  fontWeight: 700,
+                  background: isMainnet ? 'var(--card)' : 'rgba(255,107,139,.12)',
+                  color: isMainnet ? 'var(--ink)' : 'var(--rose)',
+                  cursor: isMainnet ? 'default' : 'pointer',
                 }}
               >
-                <button
-                  type="button"
-                  onClick={() => onSwitchChain(ARC_TESTNET_ID)}
-                  style={{
-                    padding: '4px 10px',
-                    borderRadius: 99,
-                    border: 0,
-                    fontSize: 11,
-                    fontWeight: 700,
-                    background: !isMainnet ? 'var(--primary)' : 'transparent',
-                    color: !isMainnet ? 'var(--on-primary)' : 'var(--mute)',
-                    cursor: 'pointer',
-                  }}
-                >
-                  Testnet
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onSwitchChain(ARC_MAINNET_CHAIN_ID)}
-                  style={{
-                    padding: '4px 10px',
-                    borderRadius: 99,
-                    border: 0,
-                    fontSize: 11,
-                    fontWeight: 700,
-                    background: isMainnet ? 'var(--primary)' : 'transparent',
-                    color: isMainnet ? 'var(--on-primary)' : 'var(--mute)',
-                    cursor: 'pointer',
-                  }}
-                >
-                  Mainnet
-                </button>
-              </div>
+                {isMainnet ? 'Base Mainnet' : 'Switch to Base Mainnet'}
+              </button>
             )}
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <DocsDropdown />
             {role === 'donor' && (
               <button
                 type="button"

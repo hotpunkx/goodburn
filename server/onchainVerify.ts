@@ -220,6 +220,47 @@ export function verifyCreatedReceiptLogs(
   return { ok: false, reason: 'No matching BillCreated event found in transaction logs' }
 }
 
+export function verifyErc20TransferLog(
+  receipt: RpcReceipt | null,
+  opts: { tokenAddress: string; expectedFrom: string; expectedTo: string },
+): { ok: boolean; reason?: string; logIndex?: string; valueRaw?: string } {
+  if (!receipt || receipt.status !== '0x1') {
+    return { ok: false, reason: 'Transaction was not confirmed on-chain' }
+  }
+  const transferAbi = parseAbi([
+    'event Transfer(address indexed from, address indexed to, uint256 value)',
+  ])
+  const token = opts.tokenAddress.toLowerCase()
+  const from = opts.expectedFrom.toLowerCase()
+  const to = opts.expectedTo.toLowerCase()
+  for (const log of receipt.logs ?? []) {
+    if (log.address?.toLowerCase() !== token) continue
+    if (!log.topics || log.topics.length < 3) continue
+    try {
+      const decoded = decodeEventLog({
+        abi: transferAbi,
+        topics: log.topics as [`0x${string}`, ...`0x${string}`[]],
+        data: log.data as `0x${string}`,
+      })
+      if (
+        decoded.eventName === 'Transfer' &&
+        decoded.args.from.toLowerCase() === from &&
+        decoded.args.to.toLowerCase() === to &&
+        decoded.args.value > 0n
+      ) {
+        return {
+          ok: true,
+          logIndex: log.logIndex ?? '0x0',
+          valueRaw: decoded.args.value.toString(),
+        }
+      }
+    } catch {
+      // ignore unrelated logs
+    }
+  }
+  return { ok: false, reason: 'No matching ERC-20 Transfer event to payout address found' }
+}
+
 import { profileUpdateMessage } from '../src/profile-signature'
 
 export async function verifyProfileSignature(opts: {

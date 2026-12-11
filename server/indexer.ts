@@ -54,7 +54,7 @@ const CHAIN_CFGS: ChainCfg[] = [
   {
     id:         BASE_MAINNET_ID,
     compassKey: 'Base',
-    contract:   (process.env.VITE_GOODBURN_MAINNET_ADDRESS ?? '').toLowerCase(),
+    contract:   (process.env.VITE_GOODBURN_MAINNET_ADDRESS ?? '0x27ef62de23e9Be6548b9F928E519646DD6ebF608').toLowerCase(),
   },
 ]
 

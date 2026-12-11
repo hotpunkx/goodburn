@@ -40,6 +40,9 @@ CREATE TABLE IF NOT EXISTS requests (
   verify_provider TEXT,
   verify_token_hash TEXT,
   verify_traits TEXT,
+  payout_preference TEXT NOT NULL DEFAULT 'any',
+  preferred_payout_token TEXT,
+  preferred_payout_symbol TEXT,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );

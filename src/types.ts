@@ -27,6 +27,9 @@ export interface Bill {
   fulfillmentProof?: string
   verifyProvider?: string | null
   verifyTraits?: string | null
+  payoutPreference?: 'any' | 'chosen'
+  preferredPayoutToken?: string | null
+  preferredPayoutSymbol?: string | null
   isOffchain?: boolean
   txHash?: string
 }

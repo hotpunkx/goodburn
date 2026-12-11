@@ -1,10 +1,10 @@
 import { useReadContract, useAccount } from 'wagmi'
 import { erc20Abi, formatUnits } from 'viem'
-import { USDC_ADDRESS_BY_CHAIN, USDC_DECIMALS, ARC_TESTNET_ID, isArcChain } from '../contract'
+import { USDC_ADDRESS_BY_CHAIN, USDC_DECIMALS, BASE_MAINNET_ID, isArcChain } from '../contract'
 
 export function useUSDCBalance(address: `0x${string}` | undefined) {
   const { chainId } = useAccount()
-  const arcChainId  = isArcChain(chainId) ? chainId : ARC_TESTNET_ID
+  const arcChainId  = isArcChain(chainId) ? chainId : BASE_MAINNET_ID
   const usdcAddress = USDC_ADDRESS_BY_CHAIN[arcChainId]
 
   const { data, isLoading, refetch } = useReadContract({

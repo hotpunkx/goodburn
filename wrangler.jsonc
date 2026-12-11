@@ -28,7 +28,8 @@
   "vars": {
     "BASE_SEPOLIA_RPC": "https://sepolia.base.org",
     "BASE_MAINNET_RPC": "https://mainnet.base.org",
-    "GOODBURN_SEPOLIA_ADDRESS": "0x27ef62de23e9Be6548b9F928E519646DD6ebF608"
+    "GOODBURN_SEPOLIA_ADDRESS": "0x27ef62de23e9Be6548b9F928E519646DD6ebF608",
+    "GOODBURN_MAINNET_ADDRESS": "0x27ef62de23e9Be6548b9F928E519646DD6ebF608"
   },
   "d1_databases": [
     {

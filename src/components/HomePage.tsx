@@ -11,11 +11,11 @@ export function HomePage({ onSwitchRole, onNavigate }: HomePageProps) {
     <div className="w-full min-h-screen flex flex-col p-0 m-0 overflow-x-hidden">
       <ColdEmailCrowdHero
         brand="GoodBurn"
-        headlinePre="Make your next"
-        headlineLit1="burn count."
+        headlinePre="What is wealth worth if it never"
+        headlineLit1="changes a life?"
         headlineMid=""
-        headlineLit2="Fund a bill that matters."
-        lead="Pick a real bill and settle in USDC — straight to their wallet."
+        headlineLit2="Turn your stocks into real-world impact."
+        lead="Settle a real bill in Tokenized Stocks or Stablecoins."
         primaryCta={{
           label: 'Swipe requests',
           onClick: () => {

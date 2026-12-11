@@ -3,8 +3,8 @@
  *
  * Mounts the Circle onramp widget inline via App Kit's kit.onramp.mountIframe.
  * Session is minted server-side at POST /api/onramp/session.
- * Sandbox environment (onramp-sandbox.arc.io) by default; production when
- * VITE_ONRAMP_WIDGET_BASE_URL is set to https://onramp.arc.io.
+ * Base Onramp integration (fiat -> USDC on Base).
+ * Production widget URL configured via VITE_ONRAMP_WIDGET_BASE_URL.
  */
 import { useEffect, useRef, useState } from 'react'
 import { CreditCard } from 'lucide-react'

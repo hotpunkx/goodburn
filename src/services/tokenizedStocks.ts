@@ -8,7 +8,8 @@
  *  - 0x AllowanceHolder v2 quote proxy via /api/stocks/quote
  */
 
-import type { Address, Hex } from 'viem'
+import { parseAbi, type Address, type Hex, type PublicClient } from 'viem'
+import { BASE_MAINNET_ID, USDC_ADDRESS_BY_CHAIN } from '../contract'
 
 export interface TokenizedStock {
   contract_address: string
@@ -241,3 +242,81 @@ export async function fetchStockSwapQuote(params: {
     return { ok: false, error: err instanceof Error ? err.message : 'Swap quote request failed' }
   }
 }
+
+const ERC20_APPROVE_ABI = parseAbi(['function approve(address spender, uint256 amount) returns (bool)'])
+
+export async function executeZeroExSwap(params: {
+  sellToken: `0x${string}`
+  sellSymbol: string
+  buyToken?: `0x${string}`
+  buySymbol?: string
+  sellAmount: string
+  taker: `0x${string}`
+  slippageBps?: number
+  publicClient?: PublicClient
+  writeContractAsync: (args: {
+    address: `0x${string}`
+    abi: typeof ERC20_APPROVE_ABI
+    functionName: 'approve'
+    args: [`0x${string}`, bigint]
+  }) => Promise<`0x${string}`>
+  sendTransactionAsync: (args: {
+    to: `0x${string}`
+    data: `0x${string}`
+    value: bigint
+  }) => Promise<`0x${string}`>
+  onStatus?: (msg: string) => void
+}): Promise<{ txHash: `0x${string}`; buyAmount: string }> {
+  const buyToken = params.buyToken ?? USDC_ADDRESS_BY_CHAIN[BASE_MAINNET_ID]
+  const buySymbol = params.buySymbol ?? 'USDC'
+  params.onStatus?.('Fetching 0x AllowanceHolder v2 quote…')
+  let q = await fetchStockSwapQuote({
+    sellToken: params.sellToken,
+    buyToken,
+    sellAmount: params.sellAmount,
+    taker: params.taker,
+    slippageBps: params.slippageBps ?? 100,
+  })
+  if (!q.ok) throw new Error(q.error)
+  if (!q.quote.liquidityAvailable) {
+    throw new Error(`No Base 0x route currently available for ${params.sellSymbol} → ${buySymbol}`)
+  }
+  if (q.quote.issues.balance) {
+    throw new Error(`Insufficient ${params.sellSymbol} balance in wallet`)
+  }
+  if (q.quote.issues.allowance && params.publicClient) {
+    params.onStatus?.(`Approving ${params.sellSymbol} for 0x AllowanceHolder…`)
+    const approveTx = await params.writeContractAsync({
+      address: params.sellToken,
+      abi: ERC20_APPROVE_ABI,
+      functionName: 'approve',
+      args: [q.quote.issues.allowance.spender, BigInt(params.sellAmount)],
+    })
+    await params.publicClient.waitForTransactionReceipt({ hash: approveTx })
+    params.onStatus?.('Refreshing 0x firm quote after approval…')
+    q = await fetchStockSwapQuote({
+      sellToken: params.sellToken,
+      buyToken,
+      sellAmount: params.sellAmount,
+      taker: params.taker,
+      slippageBps: params.slippageBps ?? 100,
+    })
+    if (!q.ok) throw new Error(q.error)
+  }
+  if (q.quote.issues.allowance) throw new Error('Token allowance is still insufficient after approval')
+  if (q.quote.issues.simulationIncomplete) throw new Error('0x could not complete route simulation')
+  if (!q.quote.transaction) throw new Error('0x quote did not include executable transaction data')
+
+  params.onStatus?.(`Swapping ${params.sellSymbol} → ${buySymbol} on Base…`)
+  const txHash = await params.sendTransactionAsync({
+    to: q.quote.transaction.to,
+    data: q.quote.transaction.data,
+    value: BigInt(q.quote.transaction.value ?? '0'),
+  })
+  if (params.publicClient) {
+    await params.publicClient.waitForTransactionReceipt({ hash: txHash })
+  }
+  return { txHash, buyAmount: q.quote.buyAmount }
+}
+
+export const executeZeroExSwapToUsdc = executeZeroExSwap

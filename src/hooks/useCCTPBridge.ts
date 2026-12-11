@@ -143,11 +143,11 @@ export function useCCTPBridge() {
   const { data: connectorClient } = useConnectorClient()
   const { switchChainAsync } = useSwitchChain()
 
-  const isMainnet = isArcChain(walletChainId) && walletChainId === ARC_MAINNET_ID
-  const arcChainId = isMainnet ? ARC_MAINNET_ID : ARC_TESTNET_ID
-  const arcKitChain: CCTPChainKey = isMainnet ? 'Base' : 'Base_Sepolia'
+  const isMainnet = true
+  const arcChainId = ARC_MAINNET_ID
+  const arcKitChain: CCTPChainKey = 'Base'
   const arcExplorer = EXPLORER_BASE_BY_CHAIN[arcChainId]
-  const peerChains = isMainnet ? CCTP_MAINNET_CHAINS : CCTP_TESTNET_CHAINS
+  const peerChains = CCTP_MAINNET_CHAINS
 
   const [status, setStatus] = useState<BridgeUIStatus>('idle')
   const [estimateFee, setEstimateFee] = useState<string | null>(null)

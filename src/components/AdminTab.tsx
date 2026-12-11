@@ -15,7 +15,7 @@ import {
   CreditCard,
 } from 'lucide-react'
 import type { StoredRequest } from '../../server/localStore'
-import { GOODBURN_ABI, ARC_TESTNET_ID, txUrl, formatAddress } from '../contract'
+import { GOODBURN_ABI, BASE_MAINNET_ID, txUrl, formatAddress } from '../contract'
 import { GOODBURN_EVENT_ABI } from '../../server/onchainVerify'
 
 interface AdminTabProps {
@@ -47,7 +47,7 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
   const { address: publisher, chainId: walletChainId } = useAccount()
   const { switchChainAsync } = useSwitchChain()
   const { writeContractAsync } = useWriteContract()
-  const publicClient = usePublicClient({ chainId: ARC_TESTNET_ID })
+  const publicClient = usePublicClient({ chainId: BASE_MAINNET_ID })
   const [token, setToken] = useState<string | null>(() => {
     try { return sessionStorage.getItem(ADMIN_TOKEN_KEY) } catch { return null }
   })
@@ -205,8 +205,8 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
         } catch { /* retry normally */ }
       }
       if (!linked) {
-        if (!publisher || !publicClient) throw new Error('Connect an admin wallet to publish this bill on Base Sepolia')
-        if (walletChainId !== ARC_TESTNET_ID) await switchChainAsync({ chainId: ARC_TESTNET_ID })
+        if (!publisher || !publicClient) throw new Error('Connect an admin wallet to publish this bill on Base Mainnet')
+        if (walletChainId !== BASE_MAINNET_ID) await switchChainAsync({ chainId: BASE_MAINNET_ID })
         const intentRes = await fetch(`/api/admin/requests/${encodeURIComponent(id)}/publish-intent`, {
           headers: { Authorization: `Bearer ${token}` },
         })
@@ -222,7 +222,7 @@ export function AdminTab({ adminAddress, onSynced }: AdminTabProps) {
           abi: GOODBURN_ABI,
           functionName: 'createBill',
           args: [parseUnits(intent.amountUsdc, 6), intent.metadataURI, BigInt(intent.deadline), intent.treasury, true],
-          chainId: ARC_TESTNET_ID,
+          chainId: BASE_MAINNET_ID,
         })
         const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash })
         if (receipt.status !== 'success') throw new Error('On-chain publication failed')

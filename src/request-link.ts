@@ -62,13 +62,15 @@ export async function recordPaidRequest(options: {
   amountUsdc: string
   txHash: `0x${string}`
   fullPay: boolean
+  assetAddress?: string
+  assetSymbol?: string
   fetcher?: typeof fetch
 }): Promise<void> {
-  const { requestId, paidBy, amountUsdc, txHash, fullPay, fetcher = fetch } = options
+  const { requestId, paidBy, amountUsdc, txHash, fullPay, assetAddress, assetSymbol, fetcher = fetch } = options
   const response = await fetcher(`/api/requests/${encodeURIComponent(requestId)}/pay`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ paidBy, amountUsdc, txHash, fullPay }),
+    body: JSON.stringify({ paidBy, amountUsdc, txHash, fullPay, assetAddress, assetSymbol }),
   })
   if (!response.ok) {
     const payload = await response.json().catch(() => null) as { error?: string } | null

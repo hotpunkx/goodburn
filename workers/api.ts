@@ -13,6 +13,7 @@ import {
   DEFAULT_TESTNET_CONTRACT,
   fetchTxReceipt,
   verifyCreatedReceiptLogs,
+  verifyErc20TransferLog,
   verifyPaymentReceiptLogs,
   verifyProfileSignature,
 } from '../server/onchainVerify'
@@ -95,6 +96,9 @@ interface RequestRow {
   verify_provider?: string | null
   verify_token_hash?: string | null
   verify_traits?: string | null
+  payout_preference?: string | null
+  preferred_payout_token?: string | null
+  preferred_payout_symbol?: string | null
   created_at: number
   updated_at?: number
 }
@@ -129,6 +133,9 @@ function mapRequestRow(r: RequestRow, includeAdminFields = false) {
     paidAt: r.paid_at,
     verifyProvider: r.verify_provider ?? null,
     verifyTraits: r.verify_traits ?? null,
+    payoutPreference: (r.payout_preference === 'chosen' ? 'chosen' : 'any') as 'any' | 'chosen',
+    preferredPayoutToken: r.preferred_payout_token ?? null,
+    preferredPayoutSymbol: r.preferred_payout_symbol ?? null,
     createdAt: r.created_at,
     updatedAt: r.updated_at ?? r.created_at,
   }
@@ -271,7 +278,7 @@ function resolveChainConfig(env: WorkerEnv, chainId: number) {
     ? (env.BASE_MAINNET_RPC || 'https://mainnet.base.org')
     : (env.BASE_SEPOLIA_RPC || 'https://sepolia.base.org')
   const contractAddress = isMainnet
-    ? (env.GOODBURN_MAINNET_ADDRESS || env.VITE_GOODBURN_MAINNET_ADDRESS || '')
+    ? (env.GOODBURN_MAINNET_ADDRESS || env.VITE_GOODBURN_MAINNET_ADDRESS || '0x27ef62de23e9Be6548b9F928E519646DD6ebF608')
     : (env.GOODBURN_SEPOLIA_ADDRESS || env.GOODBURN_TESTNET_ADDRESS || env.VITE_GOODBURN_SEPOLIA_ADDRESS || env.VITE_GOODBURN_ADDRESS || DEFAULT_TESTNET_CONTRACT)
   return { rpcUrl, contractAddress }
 }
@@ -587,14 +594,21 @@ export default {
         const trackingToken = crypto.randomUUID()
         const trackingTokenHash = await hashTrackingToken(trackingToken)
         const now = Date.now()
+        const payoutPref = body.payoutPreference === 'chosen' ? 'chosen' : 'any'
+        const prefToken = typeof body.preferredPayoutToken === 'string' && /^0x[0-9a-fA-F]{40}$/.test(body.preferredPayoutToken)
+          ? body.preferredPayoutToken : null
+        const prefSymbol = typeof body.preferredPayoutSymbol === 'string'
+          ? body.preferredPayoutSymbol.trim().slice(0, 24) : null
+
         await env.DB.prepare(
           `INSERT INTO requests (
             id, chain_id, onchain_bill_id, tx_hash, requester_address, payout_address,
             payout_mode, external_url, tracking_token_hash, title, pitch, category, amount_usdc, funded_usdc, deadline,
             image_key, image_url, applicant_type, organization, contact_email, funds_use,
             urgent, verify_provider, verify_token_hash, verify_traits,
+            payout_preference, preferred_payout_token, preferred_payout_symbol,
             status, fulfillment_status, verification_status, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '0', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Open', 'awaiting_donor', 'pending_review', ?, ?)`,
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '0', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Open', 'awaiting_donor', 'pending_review', ?, ?)`,
         ).bind(
           id,
           chainIdNum,
@@ -620,6 +634,9 @@ export default {
           body.verifyProvider ? String(body.verifyProvider) : null,
           body.verifyTokenHash ? String(body.verifyTokenHash) : null,
           body.verifyTraits ? String(body.verifyTraits) : null,
+          payoutPref,
+          prefToken,
+          prefSymbol,
           now,
           now,
         ).run()
@@ -646,7 +663,11 @@ export default {
         }
 
         const { rpcUrl, contractAddress } = resolveChainConfig(env, row.chain_id)
-        const receipt = await fetchTxReceipt(rpcUrl, body.txHash)
+        let receipt = await fetchTxReceipt(rpcUrl, body.txHash)
+        if (!receipt) {
+          await new Promise(resolve => setTimeout(resolve, 1500))
+          receipt = await fetchTxReceipt(rpcUrl, body.txHash)
+        }
         const verified = verifyCreatedReceiptLogs(receipt, {
           contractAddress,
           expectedBillId: String(body.onchainBillId),
@@ -670,40 +691,60 @@ export default {
       // Record Donor Payment (verifies BillPaid / BillContribution log + prevents txHash replay)
       if (path.startsWith('/api/requests/') && path.endsWith('/pay') && request.method === 'POST') {
         const id = decodeURIComponent(path.slice('/api/requests/'.length, -'/pay'.length))
-        const parsed = await readJsonBody<{ paidBy?: string; amountUsdc?: string; txHash?: string; fullPay?: boolean }>(request)
+        const parsed = await readJsonBody<{ paidBy?: string; amountUsdc?: string; txHash?: string; fullPay?: boolean; assetAddress?: string; assetSymbol?: string }>(request)
         if (!parsed.ok) return json({ error: 'Invalid JSON body' }, 400)
         const body = parsed.data
         if (!body.paidBy || !body.txHash) {
           return json({ error: 'paidBy and txHash are required' }, 400)
         }
         const row = await env.DB.prepare(
-          'SELECT id, chain_id, onchain_bill_id, onchain_contract_address, payout_mode, amount_usdc, funded_usdc, donor_tx_hash, verification_status FROM requests WHERE id = ?',
+          'SELECT id, chain_id, onchain_bill_id, onchain_contract_address, payout_address, payout_mode, amount_usdc, funded_usdc, donor_tx_hash, verification_status FROM requests WHERE id = ?',
         ).bind(id).first<RequestRow>()
         if (!row) return json({ error: 'Request not found' }, 404)
 
         const txHashNorm = body.txHash.toLowerCase()
-
         const { rpcUrl, contractAddress: legacyContract } = resolveChainConfig(env, row.chain_id)
-        let contractAddress: string
-        try {
-          contractAddress = resolveBillContract({ payoutMode: row.payout_mode, onchainContractAddress: row.onchain_contract_address ?? null }, legacyContract)
-        } catch {
-          return json({ error: 'Bill contract is not configured' }, 409)
-        }
         const receipt = await fetchTxReceipt(rpcUrl, body.txHash)
-        const verified = verifyPaymentReceiptLogs(receipt, {
-          contractAddress,
-          expectedBillId: row.onchain_bill_id,
-          expectedPayer: body.paidBy,
-        })
-        if (!verified.ok) {
-          return json({ error: verified.reason || 'On-chain payment event not verified' }, 409)
+
+        const isDirectAssetTransfer = Boolean(body.assetAddress && /^0x[0-9a-fA-F]{40}$/.test(body.assetAddress))
+        let logIndexStr: string
+        let verifiedIsFull = Boolean(body.fullPay)
+        let verifiedFundedRaw: bigint | null = null
+
+        if (isDirectAssetTransfer) {
+          const erc20Check = verifyErc20TransferLog(receipt, {
+            tokenAddress: body.assetAddress!,
+            expectedFrom: body.paidBy,
+            expectedTo: row.payout_address,
+          })
+          if (!erc20Check.ok) {
+            return json({ error: erc20Check.reason || 'ERC-20 stock transfer not verified' }, 409)
+          }
+          logIndexStr = erc20Check.logIndex || '0x0'
+        } else {
+          let contractAddress: string
+          try {
+            contractAddress = resolveBillContract({ payoutMode: row.payout_mode, onchainContractAddress: row.onchain_contract_address ?? null }, legacyContract)
+          } catch {
+            return json({ error: 'Bill contract is not configured' }, 409)
+          }
+          const verified = verifyPaymentReceiptLogs(receipt, {
+            contractAddress,
+            expectedBillId: row.onchain_bill_id,
+            expectedPayer: body.paidBy,
+          })
+          if (!verified.ok) {
+            return json({ error: verified.reason || 'On-chain payment event not verified' }, 409)
+          }
+          if (!verified.logIndex || !/^0x[0-9a-f]+$/i.test(verified.logIndex)) {
+            return json({ error: 'Payment receipt has no valid log index' }, 409)
+          }
+          logIndexStr = verified.logIndex
+          verifiedIsFull = Boolean(verified.isFullPay)
+          verifiedFundedRaw = parseUnits(verified.fundedUsdc || '0', 6)
         }
 
-        if (!verified.logIndex || !/^0x[0-9a-f]+$/i.test(verified.logIndex)) {
-          return json({ error: 'Payment receipt has no valid log index' }, 409)
-        }
-        const logIndex = BigInt(verified.logIndex).toString()
+        const logIndex = BigInt(logIndexStr).toString()
         const findAppliedEvent = () => env.DB.prepare(
           'SELECT request_id FROM request_payment_events WHERE chain_id = ? AND tx_hash = ? AND log_index = ?',
         ).bind(row.chain_id, txHashNorm, logIndex).first<{ request_id: string }>()
@@ -718,9 +759,13 @@ export default {
         const now = Date.now()
         const total = parseUnits(row.amount_usdc || '0', 6)
         const prev = parseUnits(row.funded_usdc || '0', 6)
-        const chainFunded = verified.isFullPay
-          ? total
-          : parseUnits(verified.fundedUsdc || '0', 6)
+        let chainFunded: bigint
+        if (isDirectAssetTransfer) {
+          const delta = parseUnits(body.amountUsdc || '0', 6)
+          chainFunded = body.fullPay ? total : (prev + delta > total ? total : prev + delta)
+        } else {
+          chainFunded = verifiedIsFull ? total : (verifiedFundedRaw ?? 0n)
+        }
         if (total <= 0n || chainFunded <= prev || chainFunded > total) {
           return json({ error: 'Payment does not advance this bill on-chain' }, 409)
         }

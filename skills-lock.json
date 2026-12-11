@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "skills": {
+    "build-on-base": {
+      "source": "base/skills",
+      "sourceType": "github",
+      "skillPath": "skills/build-on-base/SKILL.md",
+      "computedHash": "af9e8b5d8fe8b93098dbfceb2321a108505a96d58c383089f969f7b0db6f039a"
+    },
+    "skill-creator": {
+      "source": "base/skills",
+      "sourceType": "github",
+      "skillPath": ".claude/skills/skill-creator/SKILL.md",
+      "computedHash": "fb809ebaed1af2f9cfa4ba19100e4ca9fe753c45ecb739a9dd91f12d12f9693a"
+    },
+    "vibenet": {
+      "source": "base/skills",
+      "sourceType": "github",
+      "skillPath": "skills/vibenet/SKILL.md",
+      "computedHash": "29e206874fbe704cfac917d574557fdd46101520a1d26f33a9ff754c888db51f"
+    }
+  }
+}

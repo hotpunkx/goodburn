@@ -8,27 +8,32 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { Play, Pause, Check, X, Sparkles, ShieldCheck, Vault, Zap, TrendingUp } from 'lucide-react'
-import { formatUnits } from 'viem'
+import { formatUnits, parseUnits } from 'viem'
+import { useAccount, usePublicClient, useSendTransaction, useWriteContract } from 'wagmi'
 import type { Bill } from '../types'
 import { CATEGORIES } from '../types'
-import { USDC_DECIMALS } from '../contract'
+import { BASE_MAINNET_ID, USDC_DECIMALS } from '../contract'
 import { useDonorVault, usePayBill } from '../hooks/useBillActions'
 import { isDonorEligible } from '../donorEligibility'
 import {
   fetchTokenizedStocks,
   fetchCorporateActions,
+  executeZeroExSwapToUsdc,
   isNavFresh,
   isTransferPaused,
   type TokenizedStock,
   type CorporateAction,
 } from '../services/tokenizedStocks'
 import { evaluateBillWithWorkerAI } from '../services/billAgent'
+import { StockLogo } from './StockLogo'
 
 export interface AgentRules {
   enabled: boolean
   maxPerBill: number
   dailyBudget: number
+  reserveFloor: number
   categories: string[]
+  excludedCategory: string
   minScore: number
 }
 
@@ -37,21 +42,30 @@ interface AgentDecision {
   rawBillId: bigint
   remainingRaw: bigint
   title: string
+  category?: string
   score: number
   reason: string
   aiVerdict?: string
   verifyProvider?: string | null
+  guardrailNote?: string
   action: 'pay' | 'skip'
   amount: number
   ts: number
 }
 
 export function AgentTab({ bills }: { bills: Bill[] }) {
+  const { address, chainId } = useAccount()
+  const publicClient = usePublicClient({ chainId: BASE_MAINNET_ID })
+  const { writeContractAsync } = useWriteContract()
+  const { sendTransactionAsync } = useSendTransaction()
+
   const [rules, setRules] = useState<AgentRules>({
     enabled: false,
     maxPerBill: 50,
     dailyBudget: 250,
+    reserveFloor: 10,
     categories: [],
+    excludedCategory: '',
     minScore: 6,
   })
   const [decisions, setDecisions] = useState<AgentDecision[]>([])
@@ -62,8 +76,10 @@ export function AgentTab({ bills }: { bills: Bill[] }) {
   const [selectedStockAddr, setSelectedStockAddr] = useState<string>('')
   const [vaultAmt, setVaultAmt] = useState('25')
   const [vaultMsg, setVaultMsg] = useState<string | null>(null)
+  const [stockFundBusy, setStockFundBusy] = useState(false)
   const [batchBusy, setBatchBusy] = useState(false)
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const evaluatedIdsRef = useRef<Set<string>>(new Set())
 
   const vault = useDonorVault()
   const { payBatchFromVault, isPending: payPending, isConfirming: payConfirming } = usePayBill()
@@ -83,25 +99,53 @@ export function AgentTab({ bills }: { bills: Bill[] }) {
   ) ?? stocks[0]
 
   async function runOneCycle() {
-    const eligible = bills.filter(b => {
-      if (b.status !== 'Open') return false
+    const openBills = bills.filter(b => b.status === 'Open' && b.amount > b.funded)
+    if (!openBills.length) return
+
+    const eligible = openBills.filter(b => {
       if (!isDonorEligible(b) && b.verificationStatus !== 'verified') return false
-      const amt = parseFloat(formatUnits(b.amount - b.funded, USDC_DECIMALS))
-      if (amt <= 0 || amt > rules.maxPerBill) return false
       if (rules.categories.length > 0 && !rules.categories.includes(b.category ?? '')) return false
       return true
     })
-    const pool = eligible.length > 0 ? eligible : bills.filter(b => b.status === 'Open')
-    if (!pool.length) return
+    const pool = eligible.length > 0 ? eligible : openBills
+    let unseen = pool.filter(b => !evaluatedIdsRef.current.has(b.id.toString()))
+    if (unseen.length === 0) {
+      evaluatedIdsRef.current.clear()
+      unseen = pool
+    }
+    // Deterministic priority: verified bills first, then smallest remaining amount
+    const sortedPool = [...unseen].sort((a, b) => {
+      const av = a.verificationStatus === 'verified' ? 0 : 1
+      const bv = b.verificationStatus === 'verified' ? 0 : 1
+      if (av !== bv) return av - bv
+      return Number(a.amount - a.funded - (b.amount - b.funded))
+    })
+    const bill = sortedPool[0]
+    evaluatedIdsRef.current.add(bill.id.toString())
 
-    const bill = pool[Math.floor(Math.random() * pool.length)]
     const evalResult = await evaluateBillWithWorkerAI(bill, selectedStock, rules.maxPerBill)
     const remainingRaw = bill.amount - bill.funded
     const amount = parseFloat(formatUnits(remainingRaw, USDC_DECIMALS))
     const score10 = Math.max(1, Math.min(10, Math.round(evalResult.confidence / 10)))
-    const wouldExceedBudget = spentToday + amount > rules.dailyBudget
+
+    const vaultUsd = parseFloat(formatUnits(vault.vaultRaw, USDC_DECIMALS))
+    const spendableSurplus = Math.max(0, vaultUsd - rules.reserveFloor)
+
+    let guardrailNote: string | undefined
+    if (rules.excludedCategory && bill.category === rules.excludedCategory) {
+      guardrailNote = `Blocked: excluded category (${bill.category})`
+    } else if (amount > rules.maxPerBill) {
+      guardrailNote = `Blocked: exceeds $${rules.maxPerBill} per-bill cap`
+    } else if (spentToday + amount > rules.dailyBudget) {
+      guardrailNote = `Blocked: exceeds $${rules.dailyBudget} daily limit`
+    } else if (selectedStock && isTransferPaused(selectedStock)) {
+      guardrailNote = `Blocked: ${selectedStock.symbol} B20 TRANSFER paused`
+    } else if (vaultUsd > 0 && amount > spendableSurplus) {
+      guardrailNote = `Blocked: protects $${rules.reserveFloor} vault reserve floor`
+    }
+
     const action: 'pay' | 'skip' =
-      (score10 >= rules.minScore || evalResult.recommendation === 'SWIPE_RIGHT') && !wouldExceedBudget
+      !guardrailNote && (score10 >= rules.minScore || evalResult.recommendation === 'SWIPE_RIGHT')
         ? 'pay'
         : 'skip'
 
@@ -110,10 +154,12 @@ export function AgentTab({ bills }: { bills: Bill[] }) {
       rawBillId: bill.id,
       remainingRaw,
       title: bill.title ?? `Bill #${bill.id.toString()}`,
+      category: bill.category,
       score: score10,
       reason: `${evalResult.reasons.slice(0, 2).join(' · ')} · ${evalResult.suggestedFunding}`,
       aiVerdict: evalResult.aiVerdict,
       verifyProvider: bill.verifyProvider,
+      guardrailNote,
       action,
       amount,
       ts: Date.now(),
@@ -121,7 +167,9 @@ export function AgentTab({ bills }: { bills: Bill[] }) {
 
     setDecisions(prev => {
       const deduped = prev.filter(d => d.billId !== decision.billId)
-      return [decision, ...deduped].slice(0, 20)
+      return [decision, ...deduped]
+        .sort((a, b) => (a.action === b.action ? b.score - a.score : a.action === 'pay' ? -1 : 1))
+        .slice(0, 20)
     })
     if (action === 'pay') setSpentToday(s => s + amount)
   }
@@ -161,12 +209,63 @@ export function AgentTab({ bills }: { bills: Bill[] }) {
     }
   }
 
+  async function handleVaultDepositFromStock() {
+    if (!address || !selectedStock) return
+    setVaultMsg(null)
+    if (isTransferPaused(selectedStock)) {
+      setVaultMsg(`${selectedStock.symbol} transfers are paused (B20 TRANSFER pause).`)
+      return
+    }
+    if (chainId !== BASE_MAINNET_ID) {
+      setVaultMsg('Switch to Base Mainnet (8453) to swap tokenized stocks into the Vault via 0x.')
+      return
+    }
+    const targetUsd = parseFloat(vaultAmt)
+    if (!Number.isFinite(targetUsd) || targetUsd <= 0) return
+    const nav = selectedStock.nav_price || 100
+    const estUnits = ((targetUsd * 1.02) / nav).toFixed(6)
+    const sellAmount = parseUnits(estUnits, selectedStock.decimals || 18).toString()
+
+    setStockFundBusy(true)
+    try {
+      const { buyAmount } = await executeZeroExSwapToUsdc({
+        sellToken: selectedStock.contract_address as `0x${string}`,
+        sellSymbol: selectedStock.symbol,
+        sellAmount,
+        taker: address,
+        slippageBps: 100,
+        publicClient,
+        writeContractAsync,
+        sendTransactionAsync,
+        onStatus: setVaultMsg,
+      })
+      const usdcStr = parseFloat(formatUnits(BigInt(buyAmount), USDC_DECIMALS)).toFixed(2)
+      setVaultMsg(`Swapped ${selectedStock.symbol} → $${usdcStr} USDC. Depositing into Vault…`)
+      await vault.deposit(usdcStr)
+      setVaultMsg(`Funded Vault with $${usdcStr} USDC from ${selectedStock.symbol} surplus!`)
+    } catch (e) {
+      setVaultMsg(e instanceof Error ? e.message : 'Stock-to-Vault funding failed')
+    } finally {
+      setStockFundBusy(false)
+    }
+  }
+
   async function handleExecuteApprovedBatch() {
-    const approvedItems = decisions
-      .filter(d => d.action === 'pay' && d.remainingRaw > 0n)
-      .slice(0, 10)
-      .map(d => ({ billId: d.rawBillId, remainingRaw: d.remainingRaw }))
-    if (approvedItems.length === 0) return
+    const vaultUsd = parseFloat(formatUnits(vault.vaultRaw, USDC_DECIMALS))
+    const spendable = Math.max(0, vaultUsd - rules.reserveFloor)
+    const candidates = decisions.filter(d => d.action === 'pay' && d.remainingRaw > 0n)
+    const approvedItems: { billId: bigint; remainingRaw: bigint }[] = []
+    let runningTotal = 0
+    for (const d of candidates) {
+      if (approvedItems.length >= 10) break
+      if (runningTotal + d.amount > spendable) continue
+      approvedItems.push({ billId: d.rawBillId, remainingRaw: d.remainingRaw })
+      runningTotal += d.amount
+    }
+    if (approvedItems.length === 0) {
+      setVaultMsg(`Batch blocked: Vault balance ($${vaultUsd.toFixed(2)}) must stay above $${rules.reserveFloor} reserve floor.`)
+      return
+    }
     setBatchBusy(true)
     setVaultMsg(null)
     try {
@@ -174,7 +273,7 @@ export function AgentTab({ bills }: { bills: Bill[] }) {
         approvedItems,
         `Agentic Stock Finance · Funded via ${selectedStock?.symbol ?? 'USDC'} signal`,
       )
-      setVaultMsg(`Executed batch settlement for ${approvedItems.length} bill(s) from Vault!`)
+      setVaultMsg(`Executed batch settlement for ${approvedItems.length} bill(s) ($${runningTotal.toFixed(2)} USDC) from Vault!`)
     } catch (e) {
       setVaultMsg(e instanceof Error ? e.message : 'Batch settlement failed (check Vault balance)')
     } finally {
@@ -183,6 +282,7 @@ export function AgentTab({ bills }: { bills: Bill[] }) {
   }
 
   const vaultBalanceUsd = parseFloat(formatUnits(vault.vaultRaw, USDC_DECIMALS))
+  const spendableSurplusUsd = Math.max(0, vaultBalanceUsd - rules.reserveFloor)
   const budgetPct = Math.min(100, (spentToday / Math.max(1, rules.dailyBudget)) * 100)
   const selectedCategory = rules.categories[0] ?? ''
   const payCandidates = decisions.filter(d => d.action === 'pay')
@@ -258,9 +358,9 @@ export function AgentTab({ bills }: { bills: Bill[] }) {
                   style={{
                     padding: '10px 12px',
                     borderRadius: 14,
-                    border: active ? '1.5px solid var(--ink)' : '1px solid var(--line)',
-                    background: active ? 'var(--ink)' : 'var(--s2)',
-                    color: active ? 'var(--s1)' : 'var(--ink)',
+                    border: active ? '1.5px solid var(--primary)' : '1px solid var(--line)',
+                    background: active ? 'var(--primary)' : 'var(--s2)',
+                    color: active ? 'var(--on-primary)' : 'var(--ink)',
                     textAlign: 'left',
                     cursor: paused ? 'not-allowed' : 'pointer',
                     opacity: paused ? 0.5 : 1,
@@ -269,8 +369,11 @@ export function AgentTab({ bills }: { bills: Bill[] }) {
                     gap: 4,
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: 13, fontWeight: 700 }}>{stock.symbol}</span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                      <StockLogo stock={stock} size={20} />
+                      <span style={{ fontSize: 13, fontWeight: 700 }}>{stock.symbol}</span>
+                    </span>
                     <span style={{ fontSize: 10, opacity: 0.75 }}>
                       {paused ? 'Paused' : fresh ? 'NAV Live' : 'NAV Ref'}
                     </span>
@@ -365,10 +468,9 @@ export function AgentTab({ bills }: { bills: Bill[] }) {
               borderRadius: 16,
               padding: 12,
               display: 'grid',
-              gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
               gap: 10,
             }}
-            className="grid-cols-2 sm:grid-cols-4"
+            className="grid-cols-2 sm:grid-cols-3"
           >
             <div style={fieldBox}>
               <label htmlFor="agent-max-bill" style={fieldLabel}>MAX / BILL</label>
@@ -403,7 +505,23 @@ export function AgentTab({ bills }: { bills: Bill[] }) {
             </div>
 
             <div style={fieldBox}>
-              <label htmlFor="agent-category" style={fieldLabel}>CATEGORY</label>
+              <label htmlFor="agent-reserve-floor" style={fieldLabel}>RESERVE FLOOR</label>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 4 }}>
+                <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--mute)' }}>$</span>
+                <input
+                  id="agent-reserve-floor"
+                  type="number"
+                  min={0}
+                  max={10000}
+                  value={rules.reserveFloor}
+                  onChange={e => setRules(r => ({ ...r, reserveFloor: Math.max(0, parseFloat(e.target.value) || 0) }))}
+                  style={{ width: '100%', background: 'transparent', border: 0, fontSize: 14, fontWeight: 700, color: 'var(--ink)', outline: 'none' }}
+                />
+              </div>
+            </div>
+
+            <div style={fieldBox}>
+              <label htmlFor="agent-category" style={fieldLabel}>INCLUDE</label>
               <select
                 id="agent-category"
                 value={selectedCategory}
@@ -411,6 +529,19 @@ export function AgentTab({ bills }: { bills: Bill[] }) {
                 style={selectStyle}
               >
                 <option value="">All Categories</option>
+                {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </div>
+
+            <div style={fieldBox}>
+              <label htmlFor="agent-exclude" style={fieldLabel}>EXCLUDE</label>
+              <select
+                id="agent-exclude"
+                value={rules.excludedCategory}
+                onChange={e => setRules(r => ({ ...r, excludedCategory: e.target.value }))}
+                style={selectStyle}
+              >
+                <option value="">No Exclusion</option>
                 {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
               </select>
             </div>
@@ -438,6 +569,10 @@ export function AgentTab({ bills }: { bills: Bill[] }) {
                 ${vaultBalanceUsd.toFixed(2)} USDC
               </span>
             </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: 'var(--mute)' }}>
+              <span>Protected Reserve: <strong style={{ color: 'var(--ink)' }}>${rules.reserveFloor.toFixed(2)}</strong></span>
+              <span>Spendable Surplus: <strong style={{ color: spendableSurplusUsd > 0 ? 'var(--ok)' : 'var(--mute)' }}>${spendableSurplusUsd.toFixed(2)}</strong></span>
+            </div>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
               <input
                 type="number"
@@ -446,21 +581,32 @@ export function AgentTab({ bills }: { bills: Bill[] }) {
                 value={vaultAmt}
                 onChange={e => setVaultAmt(e.target.value)}
                 aria-label="Vault USDC amount"
-                style={{ width: 96, padding: '7px 10px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--s1)', fontSize: 13, fontWeight: 700 }}
+                style={{ width: 88, padding: '7px 10px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--s1)', fontSize: 13, fontWeight: 700 }}
               />
               <button
                 type="button"
-                disabled={vault.isPending}
+                disabled={vault.isPending || stockFundBusy}
                 onClick={() => { void handleVaultDeposit() }}
-                style={{ padding: '7px 14px', borderRadius: 10, border: 0, background: 'var(--ink)', color: 'var(--s1)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer' }}
+                style={{ padding: '7px 12px', borderRadius: 10, border: 0, background: 'var(--primary)', color: 'var(--on-primary)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer' }}
               >
                 Deposit USDC
               </button>
+              {selectedStock && (
+                <button
+                  type="button"
+                  disabled={vault.isPending || stockFundBusy || isTransferPaused(selectedStock)}
+                  onClick={() => { void handleVaultDepositFromStock() }}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '7px 12px', borderRadius: 10, border: 0, background: 'var(--primary)', color: 'var(--on-primary)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer' }}
+                >
+                  <StockLogo stock={selectedStock} size={15} />
+                  {stockFundBusy ? 'Swapping…' : `Fund via ${selectedStock.symbol} (0x)`}
+                </button>
+              )}
               <button
                 type="button"
-                disabled={vault.isPending || vault.vaultRaw === 0n}
+                disabled={vault.isPending || stockFundBusy || vault.vaultRaw === 0n}
                 onClick={() => { void handleVaultWithdraw() }}
-                style={{ padding: '7px 14px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--s1)', color: 'var(--ink)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer' }}
+                style={{ padding: '7px 12px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--s1)', color: 'var(--ink)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer' }}
               >
                 Withdraw
               </button>
@@ -592,6 +738,11 @@ export function AgentTab({ bills }: { bills: Bill[] }) {
                   <div style={{ fontSize: 11.5, color: 'var(--mute)', marginTop: 2 }}>
                     {d.score}/10 · {d.reason}
                   </div>
+                  {d.guardrailNote && (
+                    <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--danger)', marginTop: 3 }}>
+                      {d.guardrailNote}
+                    </div>
+                  )}
                   {d.aiVerdict && (
                     <div style={{ fontSize: 11.5, color: 'var(--ink)', marginTop: 4, fontStyle: 'italic' }}>
                       “{d.aiVerdict}”

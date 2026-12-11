@@ -1,9 +1,8 @@
 /**
- * GoodBurn contract config — Base Sepolia + Arc Mainnet
- * Built with Arc Studio
+ * GoodBurn contract config — Base Sepolia + Base Mainnet
  *
  * Mainnet deploy: set VITE_GOODBURN_MAINNET_ADDRESS in .env, then deploy
- * GoodBurn.sol to Arc Mainnet (chain ID 5042) from your own wallet.
+ * GoodBurn.sol to Base Mainnet (chain ID 8453) from your own wallet.
  */
 import artifact from '../contracts/out/GoodBurn.sol/GoodBurn.json'
 import { requireChain, buildTxExplorerUrl, buildAddressExplorerUrl } from './onchain-facts'
@@ -36,7 +35,7 @@ export const USDC_ADDRESS = USDC_ADDRESS_BY_CHAIN[BASE_SEPOLIA_ID]
 // ── Contract addresses per chain ───────────────────────────────────────────
 // Set VITE_GOODBURN_SEPOLIA_ADDRESS and VITE_GOODBURN_MAINNET_ADDRESS in .env
 const TESTNET_CONTRACT = (import.meta.env.VITE_GOODBURN_SEPOLIA_ADDRESS || '0x27ef62de23e9Be6548b9F928E519646DD6ebF608') as `0x${string}`
-const MAINNET_CONTRACT = (import.meta.env.VITE_GOODBURN_MAINNET_ADDRESS ?? '') as `0x${string}`
+const MAINNET_CONTRACT = (import.meta.env.VITE_GOODBURN_MAINNET_ADDRESS || '0x27ef62de23e9Be6548b9F928E519646DD6ebF608') as `0x${string}`
 
 export const GOODBURN_ADDRESS_BY_CHAIN: Record<ArcChainId, `0x${string}`> = {
   [ARC_TESTNET_ID]: TESTNET_CONTRACT,

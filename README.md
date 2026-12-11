@@ -1,16 +1,29 @@
-# GoodBurn
+# GoodBurn — Agentic Stock Finance on Base
 
-Upload your bills. Bored billionaires swipe right to pay them — in real USDC on Arc Testnet.
+**Upload real-world bills. Settle them with USDC or Coinbase B20 Tokenized Stocks — autonomously via Workers AI & onchain Donor Vaults on Base.**
 
-Built with [Arc Studio](https://studio.arc.io)
+- **Live App:** https://goodburn.hotpunkx.workers.dev
+- **Base Mainnet (`8453`) Contract:** `0x27ef62de23e9Be6548b9F928E519646DD6ebF608` ([Verified on BaseScan](https://basescan.org/address/0x27ef62de23e9Be6548b9F928E519646DD6ebF608))
+- **Base Sepolia (`84532`) Contract:** `0x27ef62de23e9Be6548b9F928E519646DD6ebF608` ([BaseScan Sepolia](https://sepolia.basescan.org/address/0x27ef62de23e9Be6548b9F928E519646DD6ebF608))
+- **ERC-8021 Builder Code:** `bc_atnafy3`
 
 ---
 
-## What It Does
+## Agentic Stock Finance Capabilities
 
-GoodBurn has two roles. **Requesters** upload a bill (rent, medical, groceries, etc.) with a 280-character pitch, an amount, a deadline, and an optional photo. **Payers** browse a swipe deck: drag right (or press →) to pay, drag left (or press ←) to pass. Payments go directly from payer to requester — the contract never holds funds. Split/partial funding via contributions is also supported.
+1. **Tokenized Stock-to-USDC Settlement (`PaySheet.tsx` + 0x AllowanceHolder v2)**
+   - Donors can pay or contribute to any verified bill using **Coinbase B20 Tokenized Stocks** (`AAPLc`, `AMZNc`, `CRCLc`, `GOOGLc`, `METAc`, `MSFTc`, `NVDAc`, `TSLAc`, `ANTc`) on Base Mainnet (`8453`).
+   - Checks `paused_features` (`TRANSFER = 0`) and Chainlink NAV staleness before quoting via `0x` AllowanceHolder v2 (`/api/stocks/quote`), swaps to Base USDC (`0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`), and settles directly onchain.
 
-Gamification includes a live leaderboard of top payers, a live activity feed of payments, and badges like "Serial Savior" and "Midnight Benefactor" earned from on-chain payment history.
+2. **Autonomous Stock-Yield Agent & Onchain Donor Vault (`AgentTab.tsx`)**
+   - **Stock-to-Vault Funding:** 1-click swap of B20 tokenized stock surplus into Base USDC and deposit into `GoodBurn.sol`'s onchain Donor Vault (`deposit()`).
+   - **Mandate & Reserve Floor Guardrails:** Enforces a strict **Vault Reserve Floor** (minimum protected USDC balance), per-bill cap, daily spending cap, category inclusion/exclusion, and B20 `TRANSFER` pause safety checks. The agent refuses to queue or settle any batch that breaches the reserve floor.
+   - **Workers AI Underwriting (`env.AI`):** Evaluates verified open bills deterministically (sorted by verification status and AI score) and settles approved batches in one transaction (`payBatchFromVault()`).
+
+3. **Full-Stack Cloudflare Workers + D1 + R2 Backend**
+   - **Cloudflare D1 (`goodburn-db`):** Stores bill requests, verification states, and onchain indexer state synced every 2 minutes via Cron (`*/2 * * * *`) for both Base Mainnet (`8453`) and Base Sepolia (`84532`).
+   - **Cloudflare R2 (`goodburn-media`):** Stores uploaded bill receipts and proof images.
+   - **Admin Review & Sync (`AdminTab.tsx`):** Wallet-authenticated admin approval flow before bills appear in the donor swipe deck.
 
 ---
 
@@ -18,120 +31,31 @@ Gamification includes a live leaderboard of top payers, a live activity feed of 
 
 | Layer | Technology |
 |---|---|
-| Chain | Arc Testnet + Mainnet (chain IDs 5042002 / 5042) — USDC is the native gas token |
-| USDC | `0x3600000000000000000000000000000000000000` (6 decimals) |
-| Contract | Solidity 0.8.28, OpenZeppelin 5.6.1, Foundry, Cancun EVM |
-| Frontend | React 18, Vite, TypeScript, Tailwind CSS, framer-motion |
-| Wallet | wagmi v2, viem v2, ConnectKit + Circle Modular Wallets (passkey / ERC-4337) |
-| Metadata | IPFS (via nft.storage, with data URI fallback) |
-| Circle Kits | App Kit (Unified Balance, Onramp, Swap), Bridge Kit (CCTP forwarding) |
-| Backend | Bun + Express: chain indexer, x402 Pitch Review, SCP webhooks, Onramp sessions |
+| Chains | Base Mainnet (`8453`) & Base Sepolia (`84532`) |
+| Token | Base USDC (`0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913` / Sepolia `0x036CbD53842c5426634e7929541eC2318f3dCF7e`) |
+| Smart Contract | Solidity 0.8.28, OpenZeppelin 5.6.1, Foundry (`GoodBurn.sol` — direct pay, contribute, Donor Vault, `trustedAgents`) |
+| Tokenized Stocks | Coinbase B20 API (`/v1/tokenized-stocks` + `/corporate-actions`) + `0x` AllowanceHolder v2 |
+| Attribution | ERC-8021 Base Builder Code (`bc_atnafy3`) wired globally via wagmi `dataSuffix` |
+| Frontend | React 18, Vite, TypeScript, Tailwind CSS, wagmi v2, viem v2, ConnectKit |
+| Backend | Cloudflare Workers, D1, R2, Workers AI, Rate Limiting, Cron Triggers |
 
 ---
 
-## Deployed Contract
-
-| Contract | Network | Address |
-|---|---|---|
-| GoodBurn | Arc Testnet | `0x73e9de0f1afe843d68b5ce8921d2fdf0294d4b69` |
-
-Explorer: https://explorer.testnet.arc.io/address/0x73e9de0f1afe843d68b5ce8921d2fdf0294d4b69
-
----
-
-## Prerequisites
-
-- [Bun](https://bun.sh) 1.x
-- [Foundry](https://book.getfoundry.sh) (`forge`)
-- A browser wallet (MetaMask) with Arc Testnet added
-
----
-
-## Getting Started
+## Build, Test & Deploy
 
 ```bash
-# Install dependencies
-bun install
+# Typecheck & production build
+npx tsc --noEmit && npm run build
 
-# Run the dev server
-bun run dev
+# Foundry contract tests
+forge test
+
+# Deploy to Cloudflare Workers
+npx wrangler deploy
 ```
 
-Visit http://localhost:5173 in your browser.
-
-To get testnet USDC, use the **Get test USDC** button in the Arc Studio sidebar, or connect your wallet and request from the Arc testnet faucet.
-
----
-
-## Running the Backend
-
-The backend indexer and API server must run alongside the frontend dev server:
-
-```bash
-bun run server
-```
-
-It starts on port 3001 and is proxied by Vite at `/api`. Keep both running during development.
-
----
-
-## Environment Variables
-
-| Variable | Purpose | Required |
-|---|---|---|
-| `VITE_GOODBURN_ADDRESS` | GoodBurn contract address (Arc Testnet) | Yes |
-| `VITE_GOODBURN_MAINNET_ADDRESS` | GoodBurn contract address (Arc Mainnet) | Mainnet only |
-| `VITE_NFT_STORAGE_KEY` | nft.storage API key for IPFS metadata upload | No — falls back to a data URI |
-| `VITE_CLIENT_KEY` | Circle Modular Wallets client key (passkey login) | Wallets tab |
-| `VITE_CLIENT_URL` | Circle Modular Wallets client URL (pre-filled) | Wallets tab |
-| `VITE_ONRAMP_WIDGET_BASE_URL` | Circle Onramp widget base URL (sandbox pre-filled) | Onramp feature |
-| `VITE_CIRCLE_APP_ID` | Circle User-Controlled Wallets App ID | UCW feature |
-| `CIRCLE_API_KEY` | Circle Standard Developer API Key (backend only) | Onramp + Webhooks |
-| `RESEND_API_KEY` | Resend email API key (optional webhook notifications) | No |
-| `VITE_DEFAULT_FORWARD_CHAIN` | Default destination chain for CCTP forwarding | No |
-| `RPC_PROXY_BASE_URL` | Arc Studio RPC proxy base URL | Optional outside Arc Studio |
-| `RPC_PROXY_TOKEN` | Arc Studio RPC proxy token | Optional outside Arc Studio |
-
----
-
-## Build & Test
-
-```bash
-# Production build
-bunx vite build
-
-# Compile contracts
-bun run contracts:build
-
-# Run Foundry tests (92 unit + fuzz + invariant tests)
-bun run contracts:test
-
-# Lint + typecheck
-bun run check
-```
-
----
-
-## Architecture
-
-- **On-chain:** Bill state (amount, funded, status, payer, deadline) lives entirely on the `GoodBurn` contract. Metadata (title, pitch, category, image) is stored on IPFS; only the URI is on-chain.
-- **Indexing:** The frontend scans the last 100,000 blocks of `BillCreated` and `BillPaid` events directly in the browser — no backend indexer required.
-- **Payments:** `payBill` pays the full remaining amount; `contribute` pays a partial amount. Both require a prior USDC `approve` call. Funds go directly to the requester.
-- **No custody:** The contract never holds USDC. No oracle. No off-chain signer.
-
----
-
-## Demo Flow (60–90 seconds)
-
-1. Connect MetaMask to Arc Testnet and get test USDC from the sidebar.
-2. **Upload** tab: set a title ("November Rent"), category (Rent), amount ($50), pitch ("Landlord won't budge. Please help."), and submit.
-3. **Swipe** tab: your bill appears in the deck. Swipe right (or press →) to open the pay sheet.
-4. Confirm the USDC approval + payment in your wallet.
-5. Confetti fires. Check **My Bills** for the receipt, or **Leaderboard** to see your name.
-
----
-
-## Testnet Only
-
-This app is deployed on Arc Testnet. No real money is involved.
-Footer on the app: "Testnet only. No real money."
+### Required Cloudflare Worker Secrets
+- `ADMIN_JWT_SECRET` — Admin session signing
+- `ADMIN_SECRET` — Admin API secret
+- `ADMIN_WALLETS` — Comma-separated admin wallet addresses
+- `ZERO_EX_API_KEY` — 0x AllowanceHolder v2 API key for Base Mainnet (`8453`) swaps

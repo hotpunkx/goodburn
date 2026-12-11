@@ -23,7 +23,7 @@ const API_BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? ''
 
 function useArcChainId(): typeof ARC_TESTNET_ID | typeof ARC_MAINNET_ID {
   const { chainId } = useAccount()
-  return isArcChain(chainId) ? chainId : ARC_TESTNET_ID
+  return isArcChain(chainId) ? chainId : ARC_MAINNET_ID
 }
 
 // ── Direct contract reads (kept for post-tx verification) ─────────────────────
@@ -194,6 +194,9 @@ function fromDbRequest(r: StoredRequest, idx: number): Bill {
     fulfillmentProof:   r.fulfillmentProof ?? undefined,
     verifyProvider:     (r as StoredRequest & { verifyProvider?: string | null }).verifyProvider ?? null,
     verifyTraits:       (r as StoredRequest & { verifyTraits?: string | null }).verifyTraits ?? null,
+    payoutPreference:   r.payoutPreference ?? 'any',
+    preferredPayoutToken: r.preferredPayoutToken ?? null,
+    preferredPayoutSymbol: r.preferredPayoutSymbol ?? null,
     isOffchain:         !r.onchainBillId,
     txHash:             r.donorTxHash ?? r.txHash ?? undefined,
   }
@@ -237,6 +240,9 @@ function mergeChainAndDbBills(chainBills: Bill[], dbRequests: StoredRequest[]): 
         fulfillmentProof:   match.fulfillmentProof ?? undefined,
         verifyProvider:     (match as StoredRequest & { verifyProvider?: string | null }).verifyProvider ?? null,
         verifyTraits:       (match as StoredRequest & { verifyTraits?: string | null }).verifyTraits ?? null,
+        payoutPreference:   match.payoutPreference ?? 'any',
+        preferredPayoutToken: match.preferredPayoutToken ?? null,
+        preferredPayoutSymbol: match.preferredPayoutSymbol ?? null,
         status:             match.fulfillmentStatus === 'verified' && match.status === 'Paid' ? ('Paid' as BillStatus) : b.status,
       }
     })

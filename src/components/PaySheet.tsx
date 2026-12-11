@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { ArrowLeftRight, Check, Link2, Loader2, Zap } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { formatUnits, parseAbi, parseUnits } from 'viem'
+import { erc20Abi, formatUnits, parseUnits } from 'viem'
 import type { Bill } from '../types'
 import { USDC_DECIMALS, USDC_ADDRESS_BY_CHAIN, BASE_MAINNET_ID, txUrl, formatAddress } from '../contract'
 import { usePayBill } from '../hooks/useBillActions'
@@ -12,11 +12,12 @@ import { recordPaidRequest } from '../request-link'
 import { AmountReadout, AmountSlider } from './ui/amount-slider'
 import {
   fetchTokenizedStocks,
-  fetchStockSwapQuote,
+  executeZeroExSwap,
   isTransferPaused,
   isNavFresh,
   type TokenizedStock,
 } from '../services/tokenizedStocks'
+import { StockLogo } from './StockLogo'
 
 const spring  = { type: 'spring' as const, stiffness: 380, damping: 38 }
 const ACCENT  = 'var(--primary)'
@@ -132,6 +133,43 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
   }
 
   const selectedStock = stocks.find(s => s.contract_address.toLowerCase() === selectedStockAddr.toLowerCase())
+  const usdcMainnetAddr = USDC_ADDRESS_BY_CHAIN[BASE_MAINNET_ID].toLowerCase()
+  const prefMode = bill?.payoutPreference === 'chosen' ? 'chosen' : 'any'
+  const chosenTokenAddr = bill?.preferredPayoutToken?.toLowerCase()
+  const chosenSymbol = bill?.preferredPayoutSymbol || 'USDC'
+  const requesterWantsStock = Boolean(prefMode === 'chosen' && chosenTokenAddr && chosenTokenAddr !== usdcMainnetAddr)
+
+  async function sendDirectStockToRequester(
+    tokenAddr: `0x${string}`,
+    tokenSymbol: string,
+    rawAmount: bigint,
+    paidUsdStr: string,
+  ) {
+    if (!bill || !address) return
+    const recipient = (bill.payoutAddress || bill.requester) as `0x${string}`
+    setStockStatus(`Sending ${tokenSymbol} directly to requester…`)
+    const txHash = await writeContractAsync({
+      address: tokenAddr,
+      abi: erc20Abi,
+      functionName: 'transfer',
+      args: [recipient, rawAmount],
+    })
+    if (publicClient) await publicClient.waitForTransactionReceipt({ hash: txHash })
+    const targetId = bill.requestId ?? bill.id.toString()
+    setStockStatus('Recording on-chain payment…')
+    await recordPaidRequest({
+      requestId: targetId,
+      paidBy: address,
+      amountUsdc: paidUsdStr,
+      txHash,
+      fullPay: mode === 'full',
+      assetAddress: tokenAddr,
+      assetSymbol: tokenSymbol,
+    })
+    setStockStatus(`Sent $${paidUsdStr} in ${tokenSymbol}!`)
+    onSuccess()
+    onClose()
+  }
 
   async function handleStockSwapAndPay() {
     if (!bill || !address || !selectedStock) return
@@ -140,63 +178,63 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
       setActionError(`${selectedStock.symbol} transfers are currently paused onchain (B20 TRANSFER pause).`)
       return
     }
-    if (chainId !== BASE_MAINNET_ID) {
-      setActionError('Live 0x Tokenized Stock swaps execute on Base Mainnet (8453). Switch to Base Mainnet or pay with USDC on Base Sepolia.')
-      return
-    }
     const targetUsd = mode === 'full' ? remFloat : parseFloat(partialAmt || '0')
     if (!Number.isFinite(targetUsd) || targetUsd <= 0) return
+    const paidUsdStr = mode === 'full' ? fullAmt : (partialAmt || fullAmt)
     const nav = selectedStock.nav_price || 100
-    const estStockUnits = ((targetUsd * 1.02) / nav).toFixed(6)
-    const sellAmount = parseUnits(estStockUnits, selectedStock.decimals || 18).toString()
+    const sameAsChosen = Boolean(requesterWantsStock && chosenTokenAddr === selectedStock.contract_address.toLowerCase())
 
     setStockBusy(true)
-    setStockStatus('Fetching 0x AllowanceHolder v2 quote…')
     try {
-      let q = await fetchStockSwapQuote({
-        sellToken: selectedStock.contract_address,
-        buyToken: USDC_ADDRESS_BY_CHAIN[BASE_MAINNET_ID],
-        sellAmount,
-        taker: address,
-        slippageBps: 100,
-      })
-      if (!q.ok) throw new Error(q.error)
-      if (!q.quote.liquidityAvailable) {
-        throw new Error(`No Base 0x route currently available for ${selectedStock.symbol} → USDC`)
+      // Path A: Requester accepts Any OR chose this exact stock -> Direct 1-click transfer (no swap needed!)
+      if (prefMode === 'any' || sameAsChosen) {
+        const directUnits = (targetUsd / nav).toFixed(6)
+        const rawDirect = parseUnits(directUnits, selectedStock.decimals || 18)
+        await sendDirectStockToRequester(
+          selectedStock.contract_address as `0x${string}`,
+          selectedStock.symbol,
+          rawDirect,
+          paidUsdStr,
+        )
+        return
       }
-      if (q.quote.issues.balance) {
-        throw new Error(`Insufficient ${selectedStock.symbol} balance in wallet`)
+
+      // Path B/C: Auto-trade via 0x on Base Mainnet (8453)
+      if (chainId !== BASE_MAINNET_ID) {
+        throw new Error('Live 0x Tokenized Stock auto-trades execute on Base Mainnet (8453). Switch to Base Mainnet to continue.')
       }
-      if (q.quote.issues.allowance && publicClient) {
-        setStockStatus(`Approving ${selectedStock.symbol} for 0x AllowanceHolder…`)
-        const approveTx = await writeContractAsync({
-          address: selectedStock.contract_address as `0x${string}`,
-          abi: parseAbi(['function approve(address spender, uint256 amount) returns (bool)']),
-          functionName: 'approve',
-          args: [q.quote.issues.allowance.spender, BigInt(sellAmount)],
-        })
-        await publicClient.waitForTransactionReceipt({ hash: approveTx })
-        setStockStatus('Refreshing 0x firm quote after approval…')
-        q = await fetchStockSwapQuote({
-          sellToken: selectedStock.contract_address,
-          buyToken: USDC_ADDRESS_BY_CHAIN[BASE_MAINNET_ID],
+      const estStockUnits = ((targetUsd * 1.02) / nav).toFixed(6)
+      const sellAmount = parseUnits(estStockUnits, selectedStock.decimals || 18).toString()
+
+      if (requesterWantsStock && chosenTokenAddr) {
+        const { buyAmount } = await executeZeroExSwap({
+          sellToken: selectedStock.contract_address as `0x${string}`,
+          sellSymbol: selectedStock.symbol,
+          buyToken: chosenTokenAddr as `0x${string}`,
+          buySymbol: chosenSymbol,
           sellAmount,
           taker: address,
           slippageBps: 100,
+          publicClient,
+          writeContractAsync,
+          sendTransactionAsync,
+          onStatus: setStockStatus,
         })
-        if (!q.ok) throw new Error(q.error)
+        await sendDirectStockToRequester(chosenTokenAddr as `0x${string}`, chosenSymbol, BigInt(buyAmount), paidUsdStr)
+        return
       }
-      if (q.quote.issues.allowance) throw new Error('Token allowance is still insufficient after approval')
-      if (q.quote.issues.simulationIncomplete) throw new Error('0x could not complete route simulation')
-      if (!q.quote.transaction) throw new Error('0x quote did not include executable transaction data')
 
-      setStockStatus(`Swapping ${estStockUnits} ${selectedStock.symbol} → USDC…`)
-      const swapTx = await sendTransactionAsync({
-        to: q.quote.transaction.to,
-        data: q.quote.transaction.data,
-        value: BigInt(q.quote.transaction.value ?? '0'),
+      await executeZeroExSwap({
+        sellToken: selectedStock.contract_address as `0x${string}`,
+        sellSymbol: selectedStock.symbol,
+        sellAmount,
+        taker: address,
+        slippageBps: 100,
+        publicClient,
+        writeContractAsync,
+        sendTransactionAsync,
+        onStatus: setStockStatus,
       })
-      if (publicClient) await publicClient.waitForTransactionReceipt({ hash: swapTx })
       setStockStatus('Settling bill in USDC…')
       const stockNote = `Funded via ${selectedStock.symbol} (${txNote.trim() || 'GoodBurn Stock Swap'})`
       if (mode === 'full') await payBill(bill.id, fullAmt, stockNote)
@@ -216,6 +254,38 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
       return
     }
     setActionError(null)
+    // If donor pays USDC but requester specifically chose a Tokenized Stock, auto-trade USDC -> Chosen Stock via 0x
+    if (requesterWantsStock && chosenTokenAddr && address) {
+      if (chainId !== BASE_MAINNET_ID) {
+        setActionError(`This requester chose ${chosenSymbol}. Switch to Base Mainnet (8453) to auto-trade USDC → ${chosenSymbol}.`)
+        return
+      }
+      const paidUsdStr = mode === 'full' ? fullAmt : (partialAmt || fullAmt)
+      const sellRaw = parseUnits(paidUsdStr, USDC_DECIMALS).toString()
+      setStockBusy(true)
+      try {
+        const { buyAmount } = await executeZeroExSwap({
+          sellToken: USDC_ADDRESS_BY_CHAIN[BASE_MAINNET_ID],
+          sellSymbol: 'USDC',
+          buyToken: chosenTokenAddr as `0x${string}`,
+          buySymbol: chosenSymbol,
+          sellAmount: sellRaw,
+          taker: address,
+          slippageBps: 100,
+          publicClient,
+          writeContractAsync,
+          sendTransactionAsync,
+          onStatus: setStockStatus,
+        })
+        await sendDirectStockToRequester(chosenTokenAddr as `0x${string}`, chosenSymbol, BigInt(buyAmount), paidUsdStr)
+      } catch (caught) {
+        setActionError(caught instanceof Error ? caught.message : `Auto-trade to ${chosenSymbol} failed`)
+      } finally {
+        setStockBusy(false)
+        setStockStatus(null)
+      }
+      return
+    }
     const finalNote = anonMode ? (txNote.trim() ? `[anon] ${txNote.trim()}` : '[anon]') : txNote
     try {
       if (mode === 'full') {
@@ -458,16 +528,31 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
                     <span>Hide my address on Leaderboard (UI-only; on-chain tx stays public)</span>
                   </label>
 
-                  {/* Asset Mode: USDC vs Tokenized Stock (B20 -> USDC via 0x) */}
+                  {/* Requester Payout Preference Badge */}
+                  <div style={{
+                    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                    background: 'var(--s2)', border: '1px solid var(--line)', borderRadius: 10,
+                    padding: '7px 11px', marginBottom: 10, fontSize: 11.5,
+                  }}>
+                    <span style={{ color: 'var(--mute)', fontWeight: 600 }}>Requester receives</span>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--ink)', fontWeight: 700 }}>
+                      {requesterWantsStock && <StockLogo symbol={chosenSymbol} size={16} />}
+                      {prefMode === 'any'
+                        ? 'Any (USDC or Stock direct)'
+                        : `Chosen: ${chosenSymbol} (Auto-trades via 0x)`}
+                    </span>
+                  </div>
+
+                  {/* Asset Mode: USDC vs Tokenized Stock (B20 -> USDC/Chosen via 0x) */}
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 10 }}>
                     <button
                       type="button"
                       onClick={() => setPayAsset('usdc')}
                       style={{
                         padding: '8px 10px', borderRadius: 12, fontSize: 12, fontWeight: 700, cursor: 'pointer',
-                        border: payAsset === 'usdc' ? '1px solid var(--ink)' : '1px solid var(--line)',
-                        background: payAsset === 'usdc' ? 'var(--ink)' : 'var(--s2)',
-                        color: payAsset === 'usdc' ? 'var(--s1)' : 'var(--ink)',
+                        border: payAsset === 'usdc' ? '1px solid var(--primary)' : '1px solid var(--line)',
+                        background: payAsset === 'usdc' ? 'var(--primary)' : 'var(--s2)',
+                        color: payAsset === 'usdc' ? 'var(--on-primary)' : 'var(--ink)',
                       }}
                     >
                       Base USDC
@@ -477,9 +562,9 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
                       onClick={() => setPayAsset('stock')}
                       style={{
                         padding: '8px 10px', borderRadius: 12, fontSize: 12, fontWeight: 700, cursor: 'pointer',
-                        border: payAsset === 'stock' ? '1px solid var(--ink)' : '1px solid var(--line)',
-                        background: payAsset === 'stock' ? 'var(--ink)' : 'var(--s2)',
-                        color: payAsset === 'stock' ? 'var(--s1)' : 'var(--ink)',
+                        border: payAsset === 'stock' ? '1px solid var(--primary)' : '1px solid var(--line)',
+                        background: payAsset === 'stock' ? 'var(--primary)' : 'var(--s2)',
+                        color: payAsset === 'stock' ? 'var(--on-primary)' : 'var(--ink)',
                       }}
                     >
                       Tokenized Stock (0x)
@@ -494,17 +579,20 @@ export function PaySheet({ bill, onClose, onSuccess, onSwapPay, onForwardPay }: 
                           NAV: ${selectedStock.nav_price?.toFixed(2) ?? '—'} {isNavFresh(selectedStock.nav_price_updated_at) ? '· Fresh' : '· Ref'}
                         </span>
                       </div>
-                      <select
-                        value={selectedStockAddr}
-                        onChange={e => setSelectedStockAddr(e.target.value)}
-                        style={{ width: '100%', padding: '7px 10px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--bg)', color: 'var(--ink)', fontSize: 12.5, fontWeight: 600 }}
-                      >
-                        {stocks.map(s => (
-                          <option key={s.contract_address} value={s.contract_address}>
-                            {s.symbol} — {s.name} ({isTransferPaused(s) ? 'Paused' : `~$${s.nav_price?.toFixed(2) ?? '?'}`})
-                          </option>
-                        ))}
-                      </select>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <StockLogo stock={selectedStock} size={24} />
+                        <select
+                          value={selectedStockAddr}
+                          onChange={e => setSelectedStockAddr(e.target.value)}
+                          style={{ flex: 1, padding: '7px 10px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--bg)', color: 'var(--ink)', fontSize: 12.5, fontWeight: 600 }}
+                        >
+                          {stocks.map(s => (
+                            <option key={s.contract_address} value={s.contract_address}>
+                              {s.symbol} — {s.name} ({isTransferPaused(s) ? 'Paused' : `~$${s.nav_price?.toFixed(2) ?? '?'}`})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
                       {stockStatus && (
                         <p style={{ fontSize: 11, color: 'var(--gold)', marginTop: 6, fontWeight: 600 }}>{stockStatus}</p>
                       )}

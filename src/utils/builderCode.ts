@@ -7,7 +7,7 @@
 import type { Hex } from 'viem'
 
 export const DEFAULT_BUILDER_CODE =
-  (import.meta.env.VITE_BASE_BUILDER_CODE as string | undefined) || 'goodburn'
+  (import.meta.env.VITE_BASE_BUILDER_CODE as string | undefined) || 'bc_atnafy3'
 
 const ERC8021_MARKER = '80218021802180218021802180218021'
 

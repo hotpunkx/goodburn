@@ -209,16 +209,17 @@ const CSS = `/* Hallmark v2.0.0 | requester | Warm Generosity / Billionaires Clu
 .rch h1 {
   margin: 14px auto 0;
   max-width: 860px;
+  text-align: center;
   font-family: var(--font-display);
   font-size: var(--text-display-xl);
-  line-height: 1.08;
+  line-height: 1.12;
   letter-spacing: -0.025em;
   font-weight: 700;
   color: var(--ink);
 }
-.rch h1 .w { display: inline-block; }
+.rch h1 .w { display: inline; }
 .rch h1 .headline-accent { font-style: normal; color: var(--route); }
-.rch .ph { position: relative; white-space: nowrap; }
+.rch .ph { position: relative; white-space: normal; }
 .rch .ph::after {
   content: "";
   position: absolute;
@@ -1155,7 +1156,7 @@ export function ColdEmailCrowdHero({
         actionWrap.innerHTML = `
           <div class="ibc-beaming-pill">
             <span class="ibc-spin-icon">✦</span>
-            <span>Beaming ${p.bill.amount} USDC from Phone...</span>
+            <span>Beaming ${p.bill.amount} in ${["AAPLc", "USDC", "CRCLc", "NVDAc", "MSFTc"][Math.abs(Math.round(p.bill?.amount ?? 0)) % 5]} from Phone...</span>
           </div>
         `;
       }
@@ -1540,7 +1541,7 @@ export function ColdEmailCrowdHero({
           bump(1.16);
           hit("p1");
           if (phoneStatusText) phoneStatusText.textContent = `Swiped Right · Paid!`;
-          if (phoneSwipeChip) phoneSwipeChip.textContent = "USDC SENT ✓";
+          if (phoneSwipeChip) phoneSwipeChip.textContent = `${["AAPLc", "USDC", "CRCLc", "NVDAc", "MSFTc"][Math.abs(Math.round(p.bill?.amount ?? 0)) % 5]} SENT ✓`;
           if (phoneIndicator) (phoneIndicator as HTMLElement).style.background = "#4ade80";
         }
         if (s.st < 4 && a >= 3.75) {
@@ -1607,7 +1608,7 @@ export function ColdEmailCrowdHero({
             bump(1.2);
             hit("p1");
             if (phoneStatusText) phoneStatusText.textContent = `100% Cleared ✓`;
-            if (phoneSwipeChip) phoneSwipeChip.textContent = "USDC SENT ✓";
+            if (phoneSwipeChip) phoneSwipeChip.textContent = `${["AAPLc", "USDC", "CRCLc", "NVDAc", "MSFTc"][Math.abs(Math.round(p.bill?.amount ?? 0)) % 5]} SENT ✓`;
             if (phoneIndicator) (phoneIndicator as HTMLElement).style.background = "#4ade80";
 
             // Spawn celebration sparkles radiating from head

@@ -49,7 +49,7 @@ export function BridgeOutTab() {
 
   const isBusy = status === 'estimating' || status === 'bridging'
   const canSubmit = isConnected && !!amount && parseFloat(amount) > 0 && !isBusy
-  const arcLabel = isMainnet ? 'Base Mainnet' : 'Base Sepolia'
+  const arcLabel = 'Base Mainnet'
 
   if (!isConnected) {
     return (
@@ -145,9 +145,6 @@ export function BridgeOutTab() {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <h2 style={{ font: '700 18px var(--serif)', color: 'var(--ink)' }}>Bridge</h2>
-            <span style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: '.04em', color: 'var(--mute)', background: 'var(--s2)', border: '1px solid var(--line)', borderRadius: 99, padding: '2px 8px' }}>
-              CCTP v2
-            </span>
           </div>
 
           <div style={{ display: 'inline-flex', background: 'var(--s2)', border: '1px solid var(--line)', borderRadius: 99, padding: 2 }}>

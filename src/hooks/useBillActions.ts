@@ -6,10 +6,10 @@ import {
   USDC_DECIMALS, ARC_TESTNET_ID, ARC_MAINNET_ID, isArcChain,
 } from '../contract'
 
-/** Returns the Arc chain ID the wallet is on, defaulting to testnet. */
+/** Returns the Base chain ID the wallet is on, defaulting to Base Mainnet. */
 function useArcChainId() {
   const { chainId } = useAccount()
-  return isArcChain(chainId) ? chainId : ARC_TESTNET_ID
+  return isArcChain(chainId) ? chainId : ARC_MAINNET_ID
 }
 
 export function usePayBill(targetContractAddress?: `0x${string}`) {

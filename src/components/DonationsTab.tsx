@@ -4,7 +4,7 @@ import { formatUnits, parseUnits } from 'viem'
 import { useReadContract } from 'wagmi'
 import type { ActivityItem, Bill, LeaderEntry } from '../types'
 import { LeaderboardTab } from './LeaderboardTab'
-import { txUrl, USDC_DECIMALS, GOODBURN_ABI, getGoodBurnAddress, ARC_TESTNET_ID } from '../contract'
+import { txUrl, USDC_DECIMALS, GOODBURN_ABI, getGoodBurnAddress, BASE_MAINNET_ID } from '../contract'
 import { usePayBill, useDonorVault } from '../hooks/useBillActions'
 import { useEffectiveAccount } from '../hooks/useDevAccount'
 import { externalBillStage } from '../request-status'
@@ -12,7 +12,7 @@ import './donations-tab.css'
 
 function TeamProofPill({ billId }: { billId: bigint }) {
   const { data: proof } = useReadContract({
-    address: getGoodBurnAddress(ARC_TESTNET_ID),
+    address: getGoodBurnAddress(BASE_MAINNET_ID),
     abi: GOODBURN_ABI,
     functionName: 'manualFulfillmentProof',
     args: [billId],

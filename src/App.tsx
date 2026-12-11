@@ -1,9 +1,10 @@
 import { GoodBurnLogo } from './components/GoodBurnLogo'
 import { AppearanceToggle, useAppearance } from './components/AppearanceSelect'
 import CinematicThemeSwitcher from './components/ui/cinematic-theme-switcher'
+import { DocsDropdown } from './components/DocsDropdown'
 /**
  * GoodBurn — Upload bills. Bored billionaires pay them.
- * Built with Arc Studio · Base Sepolia + Mainnet · USDC
+ * GoodBurn — Base Mainnet · USDC & Tokenized Stocks
  */
 import { useState, useCallback, useEffect, lazy, Suspense } from 'react'
 import { Wallet } from 'lucide-react'
@@ -61,7 +62,7 @@ function NetworkPill({ chainId }: { chainId: number | undefined }) {
       }}
     >
       <span style={{ font: '600 12px var(--sans)', color: 'var(--ink2)' }}>
-        {isMainnet ? 'Base' : 'Base Sepolia'}
+        {isMainnet ? 'Base' : 'Base'}
       </span>
     </div>
   )
@@ -182,8 +183,8 @@ export default function App() {
     }
   }, [dropdownOpen])
 
-  // Determine the active Arc chain (falls back to testnet when disconnected)
-  const activeChainId: number = (isConnected && isArcChain(chainId)) ? chainId : ARC_TESTNET_ID
+  // Determine the active Base chain (defaults to Base Mainnet 8453)
+  const activeChainId: number = (isConnected && isArcChain(chainId)) ? chainId : ARC_MAINNET_ID
   const isMainnet  = activeChainId === ARC_MAINNET_ID
   const wrongChain = isConnected && !isArcChain(chainId)
 
@@ -373,39 +374,24 @@ export default function App() {
                       </a>
                     )}
 
-                    {/* Network Switcher */}
-                    <div style={{ padding: '8px 12px 4px', borderTop: '1px solid var(--line)', marginTop: 4 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                    {/* Network */}
+                    <div style={{ padding: '8px 12px 6px', borderTop: '1px solid var(--line)', marginTop: 4 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                         <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--mute)' }}>Network</span>
-                        <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--gold)' }}>
-                          {isMainnet ? 'Arc Mainnet' : 'Base Sepolia'}
-                        </span>
-                      </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-                        <button
-                          type="button"
-                          onClick={() => switchChain({ chainId: ARC_TESTNET_ID })}
-                          style={{
-                            padding: '6px 0', borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: 'pointer',
-                            border: activeChainId === ARC_TESTNET_ID ? '1px solid var(--primary)' : '1px solid var(--line)',
-                            background: activeChainId === ARC_TESTNET_ID ? 'var(--accent-subtle)' : 'transparent',
-                            color: activeChainId === ARC_TESTNET_ID ? 'var(--gold)' : 'var(--ink)',
-                          }}
-                        >
-                          Testnet
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => switchChain({ chainId: ARC_MAINNET_CHAIN_ID })}
-                          style={{
-                            padding: '6px 0', borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: 'pointer',
-                            border: isMainnet ? '1px solid var(--primary)' : '1px solid var(--line)',
-                            background: isMainnet ? 'var(--accent-subtle)' : 'transparent',
-                            color: isMainnet ? 'var(--gold)' : 'var(--ink)',
-                          }}
-                        >
-                          Mainnet
-                        </button>
+                        {isMainnet ? (
+                          <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--gold)' }}>Base Mainnet</span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => switchChain({ chainId: ARC_MAINNET_CHAIN_ID })}
+                            style={{
+                              padding: '4px 10px', borderRadius: 8, fontSize: 11.5, fontWeight: 700, cursor: 'pointer',
+                              border: '1px solid var(--primary)', background: 'var(--accent-subtle)', color: 'var(--gold)',
+                            }}
+                          >
+                            Switch to Base
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -702,37 +688,29 @@ export default function App() {
             <NetworkPill chainId={activeChainId} />
           </div>
           {tab === 'home' && userRole === 'requester' && (
-            <span className="requester-home-network">{isMainnet ? 'Arc Mainnet' : 'Base Sepolia'}</span>
+            <span className="requester-home-network">Base Mainnet</span>
           )}
 
           {tab === 'home' && (
-            <CinematicThemeSwitcher
-              compact
-              isDark={appearance.resolvedTheme === 'dark'}
-              onToggle={() => appearance.choose(appearance.resolvedTheme === 'dark' ? 'light' : 'dark')}
-            />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <DocsDropdown />
+              <CinematicThemeSwitcher
+                compact
+                isDark={appearance.resolvedTheme === 'dark'}
+                onToggle={() => appearance.choose(appearance.resolvedTheme === 'dark' ? 'light' : 'dark')}
+              />
+            </div>
           )}
 
           {/* Account and network controls */}
           {tab !== 'home' && (
             <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexShrink: 0 }}>
-              {isConnected && (
-                <div className="hidden sm:flex items-center gap-2">
-                  <button
-                    onClick={() => switchChain({ chainId: ARC_TESTNET_ID })}
-                    style={{ ...btn, ...(activeChainId === ARC_TESTNET_ID ? { borderColor: 'var(--line-gold)', color: 'var(--gold)', background: 'rgba(212,175,55,0.08)' } : {}) }}
-                  >Testnet</button>
-                  <button
-                    onClick={() => switchChain({ chainId: ARC_MAINNET_CHAIN_ID })}
-                    style={{ ...btn, ...(isMainnet ? { borderColor: 'var(--line-gold)', color: 'var(--gold)', background: 'rgba(212,175,55,0.14)' } : {}) }}
-                  >Mainnet</button>
-                </div>
-              )}
-
-              {wrongChain && (
-                <button onClick={() => switchChain({ chainId: ARC_TESTNET_ID })}
-                  style={{ ...btn, border: '1px solid var(--rose)', background: 'rgba(255,107,139,.12)', color: 'var(--rose)', padding: '7px 10px', fontSize: 11 }}>
-                  Switch
+              {isConnected && !isMainnet && (
+                <button
+                  onClick={() => switchChain({ chainId: ARC_MAINNET_CHAIN_ID })}
+                  style={{ ...btn, border: '1px solid var(--rose)', background: 'rgba(255,107,139,.12)', color: 'var(--rose)', padding: '7px 10px', fontSize: 11 }}
+                >
+                  Switch to Base
                 </button>
               )}
 

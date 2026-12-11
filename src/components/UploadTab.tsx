@@ -14,7 +14,9 @@ import type { Bill } from '../types'
 import { CATEGORIES } from '../types'
 import { REQUEST_PRESETS } from '../data/requestPresets'
 import { parseUnits } from 'viem'
-import { ARC_TESTNET_ID, getGoodBurnAddress, isArcChain, txUrl, USDC_DECIMALS } from '../contract'
+import { ARC_TESTNET_ID, BASE_MAINNET_ID, getGoodBurnAddress, isArcChain, txUrl, USDC_ADDRESS_BY_CHAIN, USDC_DECIMALS } from '../contract'
+import { FALLBACK_TOKENIZED_STOCKS } from '../services/tokenizedStocks'
+import { StockLogo } from './StockLogo'
 
 const today = new Date().toISOString().slice(0, 10)
 const APPLICANT_TYPES = ['Individual', 'Nonprofit', 'Volunteer group', 'Startup / Builder'] as const
@@ -119,7 +121,7 @@ interface UploadTabProps {
 export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false, initialView = 'submit', isMobileFrame = false }: UploadTabProps) {
   const { isConnected, address: connectedAddress, chainId: walletChainId, isDevBypass } = useEffectiveAccount()
   const { createBill, isPending, isConfirming, hash, error, reset, wrongChain } = useCreateBill()
-  const activeChainId = isArcChain(walletChainId) ? walletChainId : ARC_TESTNET_ID
+  const activeChainId = isArcChain(walletChainId) ? walletChainId : BASE_MAINNET_ID
   const publicClient = usePublicClient({ chainId: activeChainId })
 
   const [view,          setView]          = useState<'submit' | 'mybills'>(initialView)
@@ -143,6 +145,8 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
   const [mediaUploading, setMediaUploading] = useState(false)
   const [mediaError, setMediaError] = useState('')
   const [payoutAddress, setPayoutAddress] = useState('')
+  const [payoutPreference, setPayoutPreference] = useState<'any' | 'chosen'>('any')
+  const [preferredAsset, setPreferredAsset] = useState<string>('USDC')
   const [urgent,        setUrgent]        = useState(false)
   const [consent,       setConsent]       = useState(false)
   const [draftSaved,    setDraftSaved]    = useState(false)
@@ -288,7 +292,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
   const canSubmit = Boolean(methodSelected && (!contactEmail || /^[^\s@]+@[^\s@]+$/.test(contactEmail)) && title.trim() && pitch.trim() && pitch.trim().length <= 280 && amountValid && deadline && payoutIsValid && consent && submissionPolicy.canSubmit)
   const isBusy = uploading || mediaUploading || isPending || isConfirming
 
-  const isTestnet = (walletChainId ?? publicClient?.chain.id) === ARC_TESTNET_ID
+  const isTestnet = false
 
   function autofillTestBill() {
     if (!isTestnet || isBusy || pendingLinkRef.current) return
@@ -401,6 +405,16 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
           : (payoutAddress.trim() || '0x0000000000000000000000000000000000000000')
       ) as `0x${string}`
 
+      const chosenStock = preferredAsset === 'USDC'
+        ? null
+        : FALLBACK_TOKENIZED_STOCKS.find(s => s.contract_address.toLowerCase() === preferredAsset.toLowerCase()) ?? null
+      const preferredTokenAddress = payoutPreference === 'chosen'
+        ? (preferredAsset === 'USDC' ? USDC_ADDRESS_BY_CHAIN[BASE_MAINNET_ID] : chosenStock?.contract_address)
+        : undefined
+      const preferredTokenSymbol = payoutPreference === 'chosen'
+        ? (preferredAsset === 'USDC' ? 'USDC' : chosenStock?.symbol)
+        : undefined
+
       const requestBody = {
         chainId: isArcChain(publicClient?.chain.id) ? publicClient.chain.id : ARC_TESTNET_ID,
         requesterAddress: connectedAddress ?? (payoutMode === 'external' ? 'external-requester' : ''),
@@ -408,6 +422,9 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
           ? (payoutMode === 'external' ? payout : connectedAddress ?? payout)
           : payout,
         payoutMode,
+        payoutPreference: payoutMode === 'direct' ? payoutPreference : 'chosen',
+        preferredPayoutToken: payoutMode === 'direct' ? preferredTokenAddress : undefined,
+        preferredPayoutSymbol: payoutMode === 'direct' ? preferredTokenSymbol : undefined,
         externalUrl: payoutMode === 'external' ? externalUrl.trim() : undefined,
         title: title.trim(),
         pitch: pitch.trim(),
@@ -531,7 +548,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
         timeout: 45_000,
       })
       if (receipt.status !== 'success') {
-        throw new Error(`Transaction reverted on Base Sepolia (${createdTxHash})`)
+        throw new Error(`Transaction reverted on Base (${createdTxHash})`)
       }
       pendingLinkRef.current = { key: requestKey, requestId, txHash: createdTxHash, receipt, chainId: publicClient.chain.id }
       if (!requestId.startsWith('local-')) {
@@ -541,7 +558,15 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
             contractAddress: getGoodBurnAddress(publicClient.chain.id),
           })
         } catch {
-          // Backend API unavailable; onchain tx is already confirmed
+          await new Promise(resolve => setTimeout(resolve, 1500))
+          try {
+            await linkCreatedRequest({
+              requestId, txHash: createdTxHash, receipt, requester: connectedAddress,
+              contractAddress: getGoodBurnAddress(publicClient.chain.id),
+            })
+          } catch {
+            // Backend API unavailable; onchain tx is already confirmed
+          }
         }
       }
       pendingLinkRef.current = null
@@ -1052,6 +1077,63 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
                       placeholder={connectedAddress ? `Defaults to ${connectedAddress.slice(0, 6)}…${connectedAddress.slice(-4)}` : '0x…'}
                       style={{ ...inp, borderColor: payoutAddress && !payoutIsValid ? 'var(--danger)' : undefined }} />
                   </div>
+                  <div>
+                    <label style={lbl}>Receive donation as</label>
+                    <div className="flex gap-2 mb-2">
+                      <button
+                        type="button"
+                        onClick={() => setPayoutPreference('any')}
+                        style={{
+                          flex: 1, padding: '8px 10px', borderRadius: 10, fontSize: 12.5, fontWeight: 700, cursor: 'pointer',
+                          border: payoutPreference === 'any' ? '1.5px solid var(--primary)' : '1px solid var(--line)',
+                          background: payoutPreference === 'any' ? 'var(--primary)' : 'var(--s1)',
+                          color: payoutPreference === 'any' ? 'var(--on-primary)' : 'var(--ink)',
+                        }}
+                      >
+                        Any (USDC or Stock)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPayoutPreference('chosen')}
+                        style={{
+                          flex: 1, padding: '8px 10px', borderRadius: 10, fontSize: 12.5, fontWeight: 700, cursor: 'pointer',
+                          border: payoutPreference === 'chosen' ? '1.5px solid var(--primary)' : '1px solid var(--line)',
+                          background: payoutPreference === 'chosen' ? 'var(--primary)' : 'var(--s1)',
+                          color: payoutPreference === 'chosen' ? 'var(--on-primary)' : 'var(--ink)',
+                        }}
+                      >
+                        Chosen Asset
+                      </button>
+                    </div>
+                    {payoutPreference === 'chosen' && (
+                      <div className="flex items-center gap-2">
+                        {preferredAsset !== 'USDC' && (
+                          <StockLogo
+                            stock={FALLBACK_TOKENIZED_STOCKS.find(s => s.contract_address.toLowerCase() === preferredAsset.toLowerCase())}
+                            size={24}
+                          />
+                        )}
+                        <select
+                          aria-label="Chosen payout asset"
+                          value={preferredAsset}
+                          onChange={e => setPreferredAsset(e.target.value)}
+                          style={inp}
+                        >
+                          <option value="USDC">USDC (Auto-swap donor stocks to USDC)</option>
+                          {FALLBACK_TOKENIZED_STOCKS.map(s => (
+                            <option key={s.contract_address} value={s.contract_address}>
+                              {s.symbol} — {s.name} (Auto-swap to {s.symbol})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                    <p className="request-form-hint" style={{ marginTop: 4 }}>
+                      {payoutPreference === 'any'
+                        ? 'Accept USDC or any Tokenized Stock directly from donors.'
+                        : 'Any donor token/stock auto-trades via 0x into your chosen asset on Base Mainnet.'}
+                    </p>
+                  </div>
                 </div>
               </section>
             ) : (
@@ -1108,7 +1190,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
                   type="button"
                   onClick={() => { void handleBaseVerify() }}
                   disabled={verifyStatus === 'signing'}
-                  style={{ padding: '7px 12px', borderRadius: 10, border: '1px solid var(--ink)', background: 'var(--ink)', color: 'var(--s1)', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
+                  style={{ padding: '7px 12px', borderRadius: 10, border: '1px solid var(--primary)', background: 'var(--primary)', color: 'var(--on-primary)', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
                 >
                   {verifyStatus === 'signing' ? 'Signing SIWE…' : verifyStatus === 'verified' ? 'Re-verify Account' : 'Verify Account'}
                 </button>
@@ -1141,7 +1223,7 @@ export function UploadTab({ onUploaded, onBackHome, bills = [], loading = false,
               </label>
             </div>
 
-            {!isDevBypass && wrongChain && <p style={{ fontSize: 13, color: 'var(--rose)', fontWeight: 600 }}>Switch to Base Sepolia in your wallet.</p>}
+            {!isDevBypass && wrongChain && <p style={{ fontSize: 13, color: 'var(--rose)', fontWeight: 600 }}>Switch to Base Mainnet in your wallet.</p>}
             {!submissionPolicy.canSubmit && payoutMode === 'direct' && <p role="alert" style={{ fontSize: 13, color: 'var(--rose)', fontWeight: 600 }}>Connect your wallet to publish a Direct Wallet bill.</p>}
             {error && <p style={{ fontSize: 13, color: 'var(--danger)' }}>{error.message.includes('User rejected') ? 'Transaction cancelled.' : 'Transaction failed. Please try again.'}</p>}
             {submitError && <p role="alert" style={{ fontSize: 13, color: 'var(--danger)' }}>{submitError}{pendingLinkRef.current && ' Your transaction is confirmed; retry to link this bill without another wallet payment.'}</p>}

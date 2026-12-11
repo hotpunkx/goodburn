@@ -7,11 +7,11 @@
  */
 import { useWriteContract, useWaitForTransactionReceipt, useAccount, useReadContract } from 'wagmi'
 import { erc20Abi, maxUint256 } from 'viem'
-import { getGoodBurnAddress, USDC_ADDRESS_BY_CHAIN, ARC_TESTNET_ID, isArcChain } from '../contract'
+import { getGoodBurnAddress, USDC_ADDRESS_BY_CHAIN, BASE_MAINNET_ID, isArcChain } from '../contract'
 
 function useArcChainId() {
   const { chainId } = useAccount()
-  return isArcChain(chainId) ? chainId : ARC_TESTNET_ID
+  return isArcChain(chainId) ? chainId : BASE_MAINNET_ID
 }
 
 export function usePreApprove() {

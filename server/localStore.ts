@@ -49,6 +49,9 @@ export interface StoredRequest {
   adminNote: string | null
   verifiedBy: string | null
   verifiedAt: number | null
+  payoutPreference?: 'any' | 'chosen'
+  preferredPayoutToken?: string | null
+  preferredPayoutSymbol?: string | null
   createdAt: number
   updatedAt: number
 }
